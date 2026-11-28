@@ -12,7 +12,8 @@ ALTER TABLE private.workdesk_text_tasks
 UPDATE private.workdesk_text_tasks
 SET provider_outcome_status = CASE
   WHEN status = 'completed' THEN 'response_received'
-  WHEN status IN ('running', 'failed') THEN
+  WHEN status = 'running' THEN 'unknown'
+  WHEN status = 'failed' THEN
     CASE
       WHEN provider_charge_status = 'not_submitted' THEN 'not_started'
       ELSE 'unknown'
