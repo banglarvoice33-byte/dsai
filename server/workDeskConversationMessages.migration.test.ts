@@ -209,7 +209,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
          '11111111-1111-4111-8111-111111111111', 'owner isolation test', 'failed');
     `);
     const result = psql(`
-      DO $
+      DO $owner_test$
       BEGIN
         BEGIN
           INSERT INTO private.workdesk_conversation_messages
@@ -221,7 +221,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
         EXCEPTION WHEN foreign_key_violation THEN
           RAISE NOTICE 'OWNER_COMPOSITE_FK=PASS';
         END;
-      END $;
+      END $owner_test$;
     `);
     expect(result).toContain("DO");
     expect(psql("SELECT COUNT(*) FROM private.workdesk_conversation_messages;")).toBe("8");
