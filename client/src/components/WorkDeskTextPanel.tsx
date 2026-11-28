@@ -559,7 +559,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         <section className="order-1 grid gap-2 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-3" aria-label="বাস্তব AI ব্যবহার সারাংশ">
           <div><p className="text-[11px] text-[#718078]">সম্পন্ন অনুরোধ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{Number(usage.data.summary.requestCount).toLocaleString("bn-BD")}</p></div>
           <div><p className="text-[11px] text-[#718078]">প্রদানকারীর রিপোর্ট করা টোকেন</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatTokenCount(usage.data.summary.reportedTotalTokens) ?? "তথ্য পাওয়া যায়নি"}</p></div>
-          <div><p className="text-[11px] text-[#718078]">আপনার BYOK API খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p></div>
+          <div><p className="text-[11px] text-[#718078]">BYOK provider-এর রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p></div>
+          <p className="sm:col-span-3 text-[10px] leading-5 text-[#839087]">এটি provider-reported inference cost; পূর্ণ invoice, tax বা তৃতীয় পক্ষের অতিরিক্ত fee-এর বিকল্প নয়।</p>
           {usage.data.events.length > 0 && (
             <details className="sm:col-span-3">
               <summary className="cursor-pointer text-xs font-medium text-[#52675b]">সাম্প্রতিক usage record দেখুন</summary>
