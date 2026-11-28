@@ -172,7 +172,10 @@ export function parseOpenRouterFreeModelCatalog(payload: unknown): OpenRouterFre
     const output = Array.isArray(architecture?.output_modalities) ? architecture.output_modalities : [];
     const modalityParts = modality.split("->");
     const hasTextInput = input.includes("text") || modalityParts[0]?.split("+").includes("text") === true;
-    const hasTextOutput = output.includes("text") || modalityParts[1]?.split("+").includes("text") === true;
+    // WorkDesk's current composer is text-only; reject image/audio/video output models.
+    const hasTextOutput = output.length > 0
+      ? output.length === 1 && output[0] === "text"
+      : modalityParts[1] === "text";
     if (!hasTextInput || !hasTextOutput) continue;
 
     const name = typeof row.name === "string" && row.name.trim() ? row.name.trim().slice(0, 120) : row.id;
