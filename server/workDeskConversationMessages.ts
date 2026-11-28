@@ -48,7 +48,8 @@ export type WorkDeskUsageSummary = {
   platformRequestCount: number;
   reportedUsageCount: number;
   unreportedUsageCount: number;
-  unknownByokChargeCount: number;
+  unreconciledByokRequestCount: number;
+  unreconciledPlatformRequestCount: number;
   reportedTotalTokens: number | string | null;
   byokReportedTokens: number | string | null;
   platformReportedTokens: number | string | null;
@@ -351,8 +352,26 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
        FROM private.workdesk_text_tasks AS task
        WHERE task.user_id = ${userId}
          AND task.requested_provider IS NOT NULL
-         AND task.provider_charge_status = 'unknown'
-         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "unknownByokChargeCount",
+         AND task.provider_outcome_status IN ('unknown', 'response_received')
+         AND NOT EXISTS (
+           SELECT 1
+           FROM private.workdesk_usage_events AS event
+           WHERE event.task_id = task.id
+             AND event.user_id = task.user_id
+         )
+         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "unreconciledByokRequestCount",
+      (SELECT COUNT(*)::integer
+       FROM private.workdesk_text_tasks AS task
+       WHERE task.user_id = ${userId}
+         AND task.requested_provider IS NULL
+         AND task.provider_outcome_status IN ('unknown', 'response_received')
+         AND NOT EXISTS (
+           SELECT 1
+           FROM private.workdesk_usage_events AS event
+           WHERE event.task_id = task.id
+             AND event.user_id = task.user_id
+         )
+         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "unreconciledPlatformRequestCount",
       SUM(total_tokens) FILTER (WHERE reported) AS "reportedTotalTokens",
       SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'byok') AS "byokReportedTokens",
       SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'platform') AS "platformReportedTokens",
@@ -370,7 +389,8 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
     platformRequestCount: 0,
     reportedUsageCount: 0,
     unreportedUsageCount: 0,
-    unknownByokChargeCount: 0,
+    unreconciledByokRequestCount: 0,
+    unreconciledPlatformRequestCount: 0,
     reportedTotalTokens: null,
     byokReportedTokens: null,
     platformReportedTokens: null,
