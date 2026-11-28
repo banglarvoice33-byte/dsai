@@ -13,6 +13,13 @@ describe("Work Desk conversation-first information architecture", () => {
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
   });
 
+  it("shows a useful mobile empty state instead of an unexplained blank spacer", () => {
+    expect(panel).toContain('!activeTask && !composerFocused');
+    expect(panel).toContain('aria-label="কাজ শুরু করার পরিচিতি"');
+    expect(panel).toContain("আজ কী করতে চান?");
+    expect(panel).not.toContain('min-h-[20vh] flex-1 md:hidden');
+  });
+
   it("renders the submitted prompt as a distinct user message before the AI response", () => {
     expect(panel).toContain("আপনার প্রশ্ন");
     expect(panel).toContain("{activeTask.prompt || \"নির্দেশনা দেওয়া হয়নি\"}");
