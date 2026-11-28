@@ -43,4 +43,22 @@ describe("WorkDesk conversation keyset pagination", () => {
     expect(panel).toContain("conversationMessages.data?.pages.slice().reverse().flatMap(page => page.items)");
     expect(panel).toContain("পুরোনো বার্তা");
   });
+  it("surfaces unreconciled platform and BYOK outcomes without inventing usage or cost", () => {
+    const start = service.indexOf("export async function getWorkDeskUsageSummary");
+    const end = service.indexOf("/** Recent per-user usage observations", start);
+    const summary = service.slice(start, end);
+
+    expect(summary).toContain('AS "unreconciledByokRequestCount"');
+    expect(summary).toContain('AS "unreconciledPlatformRequestCount"');
+    expect(summary).toContain("provider_outcome_status IN ('unknown', 'response_received')");
+    expect(summary).toContain("NOT EXISTS");
+    expect(summary).toContain("event.task_id = task.id");
+    expect(summary).toContain("event.user_id = task.user_id");
+    expect(summary).toContain("SUM(total_tokens) FILTER (WHERE reported)");
+    expect(summary).toContain("SUM(provider_cost_usd) FILTER (WHERE billing_scope = 'platform')");
+    expect(panel).toContain("unreconciledByokRequestCount");
+    expect(panel).toContain("unreconciledPlatformRequestCount");
+    expect(panel).toContain("দ্বৈত চার্জ এড়াতে");
+  });
+
 });
