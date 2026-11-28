@@ -11,6 +11,7 @@ export type WorkDeskTaskSubmissionDraft = {
   provider?: "openrouter" | "gemini";
   providerConsent?: boolean;
   requestedModel?: string;
+  conversationId?: string;
 };
 
 export type WorkDeskTaskSubmission = WorkDeskTaskSubmissionDraft & {
@@ -26,6 +27,7 @@ export function resolveWorkDeskTaskSubmission(
   const provider = draft.provider ?? undefined;
   const providerConsent = draft.providerConsent === true;
   const requestedModel = draft.requestedModel?.trim() || undefined;
+  const conversationId = draft.conversationId?.trim() || undefined;
 
   if (
     previous &&
@@ -33,7 +35,8 @@ export function resolveWorkDeskTaskSubmission(
     previous.language === draft.language &&
     (previous.provider ?? undefined) === provider &&
     (previous.providerConsent === true) === providerConsent &&
-    (previous.requestedModel ?? undefined) === requestedModel
+    (previous.requestedModel ?? undefined) === requestedModel &&
+    (previous.conversationId ?? undefined) === conversationId
   ) {
     return previous;
   }
@@ -44,6 +47,7 @@ export function resolveWorkDeskTaskSubmission(
     ...(provider ? { provider } : {}),
     ...(providerConsent ? { providerConsent: true } : {}),
     ...(requestedModel ? { requestedModel } : {}),
+    ...(conversationId ? { conversationId } : {}),
     idempotencyKey: createIdempotencyKey(),
   };
 }
