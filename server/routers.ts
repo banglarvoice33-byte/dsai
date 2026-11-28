@@ -331,7 +331,10 @@ export const appRouter = router({
     published: publicProcedure.query(() => listPublishedChangelog()),
   }),
   workDesk: router({
-    openRouterFreeModels: protectedProcedure.query(() => getOpenRouterFreeModels()),
+    openRouterFreeModels: protectedProcedure.query(async () => {
+      const [models, status] = await Promise.all([getOpenRouterFreeModels(), getAIProviderStatus()]);
+      return { models, platformAvailable: status.openrouter.enabled };
+    }),
     textTasks: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(50).default(30) }).optional())
       .query(({ ctx, input }) => listWorkDeskTextTasks(ctx.user.id, input?.limit ?? 30)),
