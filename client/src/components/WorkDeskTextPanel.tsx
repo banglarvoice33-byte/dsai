@@ -683,8 +683,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                     <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Gemini API · Google-এর বিলিং প্রযোজ্য" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
                     {activeTask.provider && <p>AI সেবা: {activeTask.provider}</p>}
                     {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
-                    {activeTask.requestedProvider === "gemini" && (
-                      <p>অনুরোধের অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                    {activeTask.requestedProvider && (
+                      <p>{activeTask.requestedProvider === "gemini" ? "Google" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
                     )}
                   </div>
                 </details>
