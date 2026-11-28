@@ -141,45 +141,67 @@ export async function listWorkDeskConversations(
   return rows as unknown as WorkDeskConversationListItem[];
 }
 
-/** Fetch a chronological, bounded message window after verifying conversation ownership. */
+export type WorkDeskConversationMessageCursor = {
+  createdAt: string;
+  id: string;
+};
+
+export type WorkDeskConversationMessagePage = {
+  items: WorkDeskConversationMessage[];
+  nextCursor: WorkDeskConversationMessageCursor | null;
+};
+
+/**
+ * Fetch one chronological page of messages. The cursor is an exclusive
+ * (created_at, id) keyset, so equal timestamps cannot cause duplicates or gaps.
+ * Every page remains owner- and conversation-scoped.
+ */
 export async function listWorkDeskConversationMessages(
   userId: number,
   conversationId: string,
   requestedLimit = DEFAULT_MESSAGE_LIMIT,
-) {
+  cursor?: WorkDeskConversationMessageCursor,
+): Promise<WorkDeskConversationMessagePage> {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const limit = boundConversationQueryLimit(requestedLimit, DEFAULT_MESSAGE_LIMIT, MAX_MESSAGE_LIMIT);
   const rows = await db.execute(sql`
-    SELECT *
-    FROM (
-      SELECT
-        message.id,
-        message.task_id AS "taskId",
-        message.role,
-        message.content,
-        message.status,
-        message.provider,
-        message.model,
-        message.error_code AS "errorCode",
-        message.usage_json AS usage,
-        message.created_at AS "createdAt",
-        message.updated_at AS "updatedAt"
-      FROM private.workdesk_conversation_messages AS message
-      INNER JOIN private.workdesk_text_conversations AS conversation
-        ON conversation.id = message.conversation_id
-        AND conversation.user_id = message.user_id
-      WHERE message.user_id = ${userId}
-        AND message.conversation_id = ${conversationId}::uuid
-        AND conversation.deleted_at IS NULL
-      ORDER BY message.created_at DESC, message.task_id DESC,
-        CASE message.role WHEN 'user' THEN 0 ELSE 1 END DESC
-      LIMIT ${limit}
-    ) AS recent_messages
-    ORDER BY "createdAt" ASC, "taskId" ASC,
-      CASE role WHEN 'user' THEN 0 ELSE 1 END ASC
+    SELECT
+      message.id,
+      message.task_id AS "taskId",
+      message.role,
+      message.content,
+      message.status,
+      message.provider,
+      message.model,
+      message.error_code AS "errorCode",
+      message.usage_json AS usage,
+      message.created_at AS "createdAt",
+      message.updated_at AS "updatedAt"
+    FROM private.workdesk_conversation_messages AS message
+    INNER JOIN private.workdesk_text_conversations AS conversation
+      ON conversation.id = message.conversation_id
+      AND conversation.user_id = message.user_id
+    WHERE message.user_id = ${userId}
+      AND message.conversation_id = ${conversationId}::uuid
+      AND conversation.deleted_at IS NULL
+      AND (
+        ${cursor?.createdAt ?? null}::timestamptz IS NULL
+        OR (message.created_at, message.id) <
+           (${cursor?.createdAt ?? null}::timestamptz, ${cursor?.id ?? null}::uuid)
+      )
+    ORDER BY message.created_at DESC, message.id DESC
+    LIMIT ${limit + 1}
   `);
-  return rows as unknown as WorkDeskConversationMessage[];
+  const descending = rows as unknown as WorkDeskConversationMessage[];
+  const hasMore = descending.length > limit;
+  const items = descending.slice(0, limit);
+  const oldest = items[items.length - 1];
+  const nextCursor = hasMore && oldest
+    ? { createdAt: new Date(oldest.createdAt).toISOString(), id: oldest.id }
+    : null;
+
+  return { items: items.reverse(), nextCursor };
 }
 
 /** Search titles and message bodies without exposing other users' rows. */
