@@ -14,13 +14,19 @@ const containerName = `dsai-message-migration-${process.pid}-${randomUUID().slic
 
 function waitForFinalPostgresStartup() {
   // The official Postgres image starts a temporary server to run init scripts.
-  // pg_isready alone can accept that server immediately before it shuts down.
-  // Wait for the entrypoint's final-startup marker before issuing SQL.
+  // That server can briefly pass pg_isready before shutting down. Require the
+  // final post-init server's own readiness log before accepting pg_isready.
   const deadline = Date.now() + 30_000;
+  const initComplete = "PostgreSQL init process complete; ready for start up.";
+  const serverReady = "database system is ready to accept connections";
+
   while (Date.now() < deadline) {
     const logs = spawnSync("docker", ["logs", containerName], { encoding: "utf8" });
-    const output = `${logs.stdout ?? ""}\\n${logs.stderr ?? ""}`;
-    if (output.includes("PostgreSQL init process complete; ready for start up.")) {
+    const output = `${logs.stdout ?? ""}\n${logs.stderr ?? ""}`;
+    const initCompleteAt = output.lastIndexOf(initComplete);
+    const finalReadyAt = initCompleteAt < 0 ? -1 : output.indexOf(serverReady, initCompleteAt + initComplete.length);
+
+    if (finalReadyAt >= initCompleteAt && initCompleteAt >= 0) {
       const ready = spawnSync("docker", [
         "exec", containerName, "pg_isready", "-U", "postgres", "-d", "dsai_message_test",
       ], { stdio: "ignore" });
