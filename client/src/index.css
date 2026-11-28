@@ -1533,3 +1533,19 @@ body {
     animation: none;
   }
 }
+
+
+/* Laptop hero illustration bounds: rotated decorative orbits must not create
+   document-level horizontal scrolling at the 901–1100px two-column breakpoint. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .hero-visual {
+    overflow: hidden;
+  }
+
+  .hero-visual .map-orbit {
+    left: 50%;
+    transform-origin: center;
+    transform: translateX(-50%) rotate(-20deg) scale(0.78);
+    animation: none;
+  }
+}
