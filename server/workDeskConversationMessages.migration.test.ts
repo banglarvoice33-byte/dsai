@@ -114,8 +114,8 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
         has_table_privilege('service_role', 'private.workdesk_usage_events', 'UPDATE')::text,
         has_table_privilege('service_role', 'private.workdesk_usage_events', 'DELETE')::text
       FROM pg_class AS messages
-      INNER JOIN pg_namespace AS schema ON schema.oid = messages.relnamespace
-      WHERE schema.nspname = 'private'
+      INNER JOIN pg_namespace AS ns ON ns.oid = messages.relnamespace
+      WHERE ns.nspname = 'private'
         AND messages.relname = 'workdesk_conversation_messages';
     `);
     expect(result).toBe("true|true|false|false|true|true|false|false");
