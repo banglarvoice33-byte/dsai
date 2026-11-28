@@ -458,7 +458,15 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </div>
       </header>
 
-      <div className="order-1 hidden min-h-[20vh] flex-1 md:hidden" aria-hidden="true" />
+      {!activeTask && !composerFocused && (
+        <section className="order-1 flex min-h-[22vh] flex-col items-center justify-center px-6 py-8 text-center md:hidden" aria-label="কাজ শুরু করার পরিচিতি">
+          <span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-[#eaf4ee] text-[#176b4b]">
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h2 className="text-xl font-semibold tracking-tight text-[#263c30]">আজ কী করতে চান?</h2>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-[#718078]">প্রশ্ন লিখুন, নথি যোগ করুন অথবা আপনার কাজের জন্য উপযুক্ত AI সেবা খুঁজুন।</p>
+        </section>
+      )}
 
       {!composerFocused && (
         <div className="order-2 flex flex-col gap-4 px-6 md:hidden" aria-label="Quick actions">
