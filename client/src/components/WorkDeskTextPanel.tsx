@@ -106,6 +106,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   // Conversation identity is persisted with every task; changing models does not reset context.
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversationSearch, setConversationSearch] = useState("");
+  const [showArchivedConversations, setShowArchivedConversations] = useState(false);
   const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
   const [conversationTitleDraft, setConversationTitleDraft] = useState("");
   // Follow the newest server task until the user explicitly selects history.
@@ -180,13 +181,13 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     refetchIntervalInBackground: false,
     staleTime: 5000,
   });
-  const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: false }, {
+  const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: showArchivedConversations }, {
     retry: false,
     staleTime: 10_000,
     refetchOnWindowFocus: false,
   });
   const conversationSearchResults = trpc.workDesk.searchConversations.useQuery(
-    { query: conversationSearch.trim(), limit: 30 },
+    { query: conversationSearch.trim(), limit: 30, includeArchived: showArchivedConversations },
     { enabled: conversationSearch.trim().length >= 2, retry: false, staleTime: 10_000 },
   );
   const conversationMessages = trpc.workDesk.conversationMessages.useQuery(
@@ -258,7 +259,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   });
   const archiveConversation = trpc.workDesk.setConversationArchived.useMutation({
     onSuccess: async result => {
-      if (conversationId === result.id) { setConversationId(null); setShowCurrentResult(false); }
+      if (result.archivedAt && conversationId === result.id) { setConversationId(null); setShowCurrentResult(false); }
       await conversations.refetch();
       toast.success("কথোপকথন আর্কাইভ করা হয়েছে।");
     },
@@ -620,7 +621,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
       )}
 
-      {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || isEditingResult) && (
+      {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || !conversationMessages.data?.length || isEditingResult) && (
         <section className="order-4 md:order-3 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite">
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <span className="text-sm font-semibold text-[#344b3c]">আপনার কাজের ফলাফল</span>
@@ -792,11 +793,16 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">কথোপকথনের ইতিহাস</h2>
             <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন ও উত্তরের তালিকা</p>
           </div>
-          <label className="relative">
-            <span className="sr-only">কথোপকথন খুঁজুন</span>
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" />
-            <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative">
+              <span className="sr-only">কথোপকথন খুঁজুন</span>
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" />
+              <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
+            </label>
+            <Button type="button" size="sm" variant="outline" onClick={() => setShowArchivedConversations(value => !value)}>
+              {showArchivedConversations ? "আর্কাইভ লুকান" : "আর্কাইভ দেখুন"}
+            </Button>
+          </div>
         </div>
         <div className="grid gap-3 p-4 sm:grid-cols-2">
           {conversations.isLoading ? <div className="col-span-full flex items-center gap-2 py-6 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> ইতিহাস লোড হচ্ছে…</div>
@@ -830,7 +836,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-[#e6ebe6] pt-3">
                     <Button type="button" size="sm" variant="outline" onClick={() => pinConversation.mutate({ conversationId: conversation.id, pinned: !conversation.pinnedAt })} disabled={pinConversation.isPending}>{conversation.pinnedAt ? "পিন খুলুন" : "পিন"}</Button>
                     <Button type="button" size="sm" variant="outline" onClick={() => { setRenamingConversationId(conversation.id); setConversationTitleDraft(conversation.title); }}>নাম বদল</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => archiveConversation.mutate({ conversationId: conversation.id, archived: true })} disabled={archiveConversation.isPending}>আর্কাইভ</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => archiveConversation.mutate({ conversationId: conversation.id, archived: !conversation.archivedAt })} disabled={archiveConversation.isPending}>{conversation.archivedAt ? "আর্কাইভ থেকে ফেরান" : "আর্কাইভ"}</Button>
                     <Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm("এই কথোপকথনটি তালিকা থেকে সরাতে চান?")) deleteConversation.mutate({ conversationId: conversation.id }); }} disabled={deleteConversation.isPending}>মুছুন</Button>
                   </div>
                 )}
