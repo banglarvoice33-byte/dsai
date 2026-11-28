@@ -10,6 +10,34 @@ const LEASE_SECONDS = 90;
 const MAX_BATCH_SIZE = 3;
 type Lang = "bn" | "en" | "auto";
 
+type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
+
+/**
+ * Resolve failure handling independently from database/provider I/O.
+ * A received provider response is never retried: persistence retries must not
+ * trigger a second potentially billable inference request.
+ */
+export function resolveWorkDeskFailureDisposition(input: {
+  requestedProvider?: "openrouter" | "gemini" | null;
+  providerCompletionReceived: boolean;
+  providerChargeStatus?: WorkDeskChargeStatus;
+  taskId?: string | null;
+  permanent: boolean;
+  attemptCount: number;
+  maxAttempts: number;
+}) {
+  const chargeStatus = input.providerChargeStatus
+    ?? (input.providerCompletionReceived
+      ? (input.requestedProvider === "gemini" ? "submitted" : "not_applicable")
+      : (input.requestedProvider === "gemini" ? "not_submitted" : "not_applicable"));
+  const retry = !input.providerCompletionReceived
+    && !input.taskId
+    && input.requestedProvider !== "gemini"
+    && !input.permanent
+    && input.attemptCount < input.maxAttempts;
+  return { chargeStatus, retry };
+}
+
 function toPublic(row: any, includeResult = false) {
   return {
     id: row.id,
@@ -620,13 +648,15 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     } catch (error) {
       const code = String((error as { code?: string })?.code || "AI_TASK_FAILED").slice(0, 80);
       const permanent = ["BAD_REQUEST", "INVALID_PROMPT", "UNAUTHORIZED", "FORBIDDEN"].includes(code);
-      const chargeStatus = (error as { chargeStatus?: "unknown" | "submitted" | "not_submitted" | "not_applicable" })?.chargeStatus
-        ?? (providerCompletionReceived
-          ? (row.requested_provider === "gemini" ? "submitted" : "not_applicable")
-          : (row.requested_provider === "gemini" ? "not_submitted" : "not_applicable"));
-      // Never automatically retry a task after a provider response was received:
-      // a persistence failure must not trigger a second billable provider request.
-      const retry = !providerCompletionReceived && !taskId && row.requested_provider !== "gemini" && !permanent && Number(row.attempt_count) < Number(row.max_attempts);
+      const { chargeStatus, retry } = resolveWorkDeskFailureDisposition({
+        requestedProvider: row.requested_provider,
+        providerCompletionReceived,
+        providerChargeStatus: (error as { chargeStatus?: WorkDeskChargeStatus })?.chargeStatus,
+        taskId,
+        permanent,
+        attemptCount: Number(row.attempt_count),
+        maxAttempts: Number(row.max_attempts),
+      });
       const delaySeconds = Math.min(900, 30 * (2 ** Math.max(0, Number(row.attempt_count) - 1)));
       const failed = await db.execute(sql`
         UPDATE private.workdesk_text_tasks
