@@ -33,13 +33,13 @@ export default function Workspace() {
   ].join("\n\n"));
 
   return <main className="min-h-screen bg-[#f7f8f6] text-[#1d3028]">
-    <header className="sticky top-0 z-40 border-b border-[#e2e8e2] bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 hidden border-b border-[#e2e8e2] bg-white/95 backdrop-blur md:block">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/workspace" className="inline-flex items-center gap-2 font-semibold tracking-tight">
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#176b4b] text-sm font-bold text-white">D</span>
           <span>DSAI <span className="font-normal text-[#728078]">/ Work Desk</span></span>
         </Link>
-        <nav className="flex items-center gap-1" aria-label="প্রধান সেবা">
+        <nav className="hidden items-center gap-1 md:flex lg:hidden" aria-label="প্রধান সেবা">
           <Link href="/ai-hub" className="rounded-full px-3 py-2 text-xs font-semibold text-[#52675a] hover:bg-[#f1f5f1] hover:text-[#176b4b]">AI Hub</Link>
           <Link href="/creative-studio" className="hidden rounded-full px-3 py-2 text-xs font-semibold text-[#52675a] hover:bg-[#f1f5f1] hover:text-[#176b4b] sm:inline-flex">Creative Studio</Link>
           <Link href="/plans" className="rounded-full px-3 py-2 text-xs font-semibold text-[#52675a] hover:bg-[#f1f5f1] hover:text-[#176b4b]">ব্যবহারসীমা</Link>
