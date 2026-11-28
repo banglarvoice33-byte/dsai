@@ -35,6 +35,13 @@ export type WorkDeskConversationMessage = {
   updatedAt: DatabaseTimestamp;
 };
 
+export type WorkDeskUsagePeriodDays = 7 | 30 | 90 | null;
+
+export function normalizeWorkDeskUsagePeriodDays(value?: number | null): WorkDeskUsagePeriodDays {
+  if (value === null) return null;
+  return value === 7 || value === 30 || value === 90 ? value : 30;
+}
+
 export type WorkDeskUsageSummary = {
   requestCount: number;
   byokRequestCount: number;
@@ -290,7 +297,8 @@ export async function softDeleteWorkDeskConversation(userId: number, conversatio
 }
 
 /** Aggregate only persisted provider observations; NULL means the provider did not report a value. */
-export async function getWorkDeskUsageSummary(userId: number) {
+export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDays?: number | null) {
+  const periodDays = normalizeWorkDeskUsagePeriodDays(requestedPeriodDays);
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const rows = await db.execute(sql`
@@ -304,7 +312,8 @@ export async function getWorkDeskUsageSummary(userId: number) {
        FROM private.workdesk_text_tasks AS task
        WHERE task.user_id = ${userId}
          AND task.requested_provider IS NOT NULL
-         AND task.provider_charge_status = 'unknown') AS "unknownByokChargeCount",
+         AND task.provider_charge_status = 'unknown'
+         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "unknownByokChargeCount",
       SUM(total_tokens) FILTER (WHERE reported) AS "reportedTotalTokens",
       SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'byok') AS "byokReportedTokens",
       SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'platform') AS "platformReportedTokens",
@@ -314,6 +323,7 @@ export async function getWorkDeskUsageSummary(userId: number) {
       (COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformCostReportedCount"
     FROM private.workdesk_usage_events
     WHERE user_id = ${userId}
+      AND (${periodDays}::integer IS NULL OR created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))
   `);
   return ((rows as unknown as WorkDeskUsageSummary[])[0] ?? {
     requestCount: 0,
@@ -333,7 +343,8 @@ export async function getWorkDeskUsageSummary(userId: number) {
 }
 
 /** Recent per-user usage observations, never a wallet or an estimated invoice. */
-export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 50) {
+export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 50, requestedPeriodDays?: number | null) {
+  const periodDays = normalizeWorkDeskUsagePeriodDays(requestedPeriodDays);
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const limit = boundConversationQueryLimit(requestedLimit, 50, 100);
@@ -352,6 +363,7 @@ export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 5
       created_at AS "createdAt"
     FROM private.workdesk_usage_events
     WHERE user_id = ${userId}
+      AND (${periodDays}::integer IS NULL OR created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))
     ORDER BY created_at DESC, id DESC
     LIMIT ${limit}
   `);
