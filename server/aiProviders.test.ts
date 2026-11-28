@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildAIRequestRateLimit, buildCloudflareRequestBody, parseOpenRouterFreeModelCatalog, shouldConsumeSharedProviderQuota } from "./aiProviders";
-import { buildAIProviderFallbackOrder, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted, normalizeProviderReportedUsage } from "./aiProviders";
+import { buildAIProviderFallbackOrder, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted, normalizeProviderReportedUsage, normalizeProviderAttributionText } from "./aiProviders";
 
 describe("personal BYOK quota isolation", () => {
   it("never consumes DSAI shared provider quota for a user-owned Gemini key", () => {
@@ -280,5 +280,17 @@ describe("provider-reported usage normalization", () => {
     expect(normalizeProviderReportedUsage("openrouter", {
       usage: { prompt_tokens: -1, completion_tokens: "Infinity", cost: "-0.5" },
     })).toBeNull();
+  });
+});
+
+
+describe("provider attribution normalization", () => {
+  it("keeps a bounded provider label and opaque request reference without control characters", () => {
+    expect(normalizeProviderAttributionText("  Google\\nAI Studio  ", 80)).toBe("Google AI Studio");
+    expect(normalizeProviderAttributionText("gen-12345", 160)).toBe("gen-12345");
+    expect(normalizeProviderAttributionText("  \\u0000  ", 80)).toBeNull();
+    expect(normalizeProviderAttributionText(42, 80)).toBeNull();
+    expect(normalizeProviderAttributionText("x".repeat(200), 80)).toHaveLength(80);
+    expect(normalizeProviderAttributionText("value", 0)).toBeNull();
   });
 });
