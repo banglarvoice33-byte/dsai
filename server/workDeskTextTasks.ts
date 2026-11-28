@@ -12,6 +12,11 @@ type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
 
+/** A replay is safe only when durable state proves no provider request was started. */
+export function canRetryWorkDeskTaskProviderOutcome(status: string | null | undefined): boolean {
+  return status === "not_started";
+}
+
 /**
  * Resolve failure handling independently from database/provider I/O.
  * A received provider response is never retried: persistence retries must not
@@ -307,7 +312,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
   const existing = await getWorkDeskTextTask(userId, taskId);
   // Never replay a failed task after a provider request may have been submitted.
   // Only a durable "not_started" outcome is safe to retry without duplicate spend.
-  if (existing?.status === "failed" && existing.providerOutcomeStatus !== "not_started") {
+  if (existing?.status === "failed" && !canRetryWorkDeskTaskProviderOutcome(existing.providerOutcomeStatus)) {
     throw Object.assign(
       new Error("provider_outcome_requires_reconciliation"),
       { code: "PROVIDER_OUTCOME_RECONCILIATION_REQUIRED" },
