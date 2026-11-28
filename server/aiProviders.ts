@@ -230,7 +230,15 @@ export async function getOpenRouterFreeModels(): Promise<OpenRouterFreeModel[]> 
           status: 503,
         });
       }
-      throw error;
+      if (typeof error === "object" && error !== null
+        && "code" in error && (error as { code?: string }).code === "OPENROUTER_CATALOG_UNAVAILABLE") {
+        throw error;
+      }
+      // Do not forward upstream payloads or parser details through tRPC errors.
+      throw Object.assign(new Error("openrouter_catalog_unavailable"), {
+        code: "OPENROUTER_CATALOG_UNAVAILABLE",
+        status: 503,
+      });
     } finally {
       clearTimeout(timeout);
       openRouterFreeModelRequest = null;
