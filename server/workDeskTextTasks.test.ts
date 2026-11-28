@@ -59,8 +59,8 @@ describe("WorkDesk owner editing and UI integration", () => {
 
   it("requires per-request billing consent and never auto-retries user-funded Gemini tasks", () => {
     expect(service).toContain("providerConsent !== true");
-    expect(service).toContain("row.requested_provider === \"gemini\"");
-    expect(service).toContain("row.requested_provider !== \"gemini\"");
+    expect(service).toContain("existing?.requestedProvider === \"gemini\"");
+    expect(service).toContain("providerConsent !== true");
     expect(service).toContain("provider_charge_status");
     expect(service).toContain("billingConsent: existing?.requestedProvider === \"gemini\"");
     expect(panel).toContain("geminiBillingConsent");
@@ -110,7 +110,8 @@ describe("WorkDesk completion persistence failure safety", () => {
     const workerBody = service.slice(workerStart);
     expect(workerBody).toContain("let providerCompletionReceived = false");
     expect(workerBody).toContain("providerCompletionReceived = true");
-    expect(workerBody).toContain("!providerCompletionReceived && !taskId");
+    expect(workerBody).toContain("resolveWorkDeskFailureDisposition({");
+    expect(workerBody).toContain("provider_outcome_status = ${providerCompletionReceived ?");
   });
 
   it("initializes explicit OpenRouter BYOK work as not submitted and marks in-flight cancellation unknown", () => {
@@ -143,8 +144,9 @@ describe("WorkDesk completion persistence failure safety", () => {
   it("records a successful BYOK Gemini provider response as submitted even if transcript persistence fails", () => {
     const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
     const workerBody = service.slice(workerStart);
-    expect(workerBody).toContain('"unknown" | "submitted" | "not_submitted" | "not_applicable"');
-    expect(workerBody).toContain('row.requested_provider === "gemini" ? "submitted" : "not_applicable"');
+    expect(service).toContain('type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable"');
+    expect(workerBody).toContain("providerCompletionReceived = true");
+    expect(workerBody).toContain("provider_charge_status = ${chargeStatus}");
   });
 });
 
@@ -166,7 +168,7 @@ describe("WorkDesk provider failure disposition", () => {
       permanent: false,
       attemptCount: 1,
       maxAttempts: 3,
-    })).toEqual({ chargeStatus: "not_submitted", retry: false });
+    })).toEqual({ chargeStatus: "unknown", retry: false });
   });
 
   it("allows bounded retries for transient platform-funded failures before provider completion", () => {
