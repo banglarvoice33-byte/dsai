@@ -206,7 +206,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
       "33333333-3333-4333-8333-333333333333|not_started",
       "44444444-4444-4444-8444-444444444444|unknown",
       "55555555-5555-4555-8555-555555555555|unknown",
-    ].join("\\n"));
+    ].join("\n"));
   });
 
   it("adds archive, pin, soft-delete, and usage metadata without a wallet balance", () => {
