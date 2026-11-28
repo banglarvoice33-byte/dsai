@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildAIRequestRateLimit, buildCloudflareRequestBody, parseOpenRouterFreeModelCatalog, shouldConsumeSharedProviderQuota } from "./aiProviders";
-import { buildAIProviderFallbackOrder, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted } from "./aiProviders";
+import { buildAIProviderFallbackOrder, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted, normalizeProviderReportedUsage } from "./aiProviders";
 
 describe("personal BYOK quota isolation", () => {
   it("never consumes DSAI shared provider quota for a user-owned Gemini key", () => {
@@ -249,5 +249,36 @@ describe("AI provider status exposure contract", () => {
     expect(providerSource).toContain("configured,");
     expect(providerSource).toContain("enabled: process.env.AI_PROVIDERS_ENABLED");
     expect(providerSource).not.toContain("decrypted_secret: key");
+  });
+});
+
+describe("provider-reported usage normalization", () => {
+  it("captures OpenRouter token counts and USD cost without estimating", () => {
+    expect(normalizeProviderReportedUsage("openrouter", {
+      usage: { prompt_tokens: 120, completion_tokens: 45, total_tokens: 165, cost: "0.000042" },
+    })).toEqual({
+      inputTokens: 120,
+      outputTokens: 45,
+      totalTokens: 165,
+      providerCostUsd: 0.000042,
+    });
+  });
+
+  it("captures Gemini token metadata but does not invent a provider cost", () => {
+    expect(normalizeProviderReportedUsage("gemini", {
+      usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 20, totalTokenCount: 100 },
+    })).toEqual({
+      inputTokens: 80,
+      outputTokens: 20,
+      totalTokens: 100,
+      providerCostUsd: null,
+    });
+  });
+
+  it("fails closed for absent, negative, or non-finite usage values", () => {
+    expect(normalizeProviderReportedUsage("openrouter", {})).toBeNull();
+    expect(normalizeProviderReportedUsage("openrouter", {
+      usage: { prompt_tokens: -1, completion_tokens: "Infinity", cost: "-0.5" },
+    })).toBeNull();
   });
 });
