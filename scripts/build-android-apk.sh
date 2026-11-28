@@ -83,9 +83,9 @@ AAPT="$SDK_DIR/build-tools/$EXPECTED_BUILD_TOOLS/aapt"
 if [[ "$FORMAT" == "apk" ]]; then
   "$APKSIGNER" verify --verbose "$ARTIFACT"
 
-  # Verify the configured origin is embedded in compiled DEX, not just build metadata.
+  # Confirm the configured origin is present in the actual compiled APK bytecode.
   command -v unzip >/dev/null 2>&1 || { echo 'APK_BUILD_FAIL: unzip is required for binary origin verification'; exit 1; }
-  DEX_ENTRIES="$(unzip -Z1 "$ARTIFACT" | grep -E '^classes([0-9]+)?\\.dex  grep --quiet --fixed-strings "package: name='$EXPECTED_PACKAGE'" <<<"$BADGING" || {
+  DEX_ENTRIES="$(unzip -Z1 "$ARTIFACT" | grep -E '^classes([0-9]+)?\.dex  grep --quiet --fixed-strings "package: name='$EXPECTED_PACKAGE'" <<<"$BADGING" || {
     echo "APK_BUILD_FAIL: APK package name is not $EXPECTED_PACKAGE"
     exit 1
   }
