@@ -535,33 +535,65 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
             }),
       );
 
-      const saved = await db.execute(sql`
-        UPDATE private.workdesk_text_tasks
-        SET status = 'completed',
-            result_text = ${completion.text},
-            provider = ${completion.provider},
-            model = ${completion.model},
-            usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
-            provider_charge_status = CASE WHEN ${row.requested_provider === "gemini"} THEN 'submitted' ELSE 'not_applicable' END,
-            error_code = NULL,
-            error_message = NULL,
-            lease_token = NULL,
-            lease_expires_at = NULL,
-            next_retry_at = NULL,
-            completed_at = now(),
-            updated_at = now()
-        WHERE id = ${row.id}::uuid
-          AND user_id = ${row.user_id}
-          AND status = 'running'
-          AND lease_token = ${leaseToken}::uuid
-        RETURNING *
-      `);
-      const finalRow = (saved as unknown as any[])[0];
-      if (finalRow) {
-        await syncTaskMessages(db, finalRow);
+      // Commit task completion, transcript messages, provider usage, and audit event
+      // atomically. A partial write must never leave a completed task with a blank
+      // assistant message or a missing usage observation.
+      const finalRow = await db.transaction(async tx => {
+        const saved = await tx.execute(sql`
+          UPDATE private.workdesk_text_tasks
+          SET status = 'completed',
+              result_text = ${completion.text},
+              provider = ${completion.provider},
+              model = ${completion.model},
+              usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
+              provider_charge_status = CASE WHEN ${row.requested_provider === "gemini"} THEN 'submitted' ELSE 'not_applicable' END,
+              error_code = NULL,
+              error_message = NULL,
+              lease_token = NULL,
+              lease_expires_at = NULL,
+              next_retry_at = NULL,
+              completed_at = now(),
+              updated_at = now()
+          WHERE id = ${row.id}::uuid
+            AND user_id = ${row.user_id}
+            AND status = 'running'
+            AND lease_token = ${leaseToken}::uuid
+          RETURNING *
+        `);
+        const completedTask = (saved as unknown as any[])[0];
+        if (!completedTask) return null;
+
+        await tx.execute(sql`
+          INSERT INTO private.workdesk_conversation_messages
+            (user_id, conversation_id, task_id, role, content, status, created_at, updated_at)
+          VALUES
+            (${completedTask.user_id}, ${completedTask.conversation_id}::uuid, ${completedTask.id}::uuid,
+             'user', ${completedTask.prompt}, 'completed', ${completedTask.created_at ?? new Date()}, now())
+          ON CONFLICT (task_id, role) DO UPDATE
+            SET content = EXCLUDED.content, updated_at = now()
+        `);
+        await tx.execute(sql`
+          INSERT INTO private.workdesk_conversation_messages
+            (user_id, conversation_id, task_id, role, content, status, provider, model, error_code, usage_json, created_at, updated_at)
+          VALUES
+            (${completedTask.user_id}, ${completedTask.conversation_id}::uuid, ${completedTask.id}::uuid,
+             'assistant', ${completedTask.result_text ?? ""}, 'completed',
+             ${completedTask.provider ?? null}, ${completedTask.model ?? null}, NULL,
+             ${JSON.stringify(completedTask.usage_json ?? {})}::jsonb,
+             ${completedTask.created_at ?? new Date()}, now())
+          ON CONFLICT (task_id, role) DO UPDATE
+            SET content = EXCLUDED.content,
+                status = 'completed',
+                provider = EXCLUDED.provider,
+                model = EXCLUDED.model,
+                error_code = NULL,
+                usage_json = EXCLUDED.usage_json,
+                updated_at = now()
+        `);
+
         const usage = completion.usage ?? null;
         const billingScope = row.requested_provider ? "byok" : "platform";
-        await db.execute(sql`
+        await tx.execute(sql`
           INSERT INTO private.workdesk_usage_events
             (user_id, task_id, provider, model, input_tokens, output_tokens, total_tokens,
              provider_cost_usd, billing_scope, reported, usage_json)
@@ -572,13 +604,15 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
              ${JSON.stringify(usage ?? {})}::jsonb)
           ON CONFLICT (task_id) DO NOTHING
         `);
-        await recordTextTaskEvent(db, {
-          taskId: row.id,
-          userId: row.user_id,
-          eventType: "completed",
-          attemptCount: Number(row.attempt_count),
-        });
-      }
+        await tx.execute(sql`
+          INSERT INTO private.workdesk_text_task_events
+            (task_id, user_id, event_type, attempt_count, detail_json)
+          VALUES
+            (${row.id}::uuid, ${row.user_id}, 'completed', ${Number(row.attempt_count)},
+             ${JSON.stringify({ usageReported: Boolean(usage) })}::jsonb)
+        `);
+        return completedTask;
+      });
     } catch (error) {
       const code = String((error as { code?: string })?.code || "AI_TASK_FAILED").slice(0, 80);
       const permanent = ["BAD_REQUEST", "INVALID_PROMPT", "UNAUTHORIZED", "FORBIDDEN"].includes(code);
