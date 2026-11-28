@@ -1437,3 +1437,22 @@ body {
 
 /* The changelog intro sits on a light surface; keep its eyebrow label readable. */
 .changelog-intro > .learn-label { color: #963a28 !important; }
+
+
+/* Mobile visual bounds: keep decorative orbits inside the content viewport without clipping them. */
+@media (max-width: 560px) {
+  .hero-visual .map-orbit {
+    transform-origin: center;
+  }
+
+  .economics-visual .economics-orbit {
+    transform: rotate(16deg) scale(.68);
+    transform-origin: center;
+  }
+}
+
+/* The orbit animation owns transform, so keep its scale in every animation frame. */
+@keyframes tactile-orbit {
+  from { transform: rotate(-20deg) scale(.65); }
+  to { transform: rotate(340deg) scale(.65); }
+}
