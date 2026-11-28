@@ -1439,10 +1439,12 @@ body {
 .changelog-intro > .learn-label { color: #963a28 !important; }
 
 
-/* Mobile visual bounds: keep decorative orbits inside the content viewport without clipping them. */
+
+/* Mobile visual bounds: scale decorative orbits, never hide them with overflow clipping. */
 @media (max-width: 560px) {
   .hero-visual .map-orbit {
     transform-origin: center;
+    animation-name: tactile-orbit-mobile;
   }
 
   .economics-visual .economics-orbit {
@@ -1451,8 +1453,8 @@ body {
   }
 }
 
-/* The orbit animation owns transform, so keep its scale in every animation frame. */
-@keyframes tactile-orbit {
+/* Keep the desktop orbit geometry unchanged; only narrow viewports use this scale. */
+@keyframes tactile-orbit-mobile {
   from { transform: rotate(-20deg) scale(.65); }
   to { transform: rotate(340deg) scale(.65); }
 }
