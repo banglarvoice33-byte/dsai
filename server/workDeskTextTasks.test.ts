@@ -60,7 +60,7 @@ describe("WorkDesk owner editing and UI integration", () => {
   it("requires per-request billing consent and never auto-retries user-funded Gemini tasks", () => {
     expect(service).toContain("providerConsent !== true");
     expect(service).toContain("existing?.requestedProvider === \"gemini\"");
-    expect(service).toContain("providerConsent !== true");
+
     expect(service).toContain("provider_charge_status");
     expect(service).toContain("billingConsent: existing?.requestedProvider === \"gemini\"");
     expect(panel).toContain("geminiBillingConsent");
@@ -135,6 +135,28 @@ describe("WorkDesk completion persistence failure safety", () => {
       requestedProvider: "openrouter",
       providerCompletionReceived: false,
       providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "unknown", retry: false });
+  });
+
+  it("marks a BYOK request not submitted only when local control flow proves provider I/O never started", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerRequestStarted: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_submitted", retry: true });
+  });
+
+  it("treats a BYOK transport failure after request start as ambiguous unless the adapter proves otherwise", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerRequestStarted: true,
       permanent: false,
       attemptCount: 1,
       maxAttempts: 3,
