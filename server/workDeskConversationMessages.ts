@@ -115,7 +115,7 @@ export async function listWorkDeskConversationMessages(
 }
 
 /** Search titles and message bodies without exposing other users' rows. */
-export async function searchWorkDeskConversations(userId: number, query: string, requestedLimit = 30) {
+export async function searchWorkDeskConversations(userId: number, query: string, requestedLimit = 30, includeArchived = false) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const term = query.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120);
@@ -145,6 +145,7 @@ export async function searchWorkDeskConversations(userId: number, query: string,
     FROM private.workdesk_text_conversations AS conversation
     WHERE conversation.user_id = ${userId}
       AND conversation.deleted_at IS NULL
+      AND (${includeArchived} OR conversation.archived_at IS NULL)
       AND (
         position(lower(${term}) in lower(conversation.title)) > 0
         OR EXISTS (
