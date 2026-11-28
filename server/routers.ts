@@ -362,8 +362,12 @@ export const appRouter = router({
         includeArchived: input?.includeArchived === true,
       })),
     searchConversations: protectedProcedure
-      .input(z.object({ query: z.string().trim().min(2).max(120), limit: z.number().int().min(1).max(100).default(30) }))
-      .query(({ ctx, input }) => searchWorkDeskConversations(ctx.user.id, input.query, input.limit)),
+      .input(z.object({
+        query: z.string().trim().min(2).max(120),
+        limit: z.number().int().min(1).max(100).default(30),
+        includeArchived: z.boolean().optional().default(false),
+      }))
+      .query(({ ctx, input }) => searchWorkDeskConversations(ctx.user.id, input.query, input.limit, input.includeArchived === true)),
     conversationMessages: protectedProcedure
       .input(z.object({ conversationId: z.string().uuid(), limit: z.number().int().min(1).max(200).default(100) }))
       .query(({ ctx, input }) => listWorkDeskConversationMessages(ctx.user.id, input.conversationId, input.limit)),
