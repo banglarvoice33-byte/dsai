@@ -113,6 +113,12 @@ describe("WorkDesk completion persistence failure safety", () => {
     expect(workerBody).toContain("!providerCompletionReceived && !taskId");
   });
 
+  it("initializes explicit OpenRouter BYOK work as not submitted and marks in-flight cancellation unknown", () => {
+    expect(service).toContain('${input.provider ? "not_submitted" : "not_applicable"}');
+    expect(service).toContain("requested_provider IS NOT NULL AND status = 'running' THEN 'unknown'");
+    expect(service).toContain("requested_provider IS NOT NULL THEN 'not_submitted'");
+  });
+
   it("records a successful OpenRouter BYOK provider response as submitted if persistence fails", () => {
     expect(resolveWorkDeskFailureDisposition({
       requestedProvider: "openrouter",
