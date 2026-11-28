@@ -29,3 +29,17 @@ describe("WorkDesk BYOK task idempotency", () => {
     expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
   });
 });
+
+  it("reuses an idempotency key only within the same conversation", () => {
+    const first = resolveWorkDeskTaskSubmission(null, {
+      prompt: "Continue", language: "bn", conversationId: "11111111-1111-4111-8111-111111111111",
+    }, () => "idempotency-key-0001");
+    const sameConversation = resolveWorkDeskTaskSubmission(first, {
+      prompt: "Continue", language: "bn", conversationId: "11111111-1111-4111-8111-111111111111",
+    }, () => "idempotency-key-0002");
+    const differentConversation = resolveWorkDeskTaskSubmission(first, {
+      prompt: "Continue", language: "bn", conversationId: "22222222-2222-4222-8222-222222222222",
+    }, () => "idempotency-key-0003");
+    expect(sameConversation.idempotencyKey).toBe(first.idempotencyKey);
+    expect(differentConversation.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
