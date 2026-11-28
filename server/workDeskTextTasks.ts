@@ -17,6 +17,21 @@ type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_app
  * A received provider response is never retried: persistence retries must not
  * trigger a second potentially billable inference request.
  */
+/**
+ * A worker lease expiring is an ambiguous provider outcome: the process may have
+ * received a billable response and died before committing it. Never auto-replay
+ * an expired in-flight task; require an explicit owner retry instead.
+ */
+export function resolveWorkDeskLeaseExpiryDisposition(input: {
+  requestedProvider?: "openrouter" | "gemini" | null;
+}) {
+  return {
+    status: "failed" as const,
+    chargeStatus: input.requestedProvider ? "unknown" as const : "not_applicable" as const,
+    retry: false as const,
+  };
+}
+
 export function resolveWorkDeskFailureDisposition(input: {
   requestedProvider?: "openrouter" | "gemini" | null;
   providerCompletionReceived: boolean;
@@ -445,13 +460,14 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
   const recovered = await db.execute(sql`
     WITH expired AS (
       UPDATE private.workdesk_text_tasks
-      SET status = CASE WHEN attempt_count >= max_attempts THEN 'failed' ELSE 'retry_wait' END,
-          next_retry_at = CASE WHEN attempt_count >= max_attempts THEN NULL ELSE now() END,
+      SET status = 'failed',
+          next_retry_at = NULL,
           error_code = 'WORKER_LEASE_EXPIRED',
-          error_message = 'Worker lease expired before a result was committed',
+          error_message = 'Worker lease expired; provider outcome may be unknown. Review before retrying.',
+          provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown' ELSE provider_charge_status END,
           lease_token = NULL,
           lease_expires_at = NULL,
-          completed_at = CASE WHEN attempt_count >= max_attempts THEN now() ELSE NULL END,
+          completed_at = now(),
           updated_at = now()
       WHERE status = 'running'
         AND (${ownerUserId ?? null}::integer IS NULL OR user_id = ${ownerUserId ?? null})
@@ -462,9 +478,13 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     INSERT INTO private.workdesk_text_task_events
       (task_id, user_id, event_type, attempt_count, detail_json)
     SELECT id, user_id,
-      CASE WHEN status = 'failed' THEN 'failed' ELSE 'retry_scheduled' END,
+      'failed',
       attempt_count,
-      jsonb_build_object('errorCode', 'WORKER_LEASE_EXPIRED')
+      jsonb_build_object(
+        'errorCode', 'WORKER_LEASE_EXPIRED',
+        'providerOutcomeUnknown', true,
+        'automaticRetry', false
+      )
     FROM expired
   `);
 
