@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { resolveWorkDeskFailureDisposition } from "./workDeskTextTasks";
+import { resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
 
 const service = readFileSync(new URL("./workDeskTextTasks.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261121150000_dsai_workdesk_persist_edited_results.sql", import.meta.url), "utf8");
@@ -172,5 +172,34 @@ describe("WorkDesk provider failure disposition", () => {
       attemptCount: 1,
       maxAttempts: 3,
     }).chargeStatus).toBe("unknown");
+  });
+});
+
+
+describe("WorkDesk expired worker lease safety", () => {
+  it("fails an expired BYOK task with unknown charge status instead of replaying provider I/O", () => {
+    expect(resolveWorkDeskLeaseExpiryDisposition({ requestedProvider: "gemini" })).toEqual({
+      status: "failed",
+      chargeStatus: "unknown",
+      retry: false,
+    });
+  });
+
+  it("requires an explicit retry for expired platform-funded work as well", () => {
+    expect(resolveWorkDeskLeaseExpiryDisposition({ requestedProvider: null })).toEqual({
+      status: "failed",
+      chargeStatus: "not_applicable",
+      retry: false,
+    });
+  });
+
+  it("records expired leases as terminal failures and removes them from the automatic retry queue", () => {
+    const recoveryStart = service.indexOf("const recovered = await db.execute");
+    const recoveryEnd = service.indexOf("let processed = 0", recoveryStart);
+    const recoverySql = service.slice(recoveryStart, recoveryEnd);
+    expect(recoverySql).toContain("SET status = 'failed'");
+    expect(recoverySql).toContain("provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown'");
+    expect(recoverySql).toContain("'automaticRetry', false");
+    expect(recoverySql).not.toContain("THEN 'retry_wait'");
   });
 });
