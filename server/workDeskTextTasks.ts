@@ -649,10 +649,11 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
         const billingScope = row.requested_provider ? "byok" : "platform";
         await tx.execute(sql`
           INSERT INTO private.workdesk_usage_events
-            (user_id, task_id, provider, model, input_tokens, output_tokens, total_tokens,
-             provider_cost_usd, billing_scope, reported, usage_json)
+            (user_id, task_id, provider, upstream_provider, provider_request_id, model,
+             input_tokens, output_tokens, total_tokens, provider_cost_usd, billing_scope, reported, usage_json)
           VALUES
-            (${row.user_id}, ${row.id}::uuid, ${completion.provider}, ${completion.model},
+            (${row.user_id}, ${row.id}::uuid, ${completion.provider},
+             ${completion.upstreamProvider ?? null}, ${completion.providerRequestId ?? null}, ${completion.model},
              ${usage?.inputTokens ?? null}, ${usage?.outputTokens ?? null}, ${usage?.totalTokens ?? null},
              ${usage?.providerCostUsd ?? null}, ${billingScope}, ${Boolean(usage)},
              ${JSON.stringify(usage ?? {})}::jsonb)
