@@ -384,8 +384,20 @@ export const appRouter = router({
       }))
       .query(({ ctx, input }) => searchWorkDeskConversations(ctx.user.id, input.query, input.limit, input.includeArchived === true)),
     conversationMessages: protectedProcedure
-      .input(z.object({ conversationId: z.string().uuid(), limit: z.number().int().min(1).max(200).default(100) }))
-      .query(({ ctx, input }) => listWorkDeskConversationMessages(ctx.user.id, input.conversationId, input.limit)),
+      .input(z.object({
+        conversationId: z.string().uuid(),
+        limit: z.number().int().min(1).max(200).default(100),
+        cursor: z.object({
+          createdAt: z.string().datetime({ offset: true }),
+          id: z.string().uuid(),
+        }).optional(),
+      }))
+      .query(({ ctx, input }) => listWorkDeskConversationMessages(
+        ctx.user.id,
+        input.conversationId,
+        input.limit,
+        input.cursor,
+      )),
     renameConversation: protectedProcedure
       .input(z.object({ conversationId: z.string().uuid(), title: z.string().trim().min(1).max(160) }))
       .mutation(async ({ ctx, input }) => {
