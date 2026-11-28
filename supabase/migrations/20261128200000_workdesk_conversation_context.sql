@@ -23,7 +23,7 @@ INSERT INTO private.workdesk_text_conversations (id, user_id, title, created_at,
 SELECT
   conversation_id,
   user_id,
-  left(regexp_replace(prompt, '\\s+', ' ', 'g'), 160),
+  left(regexp_replace(prompt, '\s+', ' ', 'g'), 160),
   min(created_at),
   max(updated_at)
 FROM private.workdesk_text_tasks
