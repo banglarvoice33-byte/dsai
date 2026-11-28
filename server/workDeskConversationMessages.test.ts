@@ -3,6 +3,7 @@ import {
   mapTaskStatusToMessageStatus,
   boundConversationQueryLimit,
   normalizeConversationTitle,
+  normalizeWorkDeskUsagePeriodDays,
 } from "./workDeskConversationMessages";
 
 describe("mapTaskStatusToMessageStatus", () => {
@@ -34,5 +35,19 @@ describe("conversation input normalization", () => {
     expect(normalizeConversationTitle("ক".repeat(161))).toBe("ক".repeat(160));
     expect(normalizeConversationTitle("😀".repeat(161))).toBe("😀".repeat(160));
     expect(normalizeConversationTitle("   ")).toBe("");
+  });
+});
+
+
+describe("usage dashboard reporting periods", () => {
+  it("defaults safely to 30 days, preserves all-time selection, and accepts only supported windows", () => {
+    expect(normalizeWorkDeskUsagePeriodDays()).toBe(30);
+    expect(normalizeWorkDeskUsagePeriodDays(undefined)).toBe(30);
+    expect(normalizeWorkDeskUsagePeriodDays(null)).toBeNull();
+    expect(normalizeWorkDeskUsagePeriodDays(7)).toBe(7);
+    expect(normalizeWorkDeskUsagePeriodDays(30)).toBe(30);
+    expect(normalizeWorkDeskUsagePeriodDays(90)).toBe(90);
+    expect(normalizeWorkDeskUsagePeriodDays(365)).toBe(30);
+    expect(normalizeWorkDeskUsagePeriodDays(Number.NaN)).toBe(30);
   });
 });
