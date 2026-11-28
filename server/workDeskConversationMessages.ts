@@ -127,7 +127,21 @@ export async function searchWorkDeskConversations(userId: number, query: string,
       conversation.title,
       conversation.updated_at AS "updatedAt",
       conversation.pinned_at AS "pinnedAt",
-      conversation.archived_at AS "archivedAt"
+      conversation.archived_at AS "archivedAt",
+      (
+        SELECT COUNT(*)::integer
+        FROM private.workdesk_conversation_messages AS count_message
+        WHERE count_message.user_id = conversation.user_id
+          AND count_message.conversation_id = conversation.id
+      ) AS "messageCount",
+      (
+        SELECT LEFT(latest.content, 240)
+        FROM private.workdesk_conversation_messages AS latest
+        WHERE latest.user_id = conversation.user_id
+          AND latest.conversation_id = conversation.id
+        ORDER BY latest.created_at DESC, latest.id DESC
+        LIMIT 1
+      ) AS "lastMessagePreview"
     FROM private.workdesk_text_conversations AS conversation
     WHERE conversation.user_id = ${userId}
       AND conversation.deleted_at IS NULL
