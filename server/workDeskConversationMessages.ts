@@ -62,6 +62,8 @@ export type WorkDeskUsageEvent = {
   id: string;
   taskId: string;
   provider: string;
+  upstreamProvider: string | null;
+  providerRequestId: string | null;
   model: string | null;
   inputTokens: number | string | null;
   outputTokens: number | string | null;
@@ -353,6 +355,8 @@ export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 5
       id,
       task_id AS "taskId",
       provider,
+      upstream_provider AS "upstreamProvider",
+      provider_request_id AS "providerRequestId",
       model,
       input_tokens AS "inputTokens",
       output_tokens AS "outputTokens",
