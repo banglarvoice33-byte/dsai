@@ -41,10 +41,12 @@ export function resolveWorkDeskFailureDisposition(input: {
   attemptCount: number;
   maxAttempts: number;
 }) {
+  // Both OpenRouter and Gemini explicit connectors are user-funded BYOK routes.
+  // Preserve ambiguous transport outcomes supplied by the adapter as "unknown".
   const chargeStatus = input.providerChargeStatus
-    ?? (input.providerCompletionReceived
-      ? (input.requestedProvider === "gemini" ? "submitted" : "not_applicable")
-      : (input.requestedProvider === "gemini" ? "not_submitted" : "not_applicable"));
+    ?? (input.requestedProvider
+      ? (input.providerCompletionReceived ? "submitted" : "not_submitted")
+      : "not_applicable");
   const retry = !input.providerCompletionReceived
     && !input.taskId
     && input.requestedProvider !== "gemini"
