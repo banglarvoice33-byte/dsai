@@ -359,6 +359,48 @@ async function readBoundedProviderJson(response: Response, maxBytes = 512_000): 
 export function shouldConsumeSharedProviderQuota(provider: AIProvider, hasUserKey: boolean, freeOnlyMode = FREE_ONLY_MODE): boolean {
   return !hasUserKey && freeOnlyMode && (provider === "openrouter" || provider === "cloudflare" || provider === "gemini");
 }
+export type ProviderReportedUsage = {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+  providerCostUsd: number | null;
+};
+
+/** Accept only numeric usage reported by the provider; never estimate tokens or cost. */
+export function normalizeProviderReportedUsage(provider: AIProvider, payload: unknown): ProviderReportedUsage | null {
+  if (!payload || typeof payload !== "object") return null;
+  const response = payload as {
+    usage?: Record<string, unknown>;
+    usageMetadata?: Record<string, unknown>;
+  };
+  const usage = provider === "gemini" ? response.usageMetadata : response.usage;
+  if (!usage || typeof usage !== "object") return null;
+
+  const count = (...values: unknown[]) => {
+    for (const value of values) {
+      const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+      if (Number.isSafeInteger(parsed) && parsed >= 0) return parsed;
+    }
+    return null;
+  };
+  const cost = (...values: unknown[]) => {
+    for (const value of values) {
+      const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+      if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+    }
+    return null;
+  };
+  const normalized: ProviderReportedUsage = {
+    inputTokens: count(usage.prompt_tokens, usage.promptTokenCount, usage.input_tokens, usage.inputTokenCount),
+    outputTokens: count(usage.completion_tokens, usage.candidatesTokenCount, usage.output_tokens, usage.outputTokenCount),
+    totalTokens: count(usage.total_tokens, usage.totalTokenCount),
+    // OpenRouter returns provider-reported inference cost in USD. Other adapters
+    // remain NULL unless their response explicitly exposes a comparable value.
+    providerCostUsd: provider === "openrouter" ? cost(usage.cost, usage.total_cost) : null,
+  };
+  return Object.values(normalized).some(value => value !== null) ? normalized : null;
+}
+
 export async function runAIProvider(input: AICompletionInput, options: { skipRateLimit?: boolean } = {}) {
   throwIfRequestAborted(input.signal);
   if (process.env.AI_PROVIDERS_ENABLED !== "true") throw Object.assign(new Error("ai_providers_disabled"), { code: "AI_PROVIDERS_DISABLED", status: 503 });
@@ -424,7 +466,14 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       ? { contents: input.messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), systemInstruction: input.messages.find(m => m.role === "system") ? { parts: [{ text: input.messages.find(m => m.role === "system")!.content }] } : undefined, generationConfig: { maxOutputTokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { responseMimeType: "application/json" } : {}) } }
       : input.provider === "cloudflare"
         ? buildCloudflareRequestBody(input.messages, input.maxTokens)
-        : { model, messages: input.messages, max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { response_format: input.responseFormat } : {}), stream: false };
+        : {
+            model,
+            messages: input.messages,
+            max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096),
+            ...(input.responseFormat ? { response_format: input.responseFormat } : {}),
+            ...(input.provider === "openrouter" ? { usage: { include: true } } : {}),
+            stream: false,
+          };
     const response = await fetch(url, {
       method: "POST", redirect: "error", signal: controller.signal,
       headers: input.provider === "gemini" ? { "content-type": "application/json", "x-goog-api-key": key } : { authorization: `Bearer ${key}`, "content-type": "application/json", ...(input.provider === "openrouter" ? { "HTTP-Referer": process.env.APP_PUBLIC_URL || "https://dsai-one.vercel.app", "X-Title": "DSAI" } : {}) },
@@ -438,7 +487,12 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
         ? (payload.result?.response || payload.result?.choices?.[0]?.message?.content)
         : payload.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text) throw Object.assign(new Error("provider_empty_response"), { code: "PROVIDER_EMPTY_RESPONSE", status: 502 });
-    return { provider: input.provider, model: resolveProviderModel(input.provider, model, payload.model), text };
+    return {
+      provider: input.provider,
+      model: resolveProviderModel(input.provider, model, payload.model),
+      text,
+      usage: normalizeProviderReportedUsage(input.provider, payload),
+    };
   } catch (error) {
     // A transport or timeout failure cannot prove whether the provider accepted or billed the request.
     if (controller.signal.aborted) {
