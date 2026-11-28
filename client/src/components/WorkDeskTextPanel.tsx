@@ -110,6 +110,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini">("auto");
   const [selectedModel, setSelectedModel] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [geminiBillingConsent, setGeminiBillingConsent] = useState(false);
   const [showFiles, setShowFiles] = useState(initialShowFiles);
   const [documentExtractionPending, setDocumentExtractionPending] = useState(false);
@@ -151,6 +152,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
+    enabled: showAdvanced,
     retry: false,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
@@ -601,7 +603,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {documentExtractionPending && <p role="status" className="mx-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">নথির নিরাপত্তা যাচাই ও লেখা পড়া হচ্ছে। শেষ হলে নির্দেশনায় যোগ হবে; তার আগে পাঠানো বন্ধ থাকবে।</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ed] px-2 pt-3">
-            <details className="min-w-0 flex-1">
+            <details open={showAdvanced} onToggle={event => setShowAdvanced(event.currentTarget.open)} className="min-w-0 flex-1">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full px-3 text-xs font-semibold text-[#52675b] hover:bg-[#f5f7f5] [&::-webkit-details-marker]:hidden">
                 <Sparkles size={15} /> আরও বিকল্প
               </summary>
