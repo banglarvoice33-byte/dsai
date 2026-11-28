@@ -158,10 +158,13 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const canSelectFreeModel = modelCatalog.data?.platformAvailable === true
     || (selectedProvider === "openrouter" && personalOpenRouterReady);
   useEffect(() => {
-    if (selectedModel && modelCatalog.data && !modelCatalog.data.models.some(model => model.id === selectedModel)) {
+    if (selectedModel && (
+      !canSelectFreeModel
+      || (modelCatalog.data && !modelCatalog.data.models.some(model => model.id === selectedModel))
+    )) {
       setSelectedModel("");
     }
-  }, [modelCatalog.data, selectedModel]);
+  }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
   useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
