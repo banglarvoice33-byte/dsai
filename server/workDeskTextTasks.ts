@@ -53,6 +53,45 @@ async function recordTextTaskEvent(
   `);
 }
 
+/** Keep the user-visible transcript synchronized with the durable task lifecycle. */
+function messageStatusFromTaskStatus(status: string): "queued" | "running" | "completed" | "failed" | "cancelled" {
+  if (status === "running") return "running";
+  if (status === "completed") return "completed";
+  if (status === "failed") return "failed";
+  if (status === "cancelled") return "cancelled";
+  return "queued";
+}
+
+async function syncTaskMessages(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, row: any) {
+  await db.transaction(async tx => {
+    await tx.execute(sql`
+      INSERT INTO private.workdesk_conversation_messages
+        (user_id, conversation_id, task_id, role, content, status, created_at, updated_at)
+      VALUES
+        (${row.user_id}, ${row.conversation_id}::uuid, ${row.id}::uuid, 'user', ${row.prompt}, 'completed', ${row.created_at ?? new Date()}, now())
+      ON CONFLICT (task_id, role) DO UPDATE
+        SET content = EXCLUDED.content,
+            updated_at = now()
+    `);
+    await tx.execute(sql`
+      INSERT INTO private.workdesk_conversation_messages
+        (user_id, conversation_id, task_id, role, content, status, provider, model, error_code, created_at, updated_at)
+      VALUES
+        (${row.user_id}, ${row.conversation_id}::uuid, ${row.id}::uuid, 'assistant',
+         ${row.result_text ?? ""}, ${messageStatusFromTaskStatus(row.status)},
+         ${row.provider ?? null}, ${row.model ?? null}, ${row.error_code ?? null},
+         ${row.created_at ?? new Date()}, now())
+      ON CONFLICT (task_id, role) DO UPDATE
+        SET content = EXCLUDED.content,
+            status = EXCLUDED.status,
+            provider = EXCLUDED.provider,
+            model = EXCLUDED.model,
+            error_code = EXCLUDED.error_code,
+            updated_at = now()
+    `);
+  });
+}
+
 /**
  * Persist a durable task and return its ID before provider execution begins.
  * The authenticated client then starts a separate owner-scoped worker request,
@@ -122,11 +161,14 @@ export async function createWorkDeskTextTask(input: {
     if (!row || row.conversation_id !== conversationId || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (row.requested_model ?? null) !== requestedModel || (input.provider === "gemini" && !row.provider_consent_at)) {
       throw Object.assign(new Error("idempotency_conflict"), { code: "CONFLICT" });
     }
+    // Idempotent retries also repair a transcript row if an earlier write was interrupted.
+    await syncTaskMessages(db, row);
     // Return the persisted task immediately. The client starts it in a second
     // authenticated request, so the task ID is available to Cancel immediately.
     return toPublic(row, true);
   }
 
+  await syncTaskMessages(db, row);
   await recordTextTaskEvent(db, {
     taskId: row.id,
     userId: input.userId,
@@ -195,6 +237,11 @@ export async function cancelWorkDeskTextTask(userId: number, taskId: string) {
   `);
   const row = (rows as unknown as any[])[0];
   if (row) {
+    await db.execute(sql`
+      UPDATE private.workdesk_conversation_messages
+      SET status = 'cancelled', error_code = NULL, updated_at = now()
+      WHERE user_id = ${userId} AND task_id = ${taskId}::uuid AND role = 'assistant'
+    `);
     await recordTextTaskEvent(db, {
       taskId,
       userId,
@@ -232,6 +279,11 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
   `);
   const row = (rows as unknown as any[])[0];
   if (!row) return getWorkDeskTextTask(userId, taskId);
+  await db.execute(sql`
+    UPDATE private.workdesk_conversation_messages
+    SET content = '', status = 'queued', provider = NULL, model = NULL, error_code = NULL, updated_at = now()
+    WHERE user_id = ${userId} AND task_id = ${taskId}::uuid AND role = 'assistant'
+  `);
   await recordTextTaskEvent(db, {
     taskId,
     userId,
@@ -289,6 +341,16 @@ async function claimNextTextTask(ownerUserId?: number, requestedTaskId?: string)
     SELECT * FROM private.workdesk_text_tasks WHERE id = ${taskId}::uuid LIMIT 1
   `);
   const row = (rows as unknown as any[])[0];
+  if (row) {
+    await db.execute(sql`
+      UPDATE private.workdesk_conversation_messages
+      SET status = 'running', error_code = NULL, updated_at = now()
+      WHERE user_id = ${row.user_id}
+        AND task_id = ${row.id}::uuid
+        AND role = 'assistant'
+        AND status IN ('queued', 'running')
+    `);
+  }
   return row ? { row, leaseToken } : null;
 }
 
@@ -468,6 +530,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       `);
       const finalRow = (saved as unknown as any[])[0];
       if (finalRow) {
+        await syncTaskMessages(db, finalRow);
         await recordTextTaskEvent(db, {
           taskId: row.id,
           userId: row.user_id,
@@ -503,6 +566,15 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       `);
       const state = (failed as unknown as any[])[0];
       if (state) {
+        await db.execute(sql`
+          UPDATE private.workdesk_conversation_messages
+          SET status = ${messageStatusFromTaskStatus(state.status)},
+              error_code = ${code},
+              updated_at = now()
+          WHERE user_id = ${row.user_id}
+            AND task_id = ${row.id}::uuid
+            AND role = 'assistant'
+        `);
         await recordTextTaskEvent(db, {
           taskId: row.id,
           userId: row.user_id,
