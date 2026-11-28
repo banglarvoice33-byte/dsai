@@ -26,7 +26,7 @@ export function mapTaskStatusToMessageStatus(
   }
 }
 
-function boundedInteger(value: number, fallback: number, maximum: number) {
+export function boundConversationQueryLimit(value: number, fallback: number, maximum: number) {
   return Number.isFinite(value) ? Math.min(Math.max(Math.trunc(value), 1), maximum) : fallback;
 }
 
@@ -37,7 +37,7 @@ export async function listWorkDeskConversations(
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
-  const limit = boundedInteger(options.limit ?? DEFAULT_CONVERSATION_LIMIT, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
+  const limit = boundConversationQueryLimit(options.limit ?? DEFAULT_CONVERSATION_LIMIT, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
   const includeArchived = options.includeArchived === true;
   const rows = await db.execute(sql`
     SELECT
@@ -81,7 +81,7 @@ export async function listWorkDeskConversationMessages(
 ) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
-  const limit = boundedInteger(requestedLimit, DEFAULT_MESSAGE_LIMIT, MAX_MESSAGE_LIMIT);
+  const limit = boundConversationQueryLimit(requestedLimit, DEFAULT_MESSAGE_LIMIT, MAX_MESSAGE_LIMIT);
   const rows = await db.execute(sql`
     SELECT *
     FROM (
@@ -120,7 +120,7 @@ export async function searchWorkDeskConversations(userId: number, query: string,
   if (!db) throw new Error("Database is not configured");
   const term = query.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120);
   if (term.length < 2) return [];
-  const limit = boundedInteger(requestedLimit, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
+  const limit = boundConversationQueryLimit(requestedLimit, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
   return db.execute(sql`
     SELECT
       conversation.id,
@@ -160,8 +160,13 @@ export async function searchWorkDeskConversations(userId: number, query: string,
   `);
 }
 
+export function normalizeConversationTitle(title: string) {
+  const normalized = title.normalize("NFC").trim().replace(/\s+/g, " ");
+  return Array.from(normalized).slice(0, 160).join("");
+}
+
 export async function renameWorkDeskConversation(userId: number, conversationId: string, title: string) {
-  const cleanTitle = title.normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 160);
+  const cleanTitle = normalizeConversationTitle(title);
   if (!cleanTitle) throw Object.assign(new Error("conversation_title_required"), { code: "BAD_REQUEST" });
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
