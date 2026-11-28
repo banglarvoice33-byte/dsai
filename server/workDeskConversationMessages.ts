@@ -312,7 +312,7 @@ export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 5
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const limit = boundConversationQueryLimit(requestedLimit, 50, 100);
-  return db.execute(sql`
+  const rows = await db.execute(sql`
     SELECT
       id,
       task_id AS "taskId",
