@@ -1522,3 +1522,14 @@ body {
     transform: translateX(-50%) rotate(-20deg) scale(0.58);
   }
 }
+
+
+/* Tablet hero illustration bounds: avoid a rotated orbit escaping the viewport at 768px. */
+@media (min-width: 561px) and (max-width: 900px) {
+  .hero-visual .map-orbit {
+    left: 50%;
+    transform-origin: center;
+    transform: translateX(-50%) rotate(-20deg) scale(0.88);
+    animation: none;
+  }
+}
