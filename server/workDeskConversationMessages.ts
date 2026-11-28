@@ -178,7 +178,7 @@ export async function listWorkDeskConversationMessages(
       message.model,
       message.error_code AS "errorCode",
       message.usage_json AS usage,
-      message.created_at AS "createdAt",
+      to_char(message.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
       message.updated_at AS "updatedAt"
     FROM private.workdesk_conversation_messages AS message
     INNER JOIN private.workdesk_text_conversations AS conversation
@@ -209,9 +209,8 @@ export async function listWorkDeskConversationMessages(
   const oldest = items[items.length - 1];
   const nextCursor = hasMore && oldest
     ? {
-        createdAt: oldest.createdAt instanceof Date
-          ? oldest.createdAt.toISOString()
-          : new Date(oldest.createdAt).toISOString(),
+        // Preserve PostgreSQL microseconds; JS Date would truncate cursor precision to milliseconds.
+        createdAt: String(oldest.createdAt),
         taskId: oldest.taskId,
         roleOrder: oldest.role === "user" ? 0 as const : 1 as const,
       }
