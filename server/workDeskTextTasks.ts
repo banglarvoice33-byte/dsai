@@ -60,6 +60,7 @@ export function resolveWorkDeskFailureDisposition(input: {
   // only when the adapter or local control flow proves that no request was sent.
   const retry = !input.providerCompletionReceived
     && !input.taskId
+    && input.requestedProvider !== "gemini"
     && (!input.requestedProvider || chargeStatus === "not_submitted")
     && !input.permanent
     && input.attemptCount < input.maxAttempts;
