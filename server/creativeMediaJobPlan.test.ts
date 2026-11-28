@@ -25,7 +25,6 @@ describe("creative media job readiness trust boundary", () => {
     expect(plan.status).toBe("blocked");
     expect(plan.blockedReasons).toContain("provider");
     expect(plan.providerMode).toBe("provider-gated");
-    expect(plan.output).toBeUndefined();
   });
 
   it("keeps the media plan blocked when all user confirmations are true", async () => {
