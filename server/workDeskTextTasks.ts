@@ -472,6 +472,9 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     const claimed = await claimNextTextTask(ownerUserId, taskId);
     if (!claimed) break;
     const { row, leaseToken } = claimed;
+    // Once a provider has returned a response, retrying this task could duplicate
+    // provider spend if the following database transaction fails.
+    let providerCompletionReceived = false;
     try {
       const systemMessage = {
         role: "system" as const,
@@ -534,6 +537,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               signal,
             }),
       );
+      providerCompletionReceived = true;
 
       // Commit task completion, transcript messages, provider usage, and audit event
       // atomically. A partial write must never leave a completed task with a blank
@@ -616,11 +620,13 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     } catch (error) {
       const code = String((error as { code?: string })?.code || "AI_TASK_FAILED").slice(0, 80);
       const permanent = ["BAD_REQUEST", "INVALID_PROMPT", "UNAUTHORIZED", "FORBIDDEN"].includes(code);
-      const chargeStatus = (error as { chargeStatus?: "unknown" | "not_submitted" | "not_applicable" })?.chargeStatus
-        ?? (row.requested_provider === "gemini" ? "not_submitted" : "not_applicable");
-      // Never automatically retry user-funded Gemini requests: an interrupted
-      // provider call may have been accepted and billed even without a response.
-      const retry = !taskId && row.requested_provider !== "gemini" && !permanent && Number(row.attempt_count) < Number(row.max_attempts);
+      const chargeStatus = (error as { chargeStatus?: "unknown" | "submitted" | "not_submitted" | "not_applicable" })?.chargeStatus
+        ?? (providerCompletionReceived
+          ? (row.requested_provider === "gemini" ? "submitted" : "not_applicable")
+          : (row.requested_provider === "gemini" ? "not_submitted" : "not_applicable"));
+      // Never automatically retry a task after a provider response was received:
+      // a persistence failure must not trigger a second billable provider request.
+      const retry = !providerCompletionReceived && !taskId && row.requested_provider !== "gemini" && !permanent && Number(row.attempt_count) < Number(row.max_attempts);
       const delaySeconds = Math.min(900, 30 * (2 ** Math.max(0, Number(row.attempt_count) - 1)));
       const failed = await db.execute(sql`
         UPDATE private.workdesk_text_tasks
