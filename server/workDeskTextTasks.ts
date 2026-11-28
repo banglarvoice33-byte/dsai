@@ -62,15 +62,17 @@ export async function createWorkDeskTextTask(input: {
 }) {
   const prompt = input.prompt.normalize("NFC").trim();
   const requestedModel = input.requestedModel?.trim() || null;
+  if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
+    throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
+  }
+  if (input.provider === "gemini" && input.providerConsent !== true) {
+    throw Object.assign(new Error("gemini_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
+  }
   if (requestedModel && input.provider === "gemini") {
     throw Object.assign(new Error("model_selection_requires_openrouter"), { code: "MODEL_NOT_ALLOWED" });
   }
   if (requestedModel && !(await isOpenRouterFreeModelAllowed(requestedModel))) {
     throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED" });
-  }
-  if (input.provider === "gemini" && input.providerConsent !== true) throw Object.assign(new Error("gemini_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
-  if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
-    throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
   }
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
