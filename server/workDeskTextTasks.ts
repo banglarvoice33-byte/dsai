@@ -192,7 +192,7 @@ export async function createWorkDeskTextTask(input: {
     INSERT INTO private.workdesk_text_tasks
       (user_id, conversation_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_charge_status, status, max_attempts)
     VALUES
-      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider === "gemini" ? "not_submitted" : "not_applicable"}, 'queued', 3)
+      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider ? "not_submitted" : "not_applicable"}, 'queued', 3)
     ON CONFLICT (user_id, idempotency_key) DO NOTHING
     RETURNING *
   `);
@@ -269,8 +269,8 @@ export async function cancelWorkDeskTextTask(userId: number, taskId: string) {
     UPDATE private.workdesk_text_tasks
     SET status = 'cancelled',
         cancel_requested_at = now(),
-        provider_charge_status = CASE WHEN requested_provider = 'gemini' AND status = 'running' THEN 'unknown' WHEN requested_provider = 'gemini' THEN 'not_submitted' ELSE provider_charge_status END,
-        error_message = CASE WHEN requested_provider = 'gemini' AND status = 'running' THEN 'provider_charge_status_unknown' ELSE error_message END,
+        provider_charge_status = CASE WHEN requested_provider IS NOT NULL AND status = 'running' THEN 'unknown' WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
+        error_message = CASE WHEN requested_provider IS NOT NULL AND status = 'running' THEN 'provider_charge_status_unknown' ELSE error_message END,
         lease_token = NULL,
         lease_expires_at = NULL,
         next_retry_at = NULL,
@@ -308,7 +308,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
     UPDATE private.workdesk_text_tasks
     SET status = 'queued',
         attempt_count = 0,
-        provider_charge_status = CASE WHEN requested_provider = 'gemini' THEN 'not_submitted' ELSE provider_charge_status END,
+        provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
         provider_consent_at = CASE WHEN requested_provider = 'gemini' THEN now() ELSE provider_consent_at END,
         next_retry_at = NULL,
         lease_token = NULL,
@@ -600,7 +600,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               provider = ${completion.provider},
               model = ${completion.model},
               usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
-              provider_charge_status = CASE WHEN ${row.requested_provider === "gemini"} THEN 'submitted' ELSE 'not_applicable' END,
+              provider_charge_status = CASE WHEN ${Boolean(row.requested_provider)} THEN 'submitted' ELSE 'not_applicable' END,
               error_code = NULL,
               error_message = NULL,
               lease_token = NULL,
