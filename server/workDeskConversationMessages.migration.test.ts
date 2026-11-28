@@ -13,11 +13,34 @@ const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).statu
 const containerName = `dsai-message-migration-${process.pid}-${randomUUID().slice(0, 8)}`;
 
 function psql(statement: string) {
-  return execFileSync("docker", [
+  const args = [
     "exec", "-i", containerName,
     "psql", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
     "-U", "postgres", "-d", "dsai_message_test",
-  ], { input: statement, encoding: "utf8", maxBuffer: 2 * 1024 * 1024 }).trim();
+  ];
+
+  // The official Postgres image briefly starts a temporary server while
+  // applying init scripts, then restarts the final server. pg_isready can
+  // observe that temporary server, so retry only transient startup/shutdown
+  // connection failures; SQL errors must fail immediately.
+  const deadline = Date.now() + 30_000;
+  let lastError = "POSTGRES_NOT_READY";
+  while (Date.now() < deadline) {
+    const result = spawnSync("docker", args, {
+      input: statement,
+      encoding: "utf8",
+      maxBuffer: 2 * 1024 * 1024,
+    });
+    if (result.status === 0) return (result.stdout ?? "").trim();
+
+    lastError = [result.stderr, result.error?.message].filter(Boolean).join("\\n");
+    if (!/database system is (?:shutting down|starting up)|not yet accepting connections|No such container|container is not running/i.test(lastError)) {
+      throw new Error(lastError || "POSTGRES_COMMAND_FAILED");
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+  }
+
+  throw new Error(`POSTGRES_STARTUP_TIMEOUT: ${lastError}`);
 }
 
 describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isolated PostgreSQL)", () => {
