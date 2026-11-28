@@ -12,35 +12,34 @@ const providerOutcomeMigrationSql = readFileSync(providerOutcomeMigrationPath, "
 const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
 const containerName = `dsai-message-migration-${process.pid}-${randomUUID().slice(0, 8)}`;
 
-function psql(statement: string) {
-  const args = [
-    "exec", "-i", containerName,
-    "psql", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
-    "-U", "postgres", "-d", "dsai_message_test",
-  ];
-
-  // The official Postgres image briefly starts a temporary server while
-  // applying init scripts, then restarts the final server. pg_isready can
-  // observe that temporary server, so retry only transient startup/shutdown
-  // connection failures; SQL errors must fail immediately.
+function waitForFinalPostgresStartup() {
+  // The official Postgres image starts a temporary server to run init scripts.
+  // pg_isready alone can accept that server immediately before it shuts down.
+  // Wait for the entrypoint's final-startup marker before issuing SQL.
   const deadline = Date.now() + 30_000;
-  let lastError = "POSTGRES_NOT_READY";
   while (Date.now() < deadline) {
-    const result = spawnSync("docker", args, {
-      input: statement,
-      encoding: "utf8",
-      maxBuffer: 2 * 1024 * 1024,
-    });
-    if (result.status === 0) return (result.stdout ?? "").trim();
-
-    lastError = [result.stderr, result.error?.message].filter(Boolean).join("\\n");
-    if (!/database system is (?:shutting down|starting up)|not yet accepting connections|No such container|container is not running/i.test(lastError)) {
-      throw new Error(lastError || "POSTGRES_COMMAND_FAILED");
+    const logs = spawnSync("docker", ["logs", containerName], { encoding: "utf8" });
+    const output = `${logs.stdout ?? ""}\\n${logs.stderr ?? ""}`;
+    if (output.includes("PostgreSQL init process complete; ready for start up.")) {
+      const ready = spawnSync("docker", [
+        "exec", containerName, "pg_isready", "-U", "postgres", "-d", "dsai_message_test",
+      ], { stdio: "ignore" });
+      if (ready.status === 0) return;
     }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
   }
+  throw new Error("POSTGRES_FINAL_STARTUP_TIMEOUT");
+}
 
-  throw new Error(`POSTGRES_STARTUP_TIMEOUT: ${lastError}`);
+function psql(statement: string) {
+  // Never replay a SQL batch after an uncertain connection failure: earlier
+  // statements in a multi-statement batch may already have committed.
+  waitForFinalPostgresStartup();
+  return execFileSync("docker", [
+    "exec", "-i", containerName,
+    "psql", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
+    "-U", "postgres", "-d", "dsai_message_test",
+  ], { input: statement, encoding: "utf8", maxBuffer: 2 * 1024 * 1024 }).trim();
 }
 
 describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isolated PostgreSQL)", () => {
