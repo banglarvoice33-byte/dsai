@@ -293,7 +293,7 @@ try {
         assert.deepEqual(undersizedControls, [], `${route} has mobile form controls below 16px on ${viewport.name}: ${JSON.stringify(undersizedControls)}`);
       }
 
-      if ((!isPrivateRoute && ["desktop", "mobile-320"].includes(viewport.name)) || ["/lead-composer", "/workspace?panel=files", "/confirm/invalid"].includes(route)) {
+      // Run axe on every public route at every viewport. Keep targeted private-route\n      // checks on all seven viewports because these screens still expose user-facing controls.\n      if (!isPrivateRoute || ["/lead-composer", "/workspace?panel=files", "/confirm/invalid"].includes(route)) {
         const axeResults = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
           .analyze();
