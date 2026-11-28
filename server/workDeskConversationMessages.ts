@@ -1,0 +1,204 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "./db";
+
+const DEFAULT_CONVERSATION_LIMIT = 30;
+const MAX_CONVERSATION_LIMIT = 100;
+const DEFAULT_MESSAGE_LIMIT = 100;
+const MAX_MESSAGE_LIMIT = 200;
+
+/** Convert a durable task lifecycle into the smaller user-visible message lifecycle. */
+export function mapTaskStatusToMessageStatus(
+  status: string,
+): "queued" | "running" | "completed" | "failed" | "cancelled" {
+  switch (status) {
+    case "running":
+      return "running";
+    case "completed":
+      return "completed";
+    case "failed":
+      return "failed";
+    case "cancelled":
+      return "cancelled";
+    case "queued":
+    case "retry_wait":
+    default:
+      return "queued";
+  }
+}
+
+function boundedInteger(value: number, fallback: number, maximum: number) {
+  return Number.isFinite(value) ? Math.min(Math.max(Math.trunc(value), 1), maximum) : fallback;
+}
+
+/** List only the authenticated owner's conversations; archived items are opt-in. */
+export async function listWorkDeskConversations(
+  userId: number,
+  options: { limit?: number; includeArchived?: boolean } = {},
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const limit = boundedInteger(options.limit ?? DEFAULT_CONVERSATION_LIMIT, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
+  const includeArchived = options.includeArchived === true;
+  const rows = await db.execute(sql`
+    SELECT
+      conversation.id,
+      conversation.title,
+      conversation.created_at AS "createdAt",
+      conversation.updated_at AS "updatedAt",
+      conversation.pinned_at AS "pinnedAt",
+      conversation.archived_at AS "archivedAt",
+      COUNT(message.id)::integer AS "messageCount",
+      (
+        SELECT LEFT(latest.content, 240)
+        FROM private.workdesk_conversation_messages AS latest
+        WHERE latest.user_id = conversation.user_id
+          AND latest.conversation_id = conversation.id
+        ORDER BY latest.created_at DESC, latest.id DESC
+        LIMIT 1
+      ) AS "lastMessagePreview"
+    FROM private.workdesk_text_conversations AS conversation
+    LEFT JOIN private.workdesk_conversation_messages AS message
+      ON message.user_id = conversation.user_id
+      AND message.conversation_id = conversation.id
+    WHERE conversation.user_id = ${userId}
+      AND conversation.deleted_at IS NULL
+      AND (${includeArchived} OR conversation.archived_at IS NULL)
+    GROUP BY conversation.id
+    ORDER BY
+      (conversation.pinned_at IS NOT NULL) DESC,
+      COALESCE(MAX(message.created_at), conversation.updated_at) DESC,
+      conversation.id DESC
+    LIMIT ${limit}
+  `);
+  return rows;
+}
+
+/** Fetch a chronological, bounded message window after verifying conversation ownership. */
+export async function listWorkDeskConversationMessages(
+  userId: number,
+  conversationId: string,
+  requestedLimit = DEFAULT_MESSAGE_LIMIT,
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const limit = boundedInteger(requestedLimit, DEFAULT_MESSAGE_LIMIT, MAX_MESSAGE_LIMIT);
+  const rows = await db.execute(sql`
+    SELECT
+      message.id,
+      message.task_id AS "taskId",
+      message.role,
+      message.content,
+      message.status,
+      message.provider,
+      message.model,
+      message.error_code AS "errorCode",
+      message.usage_json AS usage,
+      message.created_at AS "createdAt",
+      message.updated_at AS "updatedAt"
+    FROM private.workdesk_conversation_messages AS message
+    INNER JOIN private.workdesk_text_conversations AS conversation
+      ON conversation.id = message.conversation_id
+      AND conversation.user_id = message.user_id
+    WHERE message.user_id = ${userId}
+      AND message.conversation_id = ${conversationId}::uuid
+      AND conversation.deleted_at IS NULL
+    ORDER BY message.created_at ASC, message.id ASC
+    LIMIT ${limit}
+  `);
+  return rows;
+}
+
+/** Search titles and message bodies without exposing other users' rows. */
+export async function searchWorkDeskConversations(userId: number, query: string, requestedLimit = 30) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const term = query.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120);
+  if (term.length < 2) return [];
+  const limit = boundedInteger(requestedLimit, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
+  return db.execute(sql`
+    SELECT
+      conversation.id,
+      conversation.title,
+      conversation.updated_at AS "updatedAt",
+      conversation.pinned_at AS "pinnedAt",
+      conversation.archived_at AS "archivedAt"
+    FROM private.workdesk_text_conversations AS conversation
+    WHERE conversation.user_id = ${userId}
+      AND conversation.deleted_at IS NULL
+      AND (
+        position(lower(${term}) in lower(conversation.title)) > 0
+        OR EXISTS (
+          SELECT 1
+          FROM private.workdesk_conversation_messages AS message
+          WHERE message.user_id = conversation.user_id
+            AND message.conversation_id = conversation.id
+            AND position(lower(${term}) in lower(message.content)) > 0
+        )
+      )
+    ORDER BY (conversation.pinned_at IS NOT NULL) DESC, conversation.updated_at DESC
+    LIMIT ${limit}
+  `);
+}
+
+export async function renameWorkDeskConversation(userId: number, conversationId: string, title: string) {
+  const cleanTitle = title.normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 160);
+  if (!cleanTitle) throw Object.assign(new Error("conversation_title_required"), { code: "BAD_REQUEST" });
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db.execute(sql`
+    UPDATE private.workdesk_text_conversations
+    SET title = ${cleanTitle}, updated_at = now()
+    WHERE id = ${conversationId}::uuid
+      AND user_id = ${userId}
+      AND deleted_at IS NULL
+    RETURNING id, title, updated_at AS "updatedAt"
+  `);
+  return (rows as unknown as any[])[0] ?? null;
+}
+
+export async function setWorkDeskConversationPinned(userId: number, conversationId: string, pinned: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db.execute(sql`
+    UPDATE private.workdesk_text_conversations
+    SET pinned_at = CASE WHEN ${pinned} THEN COALESCE(pinned_at, now()) ELSE NULL END,
+        updated_at = now()
+    WHERE id = ${conversationId}::uuid
+      AND user_id = ${userId}
+      AND deleted_at IS NULL
+    RETURNING id, pinned_at AS "pinnedAt", updated_at AS "updatedAt"
+  `);
+  return (rows as unknown as any[])[0] ?? null;
+}
+
+export async function setWorkDeskConversationArchived(userId: number, conversationId: string, archived: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db.execute(sql`
+    UPDATE private.workdesk_text_conversations
+    SET archived_at = CASE WHEN ${archived} THEN COALESCE(archived_at, now()) ELSE NULL END,
+        updated_at = now()
+    WHERE id = ${conversationId}::uuid
+      AND user_id = ${userId}
+      AND deleted_at IS NULL
+    RETURNING id, archived_at AS "archivedAt", updated_at AS "updatedAt"
+  `);
+  return (rows as unknown as any[])[0] ?? null;
+}
+
+/** Soft-delete preserves the audit trail and makes accidental deletion recoverable by operators. */
+export async function softDeleteWorkDeskConversation(userId: number, conversationId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db.execute(sql`
+    UPDATE private.workdesk_text_conversations
+    SET deleted_at = COALESCE(deleted_at, now()),
+        archived_at = COALESCE(archived_at, now()),
+        updated_at = now()
+    WHERE id = ${conversationId}::uuid
+      AND user_id = ${userId}
+      AND deleted_at IS NULL
+    RETURNING id, deleted_at AS "deletedAt"
+  `);
+  return (rows as unknown as any[])[0] ?? null;
+}
