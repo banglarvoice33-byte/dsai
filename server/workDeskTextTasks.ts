@@ -41,6 +41,8 @@ export function resolveWorkDeskFailureDisposition(input: {
   requestedProvider?: "openrouter" | "gemini" | null;
   providerCompletionReceived: boolean;
   providerChargeStatus?: WorkDeskChargeStatus;
+  /** False only when failure happened before provider I/O was invoked. */
+  providerRequestStarted?: boolean;
   taskId?: string | null;
   permanent: boolean;
   attemptCount: number;
@@ -50,11 +52,15 @@ export function resolveWorkDeskFailureDisposition(input: {
   // Preserve ambiguous transport outcomes supplied by the adapter as "unknown".
   const chargeStatus = input.providerChargeStatus
     ?? (input.requestedProvider
-      ? (input.providerCompletionReceived ? "submitted" : "not_submitted")
+      ? input.providerCompletionReceived
+        ? "submitted"
+        : input.providerRequestStarted === false ? "not_submitted" : "unknown"
       : "not_applicable");
+  // An ambiguous BYOK transport outcome is not proof of non-submission. Retry
+  // only when the adapter or local control flow proves that no request was sent.
   const retry = !input.providerCompletionReceived
     && !input.taskId
-    && input.requestedProvider !== "gemini"
+    && (!input.requestedProvider || chargeStatus === "not_submitted")
     && !input.permanent
     && input.attemptCount < input.maxAttempts;
   return { chargeStatus, retry };
@@ -696,6 +702,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       const { chargeStatus, retry } = resolveWorkDeskFailureDisposition({
         requestedProvider: row.requested_provider,
         providerCompletionReceived,
+        providerRequestStarted,
         providerChargeStatus: (error as { chargeStatus?: WorkDeskChargeStatus })?.chargeStatus,
         taskId,
         permanent,
