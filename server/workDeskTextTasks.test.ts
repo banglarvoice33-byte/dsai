@@ -113,6 +113,27 @@ describe("WorkDesk completion persistence failure safety", () => {
     expect(workerBody).toContain("!providerCompletionReceived && !taskId");
   });
 
+  it("records a successful OpenRouter BYOK provider response as submitted if persistence fails", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "submitted", retry: false });
+  });
+
+  it("marks an OpenRouter BYOK transport failure as not submitted only when the adapter proves that state", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "unknown", retry: false });
+  });
+
   it("records a successful BYOK Gemini provider response as submitted even if transcript persistence fails", () => {
     const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
     const workerBody = service.slice(workerStart);
