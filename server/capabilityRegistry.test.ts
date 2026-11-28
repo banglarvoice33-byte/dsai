@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCapabilitySnapshot } from "./capabilityRegistry";
+import { appRouter } from "./routers";
 
 const emptyProviders = {
   openrouter: { configured: false, enabled: false, model: "openrouter/free" },
@@ -89,5 +90,13 @@ describe("fail-closed capability registry", () => {
     const result = buildCapabilitySnapshot({}, emptyProviders);
     expect(JSON.stringify(result)).not.toContain("API_KEY");
     expect(JSON.stringify(result)).not.toContain("openrouter/free");
+  });
+});
+
+
+describe("capability snapshot authorization", () => {
+  it("rejects unauthenticated callers before reading capability configuration", async () => {
+    const caller = appRouter.createCaller({ req: {} as any, res: {} as any, user: null });
+    await expect(caller.capabilities.snapshot()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });
