@@ -65,7 +65,7 @@ export default function AIHub() {
             {DSAI_AI_HUB_CATEGORIES.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
         </div>
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="বিভাগ">
+        <div className="mt-3 flex flex-wrap gap-2 pb-1" role="group" aria-label="বিভাগ">
           <button type="button" onClick={() => setSelected("all")} aria-pressed={selected === "all"} className={"min-h-9 shrink-0 rounded-full px-4 py-2 text-xs font-semibold " + (selected === "all" ? "bg-[#176b4b] text-white" : "border border-[#e1e8e1] bg-white text-[#64746a]")}>সব বিভাগ</button>
           {DSAI_AI_HUB_CATEGORIES.map((category, index) => {
             const Icon = icons[index] ?? Bot;
