@@ -20,6 +20,11 @@ describe("WorkDesk conversation keyset pagination", () => {
     expect(service).toContain("return { items: items.reverse(), nextCursor }");
   });
 
+  it("preserves PostgreSQL microseconds in the cursor instead of truncating through JavaScript Date", () => {
+    expect(service).toContain("to_char(message.created_at AT TIME ZONE 'UTC'");
+    expect(service).toContain("createdAt: String(oldest.createdAt)");
+  });
+
   it("validates cursor fields and scopes every page to the authenticated owner and conversation", () => {
     expect(router).toContain("createdAt: z.string().datetime({ offset: true })");
     expect(router).toContain("taskId: z.string().uuid()");
