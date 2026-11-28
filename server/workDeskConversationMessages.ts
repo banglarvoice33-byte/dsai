@@ -213,7 +213,7 @@ export async function listWorkDeskConversationMessages(
           ? oldest.createdAt.toISOString()
           : new Date(oldest.createdAt).toISOString(),
         taskId: oldest.taskId,
-        roleOrder: oldest.role === "user" ? 0 : 1,
+        roleOrder: oldest.role === "user" ? 0 as const : 1 as const,
       }
     : null;
 
