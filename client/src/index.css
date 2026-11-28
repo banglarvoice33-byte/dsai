@@ -1440,9 +1440,10 @@ body {
 
 
 
-/* Mobile visual bounds: scale decorative orbits, never hide them with overflow clipping. */
+/* Mobile visual bounds: center and scale decorative orbits within narrow viewports. */
 @media (max-width: 560px) {
   .hero-visual .map-orbit {
+    left: 50%;
     transform-origin: center;
     animation-name: tactile-orbit-mobile;
   }
@@ -1453,8 +1454,8 @@ body {
   }
 }
 
-/* Keep the desktop orbit geometry unchanged; only narrow viewports use this scale. */
+/* Keep desktop geometry unchanged; mobile orbit bounds fit a 320px viewport. */
 @keyframes tactile-orbit-mobile {
-  from { transform: rotate(-20deg) scale(.65); }
-  to { transform: rotate(340deg) scale(.65); }
+  from { transform: translateX(-50%) rotate(-20deg) scale(.48); }
+  to { transform: translateX(-50%) rotate(340deg) scale(.48); }
 }
