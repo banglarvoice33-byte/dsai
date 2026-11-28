@@ -23,7 +23,7 @@ BEGIN
         )
       ) NOT VALID;
   END IF;
-END
+END;
 $migration$;
 
 ALTER TABLE private.workdesk_text_tasks
