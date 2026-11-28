@@ -24,6 +24,15 @@ import { getAdminOperationsSnapshot } from "./adminOperations";
 import { USER_CONNECTOR_PROVIDERS, connectUserConnector, disconnectUserConnector, listUserConnectors, testUserConnector } from "./userConnectors";
 import { getOptionalUserOpenRouterKey } from "./aiAssistant";
 import { getCapabilitySnapshot } from "./capabilityRegistry";
+import {
+  listWorkDeskConversations,
+  listWorkDeskConversationMessages,
+  searchWorkDeskConversations,
+  renameWorkDeskConversation,
+  setWorkDeskConversationPinned,
+  setWorkDeskConversationArchived,
+  softDeleteWorkDeskConversation,
+} from "./workDeskConversationMessages";
 
 const interestSchema = z.enum(["access", "creative", "both"]);
 const workflowSchema = z.enum(["document", "government", "healthcare", "jobs", "legal", "billing"]);
@@ -343,6 +352,49 @@ export const appRouter = router({
     textTasks: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(50).default(30) }).optional())
       .query(({ ctx, input }) => listWorkDeskTextTasks(ctx.user.id, input?.limit ?? 30)),
+    conversations: protectedProcedure
+      .input(z.object({
+        limit: z.number().int().min(1).max(100).default(30),
+        includeArchived: z.boolean().optional().default(false),
+      }).optional())
+      .query(({ ctx, input }) => listWorkDeskConversations(ctx.user.id, {
+        limit: input?.limit ?? 30,
+        includeArchived: input?.includeArchived === true,
+      })),
+    searchConversations: protectedProcedure
+      .input(z.object({ query: z.string().trim().min(2).max(120), limit: z.number().int().min(1).max(100).default(30) }))
+      .query(({ ctx, input }) => searchWorkDeskConversations(ctx.user.id, input.query, input.limit)),
+    conversationMessages: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), limit: z.number().int().min(1).max(200).default(100) }))
+      .query(({ ctx, input }) => listWorkDeskConversationMessages(ctx.user.id, input.conversationId, input.limit)),
+    renameConversation: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), title: z.string().trim().min(1).max(160) }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await renameWorkDeskConversation(ctx.user.id, input.conversationId, input.title);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return result;
+      }),
+    setConversationPinned: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), pinned: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await setWorkDeskConversationPinned(ctx.user.id, input.conversationId, input.pinned);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return result;
+      }),
+    setConversationArchived: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), archived: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await setWorkDeskConversationArchived(ctx.user.id, input.conversationId, input.archived);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return result;
+      }),
+    deleteConversation: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await softDeleteWorkDeskConversation(ctx.user.id, input.conversationId);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return { success: true as const };
+      }),
     createTextTask: protectedProcedure
       .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini"]).optional(), providerConsent: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider === "gemini" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Gemini provider billing consent is required." }); if (input.provider === "gemini" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
       .mutation(async ({ ctx, input }) => {
