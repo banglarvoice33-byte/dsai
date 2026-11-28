@@ -14,6 +14,11 @@ describe("Authenticated Work Desk dashboard shell", () => {
     expect(workspace).toContain('href="/learn"');
   });
 
+  it("avoids duplicate navigation by using the existing mobile Work Desk header", () => {
+    expect(workspace).toContain('hidden border-b border-[#e2e8e2] bg-white/95 backdrop-blur md:block');
+    expect(workspace).toContain('hidden items-center gap-1 md:flex lg:hidden');
+  });
+
   it("links the current workspace to its real composer and task-history anchors", () => {
     expect(workspace).toContain('href="#workdesk-title"');
     expect(workspace).toContain('href="#workdesk-history"');
