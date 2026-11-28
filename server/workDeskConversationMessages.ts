@@ -236,11 +236,11 @@ export async function getWorkDeskUsageSummary(userId: number) {
   const rows = await db.execute(sql`
     SELECT
       COUNT(*)::integer AS "requestCount",
-      COUNT(*) FILTER (WHERE billing_scope = 'byok')::integer AS "byokRequestCount",
-      COUNT(*) FILTER (WHERE billing_scope = 'platform')::integer AS "platformRequestCount",
+      (COUNT(*) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokRequestCount",
+      (COUNT(*) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformRequestCount",
       SUM(total_tokens) FILTER (WHERE reported) AS "reportedTotalTokens",
       SUM(provider_cost_usd) FILTER (WHERE billing_scope = 'byok') AS "byokProviderCostUsd",
-      COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'byok')::integer AS "byokCostReportedCount"
+      (COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokCostReportedCount"
     FROM private.workdesk_usage_events
     WHERE user_id = ${userId}
   `);
