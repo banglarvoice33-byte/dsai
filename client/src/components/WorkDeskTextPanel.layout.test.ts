@@ -41,6 +41,14 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('aria-live="polite"');
   });
 
+  it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
+    expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
+    expect(panel).toContain('aria-label="OpenRouter Free model"');
+    expect(panel).toContain("modelCatalog.data?.models");
+    expect(panel).toContain("requestedModel: selectedModel");
+    expect(panel).toContain("disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError}");
+  });
+
   it("creates Android-compatible idempotency keys without requiring crypto.randomUUID", () => {
     expect(panel).toContain("function createWorkDeskRequestId()");
     expect(panel).toContain('typeof cryptoApi?.randomUUID === "function"');
