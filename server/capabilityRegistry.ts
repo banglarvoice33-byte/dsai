@@ -75,6 +75,19 @@ export function buildCapabilitySnapshot(
     if (definition.id === "multi_model_chat") {
       const configuredProviders = Object.values(providers).filter((provider): provider is ProviderState => Boolean(provider?.configured));
       const enabledProviders = configuredProviders.filter(provider => provider.enabled);
+      const featureEnabled = env.AI_PROVIDERS_ENABLED?.trim() === "true";
+
+      // Check the feature flag here as well as in getAIProviderStatus(). This keeps
+      // the pure registry fail-closed even when called with stale or mocked provider data.
+      if (!featureEnabled) {
+        return {
+          id: definition.id,
+          state: configuredProviders.length > 0 ? "blocked" : "not_configured",
+          missingConfiguration: 1,
+          reason: "provider_feature_flag_disabled",
+          activationRequires: [...definition.activationRequires],
+        };
+      }
       if (enabledProviders.length > 0) {
         return {
           id: definition.id,
@@ -95,10 +108,11 @@ export function buildCapabilitySnapshot(
 
     const missing = definition.required.filter(name => {
       const value = env[name]?.trim();
-      return !value || (name.endsWith("_ENABLED") || name.endsWith("_READY") || name.endsWith("_INPUT")
-        || name.endsWith("_SEARCH") || name.endsWith("_VERIFICATION_ENABLED")) && value !== "true";
+      const isBooleanSwitch = name.endsWith("_ENABLED") || name.endsWith("_READY")
+        || name.endsWith("_INPUT") || name.endsWith("_SEARCH")
+        || name.endsWith("_VERIFICATION_ENABLED");
+      return !value || (isBooleanSwitch && value !== "true");
     });
-    const configuredCount = definition.required.length - missing.length;
     const state: CapabilityState = missing.length === definition.required.length
       ? "not_configured"
       : missing.length > 0
