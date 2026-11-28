@@ -105,14 +105,14 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
   it("forces RLS, blocks browser table privileges, and keeps usage events append-only", () => {
     const result = psql(`
       SELECT
-        messages.relrowsecurity,
-        messages.relforcerowsecurity,
-        has_table_privilege('anon', 'private.workdesk_conversation_messages', 'SELECT'),
-        has_table_privilege('authenticated', 'private.workdesk_conversation_messages', 'SELECT'),
-        has_table_privilege('service_role', 'private.workdesk_conversation_messages', 'INSERT'),
-        has_table_privilege('service_role', 'private.workdesk_usage_events', 'INSERT'),
-        has_table_privilege('service_role', 'private.workdesk_usage_events', 'UPDATE'),
-        has_table_privilege('service_role', 'private.workdesk_usage_events', 'DELETE')
+        messages.relrowsecurity::text,
+        messages.relforcerowsecurity::text,
+        has_table_privilege('anon', 'private.workdesk_conversation_messages', 'SELECT')::text,
+        has_table_privilege('authenticated', 'private.workdesk_conversation_messages', 'SELECT')::text,
+        has_table_privilege('service_role', 'private.workdesk_conversation_messages', 'INSERT')::text,
+        has_table_privilege('service_role', 'private.workdesk_usage_events', 'INSERT')::text,
+        has_table_privilege('service_role', 'private.workdesk_usage_events', 'UPDATE')::text,
+        has_table_privilege('service_role', 'private.workdesk_usage_events', 'DELETE')::text
       FROM pg_class AS messages
       INNER JOIN pg_namespace AS schema ON schema.oid = messages.relnamespace
       WHERE schema.nspname = 'private'
