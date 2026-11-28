@@ -598,6 +598,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                         <Button type="button" size="sm" variant="outline" onClick={() => void copyText(message.content)}>কপি</Button>
                         {allTasks.some(task => task.id === message.taskId) && (
                           <Button type="button" size="sm" variant="outline" onClick={() => {
+                            setEditedResult(message.content);
+                            setDraftTaskId(message.taskId);
                             setSelectedTaskId(message.taskId);
                             setShowCurrentResult(true);
                             setIsEditingResult(true);
