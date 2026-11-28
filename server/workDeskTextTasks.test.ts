@@ -248,5 +248,7 @@ describe("WorkDesk manual retry provider outcome guard", () => {
     expect(service).toContain("PROVIDER_OUTCOME_RECONCILIATION_REQUIRED");
     expect(service).toContain("provider_outcome_status = 'unknown'");
     expect(service).toContain("provider_outcome_status = 'response_received'");
+    expect(panel).toContain("provider_outcome_requires_reconciliation");
+    expect(panel).toContain("দ্বৈত খরচ এড়াতে পুনরায় পাঠানো বন্ধ রাখা হয়েছে");
   });
 });
