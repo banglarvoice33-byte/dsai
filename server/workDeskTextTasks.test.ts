@@ -102,3 +102,20 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(panel).toContain("onOcrText=");
   });
 });
+
+describe("WorkDesk completion persistence failure safety", () => {
+  it("does not repeat provider execution after a successful provider response when persistence fails", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const workerBody = service.slice(workerStart);
+    expect(workerBody).toContain("let providerCompletionReceived = false");
+    expect(workerBody).toContain("providerCompletionReceived = true");
+    expect(workerBody).toContain("!providerCompletionReceived && !taskId");
+  });
+
+  it("records a successful BYOK Gemini provider response as submitted even if transcript persistence fails", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const workerBody = service.slice(workerStart);
+    expect(workerBody).toContain('"unknown" | "submitted" | "not_submitted" | "not_applicable"');
+    expect(workerBody).toContain('row.requested_provider === "gemini" ? "submitted" : "not_applicable"');
+  });
+});
