@@ -346,6 +346,8 @@ export const appRouter = router({
           const code = (error as { code?: string }).code;
           if (code === "CONFLICT") throw new TRPCError({ code: "CONFLICT", message: "এই request key আগে ভিন্ন লেখার জন্য ব্যবহৃত হয়েছে।" });
           if (code === "BAD_REQUEST") throw new TRPCError({ code: "BAD_REQUEST", message: "লেখাটি ৩ থেকে ১২,০০০ অক্ষরের মধ্যে দিন।" });
+          if (code === "MODEL_NOT_ALLOWED") throw new TRPCError({ code: "BAD_REQUEST", message: "নির্বাচিত মডেলটি যাচাইকৃত OpenRouter Free তালিকায় নেই। তালিকা থেকে আবার নির্বাচন করুন।" });
+          if (code === "OPENROUTER_CATALOG_UNAVAILABLE") throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Free model তালিকা যাচাই করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।" });
           throw error;
         }
       }),
