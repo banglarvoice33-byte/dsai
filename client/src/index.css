@@ -1484,3 +1484,41 @@ body {
     aspect-ratio: 430 / 260;
   }
 }
+
+
+/* Mobile orbit containment: keep decorative map geometry inside narrow viewports. */
+@media (max-width: 360px) {
+  .hero-visual { overflow: hidden; }
+  .map-orbit {
+    left: 50%;
+    transform-origin: center;
+  }
+  .orbit-one,
+  .orbit-two {
+    transform: translateX(-50%) rotate(-20deg) scale(0.46);
+  }
+}
+
+@media (min-width: 361px) and (max-width: 420px) {
+  .hero-visual { overflow: hidden; }
+  .map-orbit {
+    left: 50%;
+    transform-origin: center;
+  }
+  .orbit-one,
+  .orbit-two {
+    transform: translateX(-50%) rotate(-20deg) scale(0.52);
+  }
+}
+
+@media (min-width: 421px) and (max-width: 480px) {
+  .hero-visual { overflow: hidden; }
+  .map-orbit {
+    left: 50%;
+    transform-origin: center;
+  }
+  .orbit-one,
+  .orbit-two {
+    transform: translateX(-50%) rotate(-20deg) scale(0.58);
+  }
+}
