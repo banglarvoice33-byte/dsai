@@ -32,6 +32,8 @@ import {
   setWorkDeskConversationPinned,
   setWorkDeskConversationArchived,
   softDeleteWorkDeskConversation,
+  getWorkDeskUsageSummary,
+  listWorkDeskUsageEvents,
 } from "./workDeskConversationMessages";
 
 const interestSchema = z.enum(["access", "creative", "both"]);
@@ -361,6 +363,15 @@ export const appRouter = router({
         limit: input?.limit ?? 30,
         includeArchived: input?.includeArchived === true,
       })),
+    usage: protectedProcedure
+      .input(z.object({ limit: z.number().int().min(1).max(100).default(50) }).optional())
+      .query(async ({ ctx, input }) => {
+        const [summary, events] = await Promise.all([
+          getWorkDeskUsageSummary(ctx.user.id),
+          listWorkDeskUsageEvents(ctx.user.id, input?.limit ?? 50),
+        ]);
+        return { summary, events };
+      }),
     searchConversations: protectedProcedure
       .input(z.object({
         query: z.string().trim().min(2).max(120),
