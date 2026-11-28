@@ -57,7 +57,7 @@ async function copyText(value: string) {
 function formatProviderCost(value: unknown) {
   if (value === null || value === undefined) return null;
   const raw = String(value).trim();
-  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$/.test(raw)) return null;
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,12})?$/.test(raw)) return null;
   return `${raw} USD`;
 }
 
