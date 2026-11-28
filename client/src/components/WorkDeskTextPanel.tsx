@@ -105,6 +105,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   // Conversation identity is persisted with every task; changing models does not reset context.
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationSearch, setConversationSearch] = useState("");
+  const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
+  const [conversationTitleDraft, setConversationTitleDraft] = useState("");
   // Follow the newest server task until the user explicitly selects history.
   const [followLatestTask, setFollowLatestTask] = useState(true);
   const [editedResult, setEditedResult] = useState("");
@@ -177,6 +180,25 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     refetchIntervalInBackground: false,
     staleTime: 5000,
   });
+  const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: false }, {
+    retry: false,
+    staleTime: 10_000,
+    refetchOnWindowFocus: false,
+  });
+  const conversationSearchResults = trpc.workDesk.searchConversations.useQuery(
+    { query: conversationSearch.trim(), limit: 30 },
+    { enabled: conversationSearch.trim().length >= 2, retry: false, staleTime: 10_000 },
+  );
+  const conversationMessages = trpc.workDesk.conversationMessages.useQuery(
+    { conversationId: conversationId ?? "00000000-0000-4000-8000-000000000000", limit: 100 },
+    {
+      enabled: Boolean(conversationId),
+      retry: false,
+      refetchInterval: query => query.state.data?.some(message => ["queued", "running", "streaming"].includes(message.status)) ? 2_000 : false,
+      refetchIntervalInBackground: false,
+      staleTime: 1_000,
+    },
+  );
   const start = trpc.workDesk.startTextTask.useMutation({
     onSuccess: async () => { await tasks.refetch(); },
     onError: error => {
@@ -192,7 +214,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       // Start separately after receiving the task ID. This leaves the UI free
       // to issue Cancel while the provider request is still running.
       if (["queued", "retry_wait"].includes(result.status)) start.mutate({ taskId: result.id });
-      await tasks.refetch();
+      await Promise.all([tasks.refetch(), conversations.refetch()]);
       toast.success(result.status === "completed" ? "আপনার কাজ সম্পন্ন হয়েছে।" : "কাজ জমা হয়েছে; প্রক্রিয়া শুরু হচ্ছে।");
     },
     onError: error => toast.error(error.message || "কাজটি জমা দেওয়া যায়নি।"),
@@ -221,6 +243,35 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     onSuccess: async () => { await tasks.refetch(); toast.info("কাজ বাতিল করা হয়েছে।"); },
     onError: error => toast.error(error.message || "কাজটি বাতিল করা যায়নি।"),
   });
+  const renameConversation = trpc.workDesk.renameConversation.useMutation({
+    onSuccess: async () => {
+      setRenamingConversationId(null);
+      setConversationTitleDraft("");
+      await conversations.refetch();
+      toast.success("কথোপকথনের নাম সংরক্ষণ হয়েছে।");
+    },
+    onError: error => toast.error(error.message || "নাম পরিবর্তন করা যায়নি।"),
+  });
+  const pinConversation = trpc.workDesk.setConversationPinned.useMutation({
+    onSuccess: async () => { await conversations.refetch(); },
+    onError: error => toast.error(error.message || "পিনের অবস্থা পরিবর্তন করা যায়নি।"),
+  });
+  const archiveConversation = trpc.workDesk.setConversationArchived.useMutation({
+    onSuccess: async result => {
+      if (conversationId === result.id) { setConversationId(null); setShowCurrentResult(false); }
+      await conversations.refetch();
+      toast.success("কথোপকথন আর্কাইভ করা হয়েছে।");
+    },
+    onError: error => toast.error(error.message || "আর্কাইভ করা যায়নি।"),
+  });
+  const deleteConversation = trpc.workDesk.deleteConversation.useMutation({
+    onSuccess: async (_result, variables) => {
+      if (conversationId === variables.conversationId) { setConversationId(null); setShowCurrentResult(false); }
+      await conversations.refetch();
+      toast.success("কথোপকথন তালিকা থেকে সরানো হয়েছে।");
+    },
+    onError: error => toast.error(error.message || "কথোপকথন সরানো যায়নি।"),
+  });
 
   const allTasks = tasks.data ?? [];
   const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
@@ -235,6 +286,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     return matchesFilter && (!q || String(task.prompt ?? "").toLocaleLowerCase().includes(q));
   }), [allTasks, filter, search]);
   const activeTask = allTasks.find(task => task.id === selectedTaskId) ?? null;
+  const visibleConversations = conversationSearch.trim().length >= 2
+    ? (conversationSearchResults.data ?? [])
+    : (conversations.data ?? []);
 
   useEffect(() => {
     if (followLatestTask && allTasks.length > 0 && selectedTaskId !== allTasks[0].id) {
@@ -397,6 +451,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     setIsListening(false);
     setPrompt("");
     setConversationId(null);
+    setSelectedTaskId(null);
     setShowCurrentResult(false);
     setFollowLatestTask(false);
     setIsEditingResult(false);
@@ -493,6 +548,55 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <Pencil size={19} className="text-[#555]" /> লিখুন বা সম্পাদনা করুন
           </button>
         </div>
+      )}
+
+      {conversationId && (
+        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white" aria-label="কথোপকথনের বার্তা" aria-live="polite">
+          <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#263c30]">কথোপকথন</h2>
+              <p className="text-xs text-[#778278]">প্রতিটি প্রশ্ন ও AI উত্তর আলাদাভাবে সংরক্ষিত</p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => void conversationMessages.refetch()} disabled={conversationMessages.isFetching}>
+              <RefreshCw className={"mr-1 h-3.5 w-3.5 " + (conversationMessages.isFetching ? "animate-spin" : "")} /> হালনাগাদ
+            </Button>
+          </div>
+          <div className="space-y-4 p-4 sm:p-5">
+            {conversationMessages.isLoading ? (
+              <div className="flex items-center gap-2 py-6 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কথোপকথন লোড হচ্ছে…</div>
+            ) : conversationMessages.isError ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                কথোপকথনের বার্তা এখন পাওয়া যাচ্ছে না। ডেটাবেস migration ও সংযোগ যাচাই প্রয়োজন।
+                <Button type="button" variant="outline" size="sm" className="ml-2 mt-2" onClick={() => void conversationMessages.refetch()}>আবার চেষ্টা</Button>
+              </div>
+            ) : conversationMessages.data?.length ? conversationMessages.data.map(message => (
+              <article key={message.id} className={"max-w-[94%] rounded-2xl p-4 sm:max-w-[88%] " + (message.role === "user" ? "ml-auto bg-[#eaf4ee] text-[#24372d]" : "mr-auto border border-[#e5ebe5] bg-[#fbfdfb] text-[#263c30]")}>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#718078]">
+                  <span>{message.role === "user" ? "আপনি" : "DSAI"}</span>
+                  <span>{message.status === "completed" ? "সম্পন্ন" : message.status === "failed" ? "ব্যর্থ" : message.status === "cancelled" ? "বাতিল" : "উত্তর তৈরি হচ্ছে"}</span>
+                </div>
+                {message.role === "assistant" && message.content ? (
+                  <div className="prose prose-sm max-w-none break-words text-[#263c30] sm:prose-base"><Streamdown>{message.content}</Streamdown></div>
+                ) : message.role === "user" ? (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>
+                ) : message.status === "failed" ? (
+                  <p className="text-sm leading-7 text-rose-700">উত্তর তৈরি করা যায়নি। সাম্প্রতিক কাজ থেকে আবার চেষ্টা করুন।</p>
+                ) : message.status === "cancelled" ? (
+                  <p className="text-sm leading-7 text-[#778278]">এই অনুরোধটি বাতিল করা হয়েছে।</p>
+                ) : (
+                  <p className="flex items-center gap-2 text-sm text-[#718078]"><Loader2 className="h-4 w-4 animate-spin" /> উত্তর প্রস্তুত হচ্ছে…</p>
+                )}
+                {message.role === "assistant" && (message.provider || message.model) && (
+                  <p className="mt-3 border-t border-[#e5ebe5] pt-2 text-[10px] text-[#839087]">
+                    {[message.provider, message.model].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </article>
+            )) : (
+              <p className="py-6 text-center text-sm text-[#778278]">এই কথোপকথনে এখনো কোনো বার্তা নেই।</p>
+            )}
+          </div>
+        </section>
       )}
 
       {activeTask && showCurrentResult && (
@@ -661,7 +765,60 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </button>
       </nav>}
 
-      <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-1" aria-label="সাম্প্রতিক কাজের তালিকা">
+      <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">কথোপকথনের ইতিহাস</h2>
+            <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন ও উত্তরের তালিকা</p>
+          </div>
+          <label className="relative">
+            <span className="sr-only">কথোপকথন খুঁজুন</span>
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" />
+            <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
+          </label>
+        </div>
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+          {conversations.isLoading ? <div className="col-span-full flex items-center gap-2 py-6 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> ইতিহাস লোড হচ্ছে…</div>
+            : conversations.isError ? <div className="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">কথোপকথনের ইতিহাসের ডেটাবেস পরিবর্তন এখনো প্রয়োগ করা হয়নি বা সেবা অনুপলব্ধ।</div>
+            : conversationSearch.trim().length >= 2 && conversationSearchResults.isLoading ? <div className="col-span-full py-6 text-sm text-[#778278]">খোঁজা হচ্ছে…</div>
+            : visibleConversations.length ? visibleConversations.map(conversation => <article key={conversation.id} className={"rounded-2xl border p-4 " + (conversationId === conversation.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white")}>
+                {renamingConversationId === conversation.id ? (
+                  <div className="flex gap-2">
+                    <input autoFocus value={conversationTitleDraft} onChange={event => setConversationTitleDraft(event.target.value)} maxLength={160} aria-label="কথোপকথনের নতুন নাম" className="h-10 min-w-0 flex-1 rounded-lg border border-[#dce5dd] px-3 text-sm" />
+                    <Button type="button" size="sm" onClick={() => renameConversation.mutate({ conversationId: conversation.id, title: conversationTitleDraft })} disabled={renameConversation.isPending || !conversationTitleDraft.trim()}>সংরক্ষণ</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setRenamingConversationId(null)}>বাতিল</Button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => {
+                    setConversationId(conversation.id);
+                    setFollowLatestTask(false);
+                    const latest = allTasks.find(task => task.conversationId === conversation.id);
+                    setSelectedTaskId(latest?.id ?? null);
+                    setShowCurrentResult(false);
+                  }} className="w-full text-left">
+                    <div className="flex items-center gap-2">
+                      {conversation.pinnedAt && <span className="rounded-full bg-[#eaf4ee] px-2 py-0.5 text-[10px] font-semibold text-[#176b4b]">পিন</span>}
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}</p>
+                      <span className="text-[10px] text-[#839087]">{Number(conversation.messageCount ?? 0).toLocaleString("bn-BD")} বার্তা</span>
+                    </div>
+                    {conversation.lastMessagePreview && <p className="mt-2 line-clamp-2 break-words text-xs leading-5 text-[#718078]">{conversation.lastMessagePreview}</p>}
+                    <p className="mt-2 text-[10px] text-[#839087]">{formatDate(conversation.updatedAt)}</p>
+                  </button>
+                )}
+                {renamingConversationId !== conversation.id && (
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-[#e6ebe6] pt-3">
+                    <Button type="button" size="sm" variant="outline" onClick={() => pinConversation.mutate({ conversationId: conversation.id, pinned: !conversation.pinnedAt })} disabled={pinConversation.isPending}>{conversation.pinnedAt ? "পিন খুলুন" : "পিন"}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { setRenamingConversationId(conversation.id); setConversationTitleDraft(conversation.title); }}>নাম বদল</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => archiveConversation.mutate({ conversationId: conversation.id, archived: true })} disabled={archiveConversation.isPending}>আর্কাইভ</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm("এই কথোপকথনটি তালিকা থেকে সরাতে চান?")) deleteConversation.mutate({ conversationId: conversation.id }); }} disabled={deleteConversation.isPending}>মুছুন</Button>
+                  </div>
+                )}
+              </article>)
+            : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
+        </div>
+      </section>
+
+      <section className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div><h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">সাম্প্রতিক কাজ</h2></div>
           <div className="flex flex-wrap gap-2">
