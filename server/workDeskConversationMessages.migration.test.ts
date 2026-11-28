@@ -267,4 +267,91 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
     `);
     expect(result).toBe("3|1|1|2");
   });
+  it("rolls back task, transcript, and usage writes when provider-completion persistence fails", () => {
+    const taskId = "55555555-5555-4555-8555-555555555555";
+
+    // Model a provider request that is in flight before its response is persisted.
+    psql(`
+      UPDATE private.workdesk_text_tasks
+      SET status = 'running',
+          provider_charge_status = 'submitted',
+          provider_outcome_status = 'in_flight'
+      WHERE id = '${taskId}';
+      CREATE OR REPLACE FUNCTION private.reject_usage_event_insert()
+      RETURNS trigger
+      LANGUAGE plpgsql
+      AS $failure$
+      BEGIN
+        RAISE EXCEPTION 'injected_usage_write_failure';
+      END;
+      $failure$;
+      CREATE TRIGGER workdesk_usage_failure_injection
+      BEFORE INSERT ON private.workdesk_usage_events
+      FOR EACH ROW EXECUTE FUNCTION private.reject_usage_event_insert();
+    `);
+
+    // The usage insert fails after task and transcript writes have run. PostgreSQL
+    // must roll the entire transaction back; the caller then records the
+    // response-received outcome without replaying the provider request.
+    expect(() => psql(`
+      BEGIN;
+      UPDATE private.workdesk_text_tasks
+      SET status = 'completed',
+          result_text = 'provider response',
+          provider_outcome_status = 'response_received',
+          provider_charge_status = 'submitted',
+          completed_at = now()
+      WHERE id = '${taskId}';
+      UPDATE private.workdesk_conversation_messages
+      SET content = 'provider response', status = 'completed', updated_at = now()
+      WHERE task_id = '${taskId}' AND role = 'assistant';
+      INSERT INTO private.workdesk_usage_events
+        (user_id, task_id, provider, billing_scope, reported, usage_json)
+      VALUES
+        (1, '${taskId}', 'openrouter', 'platform', false, '{}'::jsonb);
+      COMMIT;
+    `)).toThrow(/injected_usage_write_failure/);
+
+    // Simulate the worker's fail-closed catch path: preserve the ambiguous
+    // provider outcome, but do not mark the task complete or fabricate usage.
+    psql(`
+      UPDATE private.workdesk_text_tasks
+      SET status = 'failed',
+          provider_outcome_status = 'response_received',
+          provider_charge_status = 'submitted',
+          error_code = 'COMPLETION_PERSISTENCE_FAILED',
+          updated_at = now()
+      WHERE id = '${taskId}';
+    `);
+
+    expect(psql(`
+      SELECT status || '|' || COALESCE(result_text, '<null>') || '|' ||
+        provider_outcome_status || '|' || provider_charge_status
+      FROM private.workdesk_text_tasks WHERE id = '${taskId}';
+    `)).toBe("failed|<null>|response_received|submitted");
+    expect(psql(`
+      SELECT status || '|' || content
+      FROM private.workdesk_conversation_messages
+      WHERE task_id = '${taskId}' AND role = 'assistant';
+    `)).toBe("running|");
+    expect(psql(`
+      SELECT COUNT(*)::text FROM private.workdesk_usage_events WHERE task_id = '${taskId}';
+    `)).toBe("0");
+    expect(psql(`
+      SELECT COUNT(*)::text
+      FROM private.workdesk_text_tasks AS task
+      WHERE task.id = '${taskId}'
+        AND task.provider_outcome_status IN ('unknown', 'response_received')
+        AND NOT EXISTS (
+          SELECT 1 FROM private.workdesk_usage_events AS event
+          WHERE event.task_id = task.id AND event.user_id = task.user_id
+        );
+    `)).toBe("1");
+
+    psql(`
+      DROP TRIGGER workdesk_usage_failure_injection ON private.workdesk_usage_events;
+      DROP FUNCTION private.reject_usage_event_insert();
+    `);
+  });
+
 });
