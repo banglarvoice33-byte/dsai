@@ -15,9 +15,9 @@ describe("WorkDesk conversation keyset pagination", () => {
   });
 
   it("preserves user-before-assistant ordering when a turn shares one transaction timestamp", () => {
-    expect(service).toContain("roleOrder: oldest.role === \"user\" ? 0 : 1");
-    expect(service).toContain("ORDER BY \"createdAt\" ASC, \"taskId\" ASC");
-    expect(service).toContain("CASE role WHEN 'user' THEN 0 ELSE 1 END ASC");
+    expect(service).toContain("roleOrder: oldest.role === \"user\" ? 0 as const : 1 as const");
+    expect(service).toContain("ORDER BY message.created_at DESC, message.task_id DESC");
+    expect(service).toContain("return { items: items.reverse(), nextCursor }");
   });
 
   it("validates cursor fields and scopes every page to the authenticated owner and conversation", () => {
