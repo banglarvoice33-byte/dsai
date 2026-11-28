@@ -171,20 +171,29 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
   });
 
   it("rejects a message whose user does not own its conversation and task", () => {
+    // Use a fresh task id so the task/role unique constraint cannot mask
+    // the composite owner foreign-key violation this test is intended to prove.
+    psql(`
+      INSERT INTO private.workdesk_text_tasks
+        (id, user_id, conversation_id, prompt, status)
+      VALUES
+        ('66666666-6666-4666-8666-666666666666', 1,
+         '11111111-1111-4111-8111-111111111111', 'owner isolation test', 'failed');
+    `);
     const result = psql(`
-      DO $$
+      DO $
       BEGIN
         BEGIN
           INSERT INTO private.workdesk_conversation_messages
             (user_id, conversation_id, task_id, role, content)
           VALUES
             (2, '11111111-1111-4111-8111-111111111111',
-             '33333333-3333-4333-8333-333333333333', 'user', 'spoofed');
+             '66666666-6666-4666-8666-666666666666', 'user', 'spoofed');
           RAISE EXCEPTION 'OWNER_SCOPE_WAS_BYPASSED';
         EXCEPTION WHEN foreign_key_violation THEN
           RAISE NOTICE 'OWNER_COMPOSITE_FK=PASS';
         END;
-      END $$;
+      END $;
     `);
     expect(result).toContain("DO");
     expect(psql("SELECT COUNT(*) FROM private.workdesk_conversation_messages;")).toBe("8");
