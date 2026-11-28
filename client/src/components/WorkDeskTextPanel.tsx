@@ -604,8 +604,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <div className="mt-3 space-y-2">
                 {usage.data.events.slice(0, 5).map(event => (
                   <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8eee8] pt-2 text-xs">
-                    <span className="min-w-0 flex-1 break-all text-[#52675b]">{event.provider}{event.model ? ` · ${event.model}` : ""}</span>
+                    <span className="min-w-0 flex-1 break-all text-[#52675b]">{event.provider}{event.upstreamProvider ? ` → ${event.upstreamProvider}` : ""}{event.model ? ` · ${event.model}` : ""}</span>
                     <span className="text-[#718078]">{formatTokenCount(event.totalTokens) ? `${formatTokenCount(event.totalTokens)} tokens` : "টোকেন তথ্য নেই"}</span>
+                    {event.providerRequestId && <span className="max-w-full break-all text-[#9aa59e]" title="Provider request reference">Ref: {event.providerRequestId}</span>}
                     <span className="text-[#718078]">{formatProviderCost(event.providerCostUsd) ?? "খরচ রিপোর্ট হয়নি"}</span>
                     <span className="text-[#839087]">{event.billingScope === "byok" ? "আপনার API" : "DSAI সংযোগ"}</span>
                   </div>
