@@ -208,16 +208,19 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     { query: conversationSearch.trim(), limit: 30, includeArchived: showArchivedConversations },
     { enabled: conversationSearch.trim().length >= 2, retry: false, staleTime: 10_000 },
   );
-  const conversationMessages = trpc.workDesk.conversationMessages.useQuery(
+  const conversationMessages = trpc.workDesk.conversationMessages.useInfiniteQuery(
     { conversationId: conversationId ?? "00000000-0000-4000-8000-000000000000", limit: 100 },
     {
       enabled: Boolean(conversationId),
       retry: false,
-      refetchInterval: query => query.state.data?.some(message => ["queued", "running", "streaming"].includes(message.status)) ? 2_000 : false,
+      getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
+      refetchInterval: query => query.state.data?.pages.some(page => page.items.some(message => ["queued", "running", "streaming"].includes(message.status))) ? 2_000 : false,
       refetchIntervalInBackground: false,
       staleTime: 1_000,
     },
   );
+  // Infinite-query pages arrive newest-first; render all loaded pages oldest-first.
+  const conversationMessageItems = conversationMessages.data?.pages.slice().reverse().flatMap(page => page.items) ?? [];
   const start = trpc.workDesk.startTextTask.useMutation({
     onSuccess: async () => { await Promise.all([tasks.refetch(), usage.refetch()]); },
     onError: error => {
@@ -638,9 +641,23 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <h2 className="text-sm font-semibold text-[#263c30]">কথোপকথন</h2>
               <p className="text-xs text-[#778278]">প্রতিটি প্রশ্ন ও AI উত্তর আলাদাভাবে সংরক্ষিত</p>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => void conversationMessages.refetch()} disabled={conversationMessages.isFetching}>
-              <RefreshCw className={"mr-1 h-3.5 w-3.5 " + (conversationMessages.isFetching ? "animate-spin" : "")} /> হালনাগাদ
-            </Button>
+            <div className="flex items-center gap-2">
+              {conversationMessages.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void conversationMessages.fetchNextPage()}
+                  disabled={conversationMessages.isFetchingNextPage}
+                >
+                  {conversationMessages.isFetchingNextPage ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+                  {conversationMessages.isFetchingNextPage ? "লোড হচ্ছে…" : "পুরোনো বার্তা"}
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={() => void conversationMessages.refetch()} disabled={conversationMessages.isFetching}>
+                <RefreshCw className={"mr-1 h-3.5 w-3.5 " + (conversationMessages.isFetching ? "animate-spin" : "")} /> হালনাগাদ
+              </Button>
+            </div>
           </div>
           <div className="space-y-4 p-4 sm:p-5">
             {conversationMessages.isLoading ? (
@@ -650,7 +667,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 কথোপকথনের বার্তা এখন পাওয়া যাচ্ছে না। ডেটাবেস migration ও সংযোগ যাচাই প্রয়োজন।
                 <Button type="button" variant="outline" size="sm" className="ml-2 mt-2" onClick={() => void conversationMessages.refetch()}>আবার চেষ্টা</Button>
               </div>
-            ) : conversationMessages.data?.length ? conversationMessages.data.map(message => (
+            ) : conversationMessageItems.length ? conversationMessageItems.map(message => (
               <article key={message.id} className={"max-w-[94%] rounded-2xl p-4 sm:max-w-[88%] " + (message.role === "user" ? "ml-auto bg-[#eaf4ee] text-[#24372d]" : "mr-auto border border-[#e5ebe5] bg-[#fbfdfb] text-[#263c30]")}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#718078]">
                   <span>{message.role === "user" ? "আপনি" : "DSAI"}</span>
