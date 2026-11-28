@@ -259,7 +259,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await tasks.refetch();
       toast.success("কাজটি আবার শুরু হচ্ছে।");
     },
-    onError: error => toast.error(error.message || "কাজটি আবার শুরু করা যায়নি।"),
+    onError: error => toast.error(
+      error.message.includes("provider_outcome_requires_reconciliation")
+        ? "আগের AI অনুরোধের ফলাফল নিশ্চিত নয় বা উত্তর ইতিমধ্যে পাওয়া গেছে। দ্বৈত খরচ এড়াতে পুনরায় পাঠানো বন্ধ রাখা হয়েছে; আগে Usage ও provider request reference মিলিয়ে দেখুন।"
+        : error.message || "কাজটি আবার শুরু করা যায়নি।",
+    ),
   });
   const cancel = trpc.workDesk.cancelTextTask.useMutation({
     onSuccess: async () => { await tasks.refetch(); toast.info("কাজ বাতিল করা হয়েছে।"); },
