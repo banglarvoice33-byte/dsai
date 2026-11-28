@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolveWorkDeskFailureDisposition } from "./workDeskTextTasks";
 
 const service = readFileSync(new URL("./workDeskTextTasks.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261121150000_dsai_workdesk_persist_edited_results.sql", import.meta.url), "utf8");
@@ -117,5 +118,59 @@ describe("WorkDesk completion persistence failure safety", () => {
     const workerBody = service.slice(workerStart);
     expect(workerBody).toContain('"unknown" | "submitted" | "not_submitted" | "not_applicable"');
     expect(workerBody).toContain('row.requested_provider === "gemini" ? "submitted" : "not_applicable"');
+  });
+});
+
+describe("WorkDesk provider failure disposition", () => {
+  it("never retries after a provider response, and marks BYOK Gemini as submitted", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "submitted", retry: false });
+  });
+
+  it("does not retry a Gemini request that failed before a response", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_submitted", retry: false });
+  });
+
+  it("allows bounded retries for transient platform-funded failures before provider completion", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: true });
+  });
+
+  it("does not retry a specific task execution after an uncertain provider failure", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      taskId: "task-123",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: false });
+  });
+
+  it("preserves an explicit provider charge status reported by the adapter", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: false,
+      providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    }).chargeStatus).toBe("unknown");
   });
 });
