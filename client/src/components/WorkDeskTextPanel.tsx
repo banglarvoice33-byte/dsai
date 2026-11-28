@@ -109,6 +109,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini">("auto");
+  const [selectedModel, setSelectedModel] = useState("");
   const [geminiBillingConsent, setGeminiBillingConsent] = useState(false);
   const [showFiles, setShowFiles] = useState(initialShowFiles);
   const [documentExtractionPending, setDocumentExtractionPending] = useState(false);
@@ -149,6 +150,18 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
+  const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
+    retry: false,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const canSelectFreeModel = modelCatalog.data?.platformAvailable === true
+    || (selectedProvider === "openrouter" && personalOpenRouterReady);
+  useEffect(() => {
+    if (selectedModel && modelCatalog.data && !modelCatalog.data.models.some(model => model.id === selectedModel)) {
+      setSelectedModel("");
+    }
+  }, [modelCatalog.data, selectedModel]);
   useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
@@ -380,6 +393,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     setIsEditingResult(false);
     setShowFiles(false);
     setSelectedProvider("auto");
+    setSelectedModel("");
     setGeminiBillingConsent(false);
     setPendingSubmission(null);
     setEditedResult("");
@@ -411,7 +425,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: cleanPrompt, language, ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}) },
+        { prompt: cleanPrompt, language, ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setPendingSubmission(submission);
@@ -592,9 +606,17 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <label className="flex items-center gap-2 text-xs text-[#5e7065]">ভাষা
                   <select value={language} onChange={event => setLanguage(event.target.value as "bn" | "en" | "auto")} className="min-h-10 rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-sm text-[#33463b]"><option value="bn">বাংলা</option><option value="en">English</option><option value="auto">স্বয়ংক্রিয়</option></select>
                 </label>
-                <select aria-label="AI provider" value={selectedProvider} onChange={event => { setSelectedProvider(event.target.value as "auto" | "openrouter" | "gemini"); setGeminiBillingConsent(false); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
+                <select aria-label="AI provider" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini"; setSelectedProvider(next); setGeminiBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
                   <option value="auto">DSAI Free route</option>{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}
                 </select>
+                {selectedProvider !== "gemini" && <label className="flex min-w-0 items-center gap-2 text-xs text-[#5e7065]">মডেল
+                  <select aria-label="OpenRouter Free model" value={selectedModel} disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError} onChange={event => setSelectedModel(event.target.value)} className="min-h-10 min-w-0 max-w-full rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#33463b] disabled:cursor-not-allowed disabled:bg-[#f2f4f2]">
+                    <option value="">স্বয়ংক্রিয় Free routing</option>
+                    {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
+                  </select>
+                </label>}
+                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।</p>}
+                {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
             </details>
