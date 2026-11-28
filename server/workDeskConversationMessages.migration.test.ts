@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const migrationPath = new URL("../supabase/migrations/20261129120000_workdesk_message_persistence.sql", import.meta.url);
 const migrationSql = readFileSync(migrationPath, "utf8");
+const providerAttributionMigrationPath = new URL("../supabase/migrations/20261129130000_workdesk_usage_provider_attribution.sql", import.meta.url);
+const providerAttributionMigrationSql = readFileSync(providerAttributionMigrationPath, "utf8");
 const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
 const containerName = `dsai-message-migration-${process.pid}-${randomUUID().slice(0, 8)}`;
 
@@ -79,6 +81,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
     `);
 
     psql(migrationSql);
+    psql(providerAttributionMigrationSql);
   }, 90_000);
 
   afterAll(() => {
@@ -184,8 +187,12 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
            AND column_name = 'usage_json'),
         (SELECT COUNT(*) FROM information_schema.tables
          WHERE table_schema = 'private'
-           AND table_name = 'workdesk_usage_events');
+           AND table_name = 'workdesk_usage_events'),
+        (SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'private'
+           AND table_name = 'workdesk_usage_events'
+           AND column_name IN ('upstream_provider', 'provider_request_id'));
     `);
-    expect(result).toBe("3|1|1");
+    expect(result).toBe("3|1|1|2");
   });
 });
