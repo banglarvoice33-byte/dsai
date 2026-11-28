@@ -86,13 +86,25 @@ describe("fail-closed capability registry", () => {
     });
   });
 
+  it("fails closed when a stale provider snapshot says enabled but the global flag is off", () => {
+    const providers = {
+      ...emptyProviders,
+      openrouter: { configured: true, enabled: true, model: "openrouter/free" },
+    };
+    const result = buildCapabilitySnapshot({ AI_PROVIDERS_ENABLED: "false" }, providers);
+    expect(result.find(item => item.id === "multi_model_chat")).toMatchObject({
+      state: "blocked",
+      missingConfiguration: 1,
+      reason: "provider_feature_flag_disabled",
+    });
+  });
+
   it("does not expose provider secrets or model metadata in the capability snapshot", () => {
     const result = buildCapabilitySnapshot({}, emptyProviders);
     expect(JSON.stringify(result)).not.toContain("API_KEY");
     expect(JSON.stringify(result)).not.toContain("openrouter/free");
   });
 });
-
 
 describe("capability snapshot authorization", () => {
   it("rejects unauthenticated callers before reading capability configuration", async () => {
