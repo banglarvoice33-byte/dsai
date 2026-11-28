@@ -3,17 +3,33 @@ import { readFileSync } from "node:fs";
 
 const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 
-describe("Work Desk responsive information order", () => {
-  it("places task history first, the composer next, and generated output below", () => {
+describe("Work Desk conversation-first information architecture", () => {
+  it("places the composer and active response before recent task history on desktop", () => {
     expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0');
-    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-1" aria-label="সাম্প্রতিক কাজের তালিকা"');
-    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
-    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
+    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5"');
     expect(panel).toContain('aria-label="নতুন কাজের নির্দেশনা"');
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
   });
 
-  it("routes visible image and Plus actions to their real product destinations", () => {
+  it("renders the submitted prompt as a distinct user message before the AI response", () => {
+    expect(panel).toContain("আপনার প্রশ্ন");
+    expect(panel).toContain("{activeTask.prompt || \"নির্দেশনা দেওয়া হয়নি\"}");
+    expect(panel).toContain('role="region" aria-label="DSAI উত্তর"');
+    expect(panel).toContain("<Streamdown>{editedResult}</Streamdown>");
+  });
+
+  it("keeps task history accurately named and its search, filters, and actions connected", () => {
+    expect(panel).toContain('aria-label="সাম্প্রতিক কাজের তালিকা"');
+    expect(panel).toContain('placeholder="কাজ খুঁজুন"');
+    expect(panel).toContain('onClick={() => void tasks.refetch()}');
+    expect(panel).toContain('onClick={() => setFilter(item.id)}');
+    expect(panel).toContain('onClick={() => { setFollowLatestTask(false); setSelectedTaskId(task.id); setShowCurrentResult(true); }}');
+    expect(panel).toContain('onClick={() => retry.mutate({ taskId: task.id })}');
+  });
+
+  it("routes visible image and plan actions to their real product destinations", () => {
     expect(panel).toContain('href="/creative-studio"');
     expect(panel).toContain('aria-label="DSAI Plus plan details"');
     expect(panel).toContain('href="/plans"');
@@ -61,5 +77,4 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
     expect(panel).toContain("পাঠানোর আগে কমপক্ষে ৩টি অক্ষর লিখুন।");
   });
-
 });
