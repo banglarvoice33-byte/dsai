@@ -11,6 +11,7 @@ export type CapabilitySnapshotItem = {
 };
 
 type ProviderState = { configured: boolean; enabled: boolean; model: string };
+type ProviderMap = Partial<Record<"openrouter" | "xai" | "openai" | "gemini" | "cloudflare", ProviderState>>;
 type CapabilityEnvironment = Record<string, string | undefined>;
 
 const definitions = [
@@ -68,11 +69,11 @@ const definitions = [
  */
 export function buildCapabilitySnapshot(
   env: CapabilityEnvironment,
-  providers: Record<string, ProviderState>,
+  providers: ProviderMap,
 ): CapabilitySnapshotItem[] {
   return definitions.map(definition => {
     if (definition.id === "multi_model_chat") {
-      const configuredProviders = Object.values(providers).filter(provider => provider.configured);
+      const configuredProviders = Object.values(providers).filter((provider): provider is ProviderState => Boolean(provider?.configured));
       const enabledProviders = configuredProviders.filter(provider => provider.enabled);
       if (enabledProviders.length > 0) {
         return {
