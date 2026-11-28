@@ -299,8 +299,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
       SET status = 'completed',
           result_text = 'provider response',
           provider_outcome_status = 'response_received',
-          provider_charge_status = 'submitted',
-          completed_at = now()
+          provider_charge_status = 'submitted'
       WHERE id = '${taskId}';
       UPDATE private.workdesk_conversation_messages
       SET content = 'provider response', status = 'completed', updated_at = now()
