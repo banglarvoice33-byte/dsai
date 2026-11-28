@@ -1445,6 +1445,8 @@ body {
   .hero-visual .map-orbit {
     left: 50%;
     transform-origin: center;
+    /* Keep the static transform bounded when reduced-motion or test tooling disables animation. */
+    transform: translateX(-50%) rotate(-20deg) scale(.42);
     animation-name: tactile-orbit-mobile;
   }
 
