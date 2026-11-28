@@ -228,3 +228,53 @@ export async function softDeleteWorkDeskConversation(userId: number, conversatio
   `);
   return (rows as unknown as any[])[0] ?? null;
 }
+
+/** Aggregate only persisted provider observations; NULL means the provider did not report a value. */
+export async function getWorkDeskUsageSummary(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db.execute(sql`
+    SELECT
+      COUNT(*)::integer AS "requestCount",
+      COUNT(*) FILTER (WHERE billing_scope = 'byok')::integer AS "byokRequestCount",
+      COUNT(*) FILTER (WHERE billing_scope = 'platform')::integer AS "platformRequestCount",
+      SUM(total_tokens) FILTER (WHERE reported) AS "reportedTotalTokens",
+      SUM(provider_cost_usd) FILTER (WHERE billing_scope = 'byok') AS "byokProviderCostUsd",
+      COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'byok')::integer AS "byokCostReportedCount"
+    FROM private.workdesk_usage_events
+    WHERE user_id = ${userId}
+  `);
+  return (rows as unknown as any[])[0] ?? {
+    requestCount: 0,
+    byokRequestCount: 0,
+    platformRequestCount: 0,
+    reportedTotalTokens: null,
+    byokProviderCostUsd: null,
+    byokCostReportedCount: 0,
+  };
+}
+
+/** Recent per-user usage observations, never a wallet or an estimated invoice. */
+export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 50) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const limit = boundConversationQueryLimit(requestedLimit, 50, 100);
+  return db.execute(sql`
+    SELECT
+      id,
+      task_id AS "taskId",
+      provider,
+      model,
+      input_tokens AS "inputTokens",
+      output_tokens AS "outputTokens",
+      total_tokens AS "totalTokens",
+      provider_cost_usd AS "providerCostUsd",
+      billing_scope AS "billingScope",
+      reported,
+      created_at AS "createdAt"
+    FROM private.workdesk_usage_events
+    WHERE user_id = ${userId}
+    ORDER BY created_at DESC, id DESC
+    LIMIT ${limit}
+  `);
+}
