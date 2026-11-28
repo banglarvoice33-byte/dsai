@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "./db";
-import { runAIProvider, runAIProviderWithFallback } from "./aiProviders";
+import { isOpenRouterFreeModelAllowed, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { getUserWorkDeskConnectorKey } from "./userConnectors";
 
 const MAX_PROMPT_CHARS = 12_000;
@@ -19,6 +19,7 @@ function toPublic(row: any, includeResult = false) {
     completedAt: row.completed_at,
     provider: row.provider ?? null,
     requestedProvider: row.requested_provider ?? null,
+    requestedModel: row.requested_model ?? null,
     providerChargeStatus: row.provider_charge_status ?? null,
     model: row.model ?? null,
     attemptCount: Number(row.attempt_count ?? 0),
@@ -57,9 +58,16 @@ async function recordTextTaskEvent(
  * The daily cron remains a recovery backstop for abandoned queued work.
  */
 export async function createWorkDeskTextTask(input: {
-  userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: "openrouter" | "gemini"; providerConsent?: boolean;
+  userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: "openrouter" | "gemini"; providerConsent?: boolean; requestedModel?: string;
 }) {
   const prompt = input.prompt.normalize("NFC").trim();
+  const requestedModel = input.requestedModel?.trim() || null;
+  if (requestedModel && input.provider === "gemini") {
+    throw Object.assign(new Error("model_selection_requires_openrouter"), { code: "MODEL_NOT_ALLOWED" });
+  }
+  if (requestedModel && !(await isOpenRouterFreeModelAllowed(requestedModel))) {
+    throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED" });
+  }
   if (input.provider === "gemini" && input.providerConsent !== true) throw Object.assign(new Error("gemini_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
     throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
@@ -69,9 +77,9 @@ export async function createWorkDeskTextTask(input: {
 
   const inserted = await db.execute(sql`
     INSERT INTO private.workdesk_text_tasks
-      (user_id, idempotency_key, language, prompt, requested_provider, provider_consent_at, provider_charge_status, status, max_attempts)
+      (user_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_charge_status, status, max_attempts)
     VALUES
-      (${input.userId}, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider === "gemini" ? "not_submitted" : "not_applicable"}, 'queued', 3)
+      (${input.userId}, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider === "gemini" ? "not_submitted" : "not_applicable"}, 'queued', 3)
     ON CONFLICT (user_id, idempotency_key) DO NOTHING
     RETURNING *
   `);
@@ -83,7 +91,7 @@ export async function createWorkDeskTextTask(input: {
       LIMIT 1
     `);
     row = (prior as unknown as any[])[0];
-    if (!row || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (input.provider === "gemini" && !row.provider_consent_at)) {
+    if (!row || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (row.requested_model ?? null) !== requestedModel || (input.provider === "gemini" && !row.provider_consent_at)) {
       throw Object.assign(new Error("idempotency_conflict"), { code: "CONFLICT" });
     }
     // Return the persisted task immediately. The client starts it in a second
@@ -96,7 +104,7 @@ export async function createWorkDeskTextTask(input: {
     userId: input.userId,
     eventType: "created",
     attemptCount: 0,
-    detail: { language: input.language, requestedProvider: input.provider ?? "automatic", billingConsent: input.provider === "gemini" },
+    detail: { language: input.language, requestedProvider: input.provider ?? "automatic", requestedModel, billingConsent: input.provider === "gemini" },
   });
   // Return the durable task ID before provider I/O. The UI starts the worker
   // in a second authenticated request so the owner can cancel during execution.
@@ -358,7 +366,19 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
         { role: "user" as const, content: row.prompt },
       ];
       const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
-        row.requested_provider === "openrouter"
+        row.requested_model
+          ? runAIProvider({
+              provider: "openrouter",
+              model: row.requested_model,
+              messages,
+              maxTokens: 1800,
+              requestIdentity: String(row.user_id),
+              apiKeyOverride: row.requested_provider === "openrouter"
+                ? await getUserWorkDeskConnectorKey(Number(row.user_id), "openrouter")
+                : undefined,
+              signal,
+            })
+          : row.requested_provider === "openrouter"
           ? runAIProvider({
               provider: "openrouter",
               messages,
