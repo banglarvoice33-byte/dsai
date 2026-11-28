@@ -89,3 +89,15 @@ describe("Work Desk responsive information order", () => {
   });
 
 });
+
+  it("uses a conversation-first layout without hiding the user's prompt", () => {
+    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
+    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('!activeTask && !composerFocused');
+    expect(panel).toContain('aria-label="কাজ শুরু করার পরিচিতি"');
+    expect(panel).toContain("আজ কী করতে চান?");
+    expect(panel).toContain("আপনার প্রশ্ন");
+    expect(panel).toContain('{activeTask.prompt || "নির্দেশনা দেওয়া হয়নি"}');
+    expect(panel).toContain('id="workdesk-history" className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6"');
+    expect(panel).not.toContain('min-h-[20vh] flex-1 md:hidden');
+  });
