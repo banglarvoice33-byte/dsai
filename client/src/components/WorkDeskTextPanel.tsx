@@ -129,6 +129,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini">("auto");
   const [selectedModel, setSelectedModel] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [usagePeriodDays, setUsagePeriodDays] = useState<7 | 30 | 90 | null>(30);
   const [geminiBillingConsent, setGeminiBillingConsent] = useState(false);
   const [showFiles, setShowFiles] = useState(initialShowFiles);
   const [documentExtractionPending, setDocumentExtractionPending] = useState(false);
@@ -193,7 +194,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     refetchIntervalInBackground: false,
     staleTime: 5000,
   });
-  const usage = trpc.workDesk.usage.useQuery({ limit: 20 }, {
+  const usage = trpc.workDesk.usage.useQuery({ limit: 20, periodDays: usagePeriodDays }, {
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
@@ -555,16 +556,47 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </div>
       </header>
 
-      {usage.data && (Number(usage.data.summary.requestCount ?? 0) > 0 || Number(usage.data.summary.unknownByokChargeCount ?? 0) > 0) && (
+      {usage.data && (
         <section className="order-1 grid gap-3 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="বাস্তব AI ব্যবহার সারাংশ">
-          <div><p className="text-[11px] text-[#718078]">সম্পন্ন AI inference</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{Number(usage.data.summary.requestCount).toLocaleString("bn-BD")}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {Number(usage.data.summary.platformRequestCount ?? 0).toLocaleString("bn-BD")} · আপনার API: {Number(usage.data.summary.byokRequestCount ?? 0).toLocaleString("bn-BD")}</p></div>
-          <div><p className="text-[11px] text-[#718078]">রিপোর্ট পাওয়া টোকেন</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatTokenCount(usage.data.summary.reportedTotalTokens) ?? "তথ্য পাওয়া যায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {formatTokenCount(usage.data.summary.platformReportedTokens) ?? "—"} · BYOK: {formatTokenCount(usage.data.summary.byokReportedTokens) ?? "—"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.reportedUsageCount ?? 0).toLocaleString("bn-BD")} / {Number(usage.data.summary.requestCount).toLocaleString("bn-BD")} inference-এ usage report</p></div>
-          <div><p className="text-[11px] text-[#718078]">DSAI সংযোগের রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.platformProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI-এর provider expenditure; আপনার বিল নয়</p></div>
-          <div><p className="text-[11px] text-[#718078]">আপনার API (BYOK) রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">provider-এর হিসাব; আপনার invoice নয়</p></div>
-          <p className="sm:col-span-2 lg:col-span-4 text-[10px] leading-5 text-[#839087]">সব সংখ্যা সংরক্ষিত provider usage event থেকে এসেছে। কোনো token বা খরচ অনুমান করা হয় না; provider তথ্য না দিলে সেটি অনুপস্থিত থাকে। রিপোর্ট করা inference cost পূর্ণ invoice, tax বা তৃতীয় পক্ষের fee-এর বিকল্প নয়।</p>
+          <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#263c30]">AI ব্যবহার / Usage dashboard</h2>
+              <p className="mt-1 text-[10px] text-[#839087]">শুধু সংরক্ষিত provider usage event; অনুমান করা token বা খরচ নয়</p>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[#52675b]">
+              <span>সময়কাল</span>
+              <select
+                aria-label="ব্যবহারের হিসাবের সময়কাল"
+                value={usagePeriodDays === null ? "all" : String(usagePeriodDays)}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  setUsagePeriodDays(value === "all" ? null : Number(value) as 7 | 30 | 90);
+                }}
+                className="min-h-9 rounded-lg border border-[#dce7df] bg-white px-2 text-xs text-[#263c30] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27805b]"
+              >
+                <option value="7">শেষ ৭ দিন</option>
+                <option value="30">শেষ ৩০ দিন</option>
+                <option value="90">শেষ ৯০ দিন</option>
+                <option value="all">সব সময়</option>
+              </select>
+            </label>
+          </div>
+          {Number(usage.data.summary.requestCount ?? 0) > 0 ? (
+            <>
+              <div><p className="text-[11px] text-[#718078]">সম্পন্ন AI inference</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{Number(usage.data.summary.requestCount).toLocaleString("bn-BD")}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {Number(usage.data.summary.platformRequestCount ?? 0).toLocaleString("bn-BD")} · আপনার API: {Number(usage.data.summary.byokRequestCount ?? 0).toLocaleString("bn-BD")}</p></div>
+              <div><p className="text-[11px] text-[#718078]">রিপোর্ট পাওয়া টোকেন</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatTokenCount(usage.data.summary.reportedTotalTokens) ?? "তথ্য পাওয়া যায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {formatTokenCount(usage.data.summary.platformReportedTokens) ?? "—"} · BYOK: {formatTokenCount(usage.data.summary.byokReportedTokens) ?? "—"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.reportedUsageCount ?? 0).toLocaleString("bn-BD")} / {Number(usage.data.summary.requestCount).toLocaleString("bn-BD")} inference-এ usage report</p></div>
+              <div><p className="text-[11px] text-[#718078]">DSAI সংযোগের রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.platformProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.platformCostReportedCount ?? 0).toLocaleString("bn-BD")}টি খরচ-রিপোর্ট · DSAI provider expenditure; আপনার বিল নয়</p></div>
+              <div><p className="text-[11px] text-[#718078]">আপনার API (BYOK) রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.byokCostReportedCount ?? 0).toLocaleString("bn-BD")}টি খরচ-রিপোর্ট · provider-এর হিসাব; আপনার invoice নয়</p></div>
+            </>
+          ) : (
+            <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-dashed border-[#dce7df] bg-white px-4 py-5 text-center text-xs leading-5 text-[#718078]">
+              এই সময়সীমায় কোনো সম্পন্ন inference record নেই। কাজ সম্পন্ন হলে provider-এর রিপোর্ট করা token ও খরচ এখানে দেখা যাবে।
+            </p>
+          )}
+          <p className="sm:col-span-2 lg:col-span-4 text-[10px] leading-5 text-[#839087]">রিপোর্ট করা inference cost পূর্ণ invoice, tax বা তৃতীয় পক্ষের fee-এর বিকল্প নয়। provider কোনো metric না দিলে সেটি অনুপস্থিতই থাকবে।</p>
           {Number(usage.data.summary.unknownByokChargeCount ?? 0) > 0 && <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{Number(usage.data.summary.unknownByokChargeCount).toLocaleString("bn-BD")}টি BYOK অনুরোধের provider billing অবস্থা নিশ্চিত নয়। এই খরচ usage total-এ অনুমান করে যোগ করা হয়নি; পুনরায় পাঠানোর আগে সংশ্লিষ্ট provider-এর usage history পরীক্ষা করুন।</p>}
           {usage.data.events.length > 0 && (
-            <details className="sm:col-span-3">
+            <details className="sm:col-span-2 lg:col-span-4">
               <summary className="cursor-pointer text-xs font-medium text-[#52675b]">সাম্প্রতিক usage record দেখুন</summary>
               <div className="mt-3 space-y-2">
                 {usage.data.events.slice(0, 5).map(event => (
