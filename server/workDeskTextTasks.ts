@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { isOpenRouterFreeModelAllowed, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { getUserWorkDeskConnectorKey } from "./userConnectors";
+import { buildWorkDeskConversationContext } from "@shared/workDeskConversationContext";
 
 const MAX_PROMPT_CHARS = 12_000;
 const LEASE_SECONDS = 90;
@@ -80,7 +81,16 @@ export async function createWorkDeskTextTask(input: {
 
   // The client creates a UUID once per chat and reuses it for every turn.
   // The composite ownership check prevents attaching a task to another user's chat.
-  const conversationId = input.conversationId ?? randomUUID();
+  const priorRequest = await db.execute(sql`
+    SELECT conversation_id
+    FROM private.workdesk_text_tasks
+    WHERE user_id = ${input.userId} AND idempotency_key = ${input.idempotencyKey}
+    LIMIT 1
+  `);
+  // Backward compatibility: an older cached client may retry without conversationId.
+  const conversationId = input.conversationId
+    ?? (priorRequest as unknown as Array<{ conversation_id: string }>)[0]?.conversation_id
+    ?? randomUUID();
   const conversation = await db.execute(sql`
     INSERT INTO private.workdesk_text_conversations (id, user_id, title)
     VALUES (${conversationId}::uuid, ${input.userId}, ${prompt.slice(0, 160)})
@@ -394,16 +404,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           `)
         : [];
       const previousTurns = (previousRows as unknown as Array<{ prompt: string; result_text: string }>).reverse();
-      const contextMessages: Array<{ role: "user" | "assistant"; content: string }> = [];
-      let contextBudget = 4_000;
-      for (const turn of previousTurns) {
-        const userContent = String(turn.prompt ?? "").slice(-2_000);
-        const assistantContent = String(turn.result_text ?? "").slice(-2_000);
-        const needed = userContent.length + assistantContent.length;
-        if (!userContent || !assistantContent || needed > contextBudget) continue;
-        contextMessages.push({ role: "user", content: userContent }, { role: "assistant", content: assistantContent });
-        contextBudget -= needed;
-      }
+      const contextMessages = buildWorkDeskConversationContext(previousTurns, 4_000, 4);
       const messages = [systemMessage, ...contextMessages, { role: "user" as const, content: row.prompt }];
       const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
         row.requested_model
