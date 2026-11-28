@@ -76,7 +76,7 @@ describe("Work Desk responsive information order", () => {
   it("binds the conversation archive and transcript to persistent owner-scoped APIs", () => {
     expect(panel).toContain("trpc.workDesk.conversations.useQuery");
     expect(panel).toContain("trpc.workDesk.searchConversations.useQuery");
-    expect(panel).toContain("trpc.workDesk.conversationMessages.useQuery");
+    expect(panel).toContain("trpc.workDesk.conversationMessages.useInfiniteQuery");
     expect(panel).toContain("trpc.workDesk.renameConversation.useMutation");
     expect(panel).toContain("trpc.workDesk.setConversationPinned.useMutation");
     expect(panel).toContain("trpc.workDesk.setConversationArchived.useMutation");
