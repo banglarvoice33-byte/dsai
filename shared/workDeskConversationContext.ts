@@ -35,7 +35,7 @@ export function buildWorkDeskConversationContext(
     // Reserve a fair slice per turn so a long newest answer cannot evict every prior turn.
     const turnBudget = Math.min(perTurnBudget, remaining);
     const answerText = answer.slice(-Math.min(2_000, Math.floor(turnBudget / 2)));
-    const promptText = prompt.slice(-Math.min(2_000, turnBudget - answerText.length));
+    const promptText = prompt.slice(0, Math.min(2_000, turnBudget - answerText.length));
     remaining -= answerText.length + promptText.length;
     if (!promptText || !answerText) continue;
 
