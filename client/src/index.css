@@ -1460,3 +1460,25 @@ body {
   from { transform: translateX(-50%) rotate(-20deg) scale(.42); }
   to { transform: translateX(-50%) rotate(340deg) scale(.42); }
 }
+
+
+/* Regression guard: keep decorative hero orbits inside the 320px mobile viewport. */
+@media (max-width: 560px) {
+  .hero-visual .map-orbit {
+    left: 50%;
+    max-width: calc(100vw - 64px);
+    height: auto;
+    aspect-ratio: 560 / 330;
+    transform: translateX(-50%) rotate(-20deg);
+    animation: none;
+  }
+
+  .hero-visual .orbit-one {
+    width: min(260px, calc(100vw - 64px));
+  }
+
+  .hero-visual .orbit-two {
+    width: min(210px, calc(100vw - 96px));
+    aspect-ratio: 430 / 260;
+  }
+}
