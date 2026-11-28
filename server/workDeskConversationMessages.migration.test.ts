@@ -1,0 +1,161 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const migrationPath = new URL("../supabase/migrations/20261129120000_workdesk_message_persistence.sql", import.meta.url);
+const migrationSql = readFileSync(migrationPath, "utf8");
+const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
+const containerName = `dsai-message-migration-${process.pid}-${randomUUID().slice(0, 8)}`;
+
+function psql(statement: string) {
+  return execFileSync("docker", [
+    "exec", "-i", containerName,
+    "psql", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
+    "-U", "postgres", "-d", "dsai_message_test",
+  ], { input: statement, encoding: "utf8", maxBuffer: 2 * 1024 * 1024 }).trim();
+}
+
+describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isolated PostgreSQL)", () => {
+  beforeAll(async () => {
+    execFileSync("docker", [
+      "run", "--detach", "--rm", "--name", containerName,
+      "-e", "POSTGRES_PASSWORD=ci-message-test-password",
+      "-e", "POSTGRES_DB=dsai_message_test",
+      "postgres:17.6-alpine",
+    ], { stdio: "ignore" });
+
+    let ready = false;
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      try {
+        execFileSync("docker", ["exec", containerName, "pg_isready", "-U", "postgres", "-d", "dsai_message_test"], { stdio: "ignore" });
+        ready = true;
+        break;
+      } catch {
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
+    if (!ready) throw new Error("ISOLATED_POSTGRES_NOT_READY");
+
+    psql(`
+      CREATE ROLE anon NOLOGIN;
+      CREATE ROLE authenticated NOLOGIN;
+      CREATE ROLE service_role NOLOGIN BYPASSRLS;
+      CREATE TABLE public.users (id integer PRIMARY KEY);
+      INSERT INTO public.users (id) VALUES (1), (2);
+      CREATE SCHEMA private;
+      CREATE TABLE private.workdesk_text_conversations (
+        id uuid PRIMARY KEY,
+        user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+        title text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (id, user_id)
+      );
+      CREATE TABLE private.workdesk_text_tasks (
+        id uuid PRIMARY KEY,
+        user_id integer NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+        conversation_id uuid NOT NULL,
+        prompt text NOT NULL,
+        status text NOT NULL,
+        result_text text,
+        provider text,
+        model text,
+        error_code text,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        FOREIGN KEY (conversation_id, user_id)
+          REFERENCES private.workdesk_text_conversations(id, user_id) ON DELETE CASCADE
+      );
+      INSERT INTO private.workdesk_text_conversations (id, user_id, title)
+      VALUES ('11111111-1111-4111-8111-111111111111', 1, 'বাংলা গবেষণা');
+      INSERT INTO private.workdesk_text_tasks
+        (id, user_id, conversation_id, prompt, status, result_text, provider, model)
+      VALUES
+        ('22222222-2222-4222-8222-222222222222', 1,
+         '11111111-1111-4111-8111-111111111111',
+         'বাংলাদেশের কৃষি বিশ্লেষণ করুন', 'completed',
+         'কৃষি খাতের বিশ্লেষণ', 'openrouter', 'deepseek/example:free');
+    `);
+
+    psql(migrationSql);
+  }, 90_000);
+
+  afterAll(() => {
+    try {
+      execFileSync("docker", ["rm", "--force", containerName], { stdio: "ignore" });
+    } catch {
+      // Cleanup is best-effort; the container is also started with --rm.
+    }
+  });
+
+  it("backfills distinct user and assistant messages from a completed task", () => {
+    const rows = psql(`
+      SELECT role || '|' || status || '|' || content
+      FROM private.workdesk_conversation_messages
+      WHERE task_id = '22222222-2222-4222-8222-222222222222'
+      ORDER BY CASE role WHEN 'user' THEN 0 ELSE 1 END;
+    `).split("\n");
+    expect(rows).toEqual([
+      "user|completed|বাংলাদেশের কৃষি বিশ্লেষণ করুন",
+      "assistant|completed|কৃষি খাতের বিশ্লেষণ",
+    ]);
+  });
+
+  it("forces RLS, blocks browser table privileges, and keeps usage events append-only", () => {
+    const result = psql(`
+      SELECT
+        messages.relrowsecurity,
+        messages.relforcerowsecurity,
+        has_table_privilege('anon', 'private.workdesk_conversation_messages', 'SELECT'),
+        has_table_privilege('authenticated', 'private.workdesk_conversation_messages', 'SELECT'),
+        has_table_privilege('service_role', 'private.workdesk_conversation_messages', 'INSERT'),
+        has_table_privilege('service_role', 'private.workdesk_usage_events', 'INSERT'),
+        has_table_privilege('service_role', 'private.workdesk_usage_events', 'UPDATE'),
+        has_table_privilege('service_role', 'private.workdesk_usage_events', 'DELETE')
+      FROM pg_class AS messages
+      INNER JOIN pg_namespace AS schema ON schema.oid = messages.relnamespace
+      WHERE schema.nspname = 'private'
+        AND messages.relname = 'workdesk_conversation_messages';
+    `);
+    expect(result).toBe("true|true|false|false|true|true|false|false");
+  });
+
+  it("rejects a message whose user does not own its conversation and task", () => {
+    const result = psql(`
+      DO $$
+      BEGIN
+        BEGIN
+          INSERT INTO private.workdesk_conversation_messages
+            (user_id, conversation_id, task_id, role, content)
+          VALUES
+            (2, '11111111-1111-4111-8111-111111111111',
+             '22222222-2222-4222-8222-222222222222', 'user', 'spoofed');
+          RAISE EXCEPTION 'OWNER_SCOPE_WAS_BYPASSED';
+        EXCEPTION WHEN foreign_key_violation THEN
+          RAISE NOTICE 'OWNER_COMPOSITE_FK=PASS';
+        END;
+      END $$;
+    `);
+    expect(result).toContain("DO");
+    expect(psql("SELECT COUNT(*) FROM private.workdesk_conversation_messages;")).toBe("2");
+  });
+
+  it("adds archive, pin, soft-delete, and usage metadata without a wallet balance", () => {
+    const result = psql(`
+      SELECT
+        (SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'private'
+           AND table_name = 'workdesk_text_conversations'
+           AND column_name IN ('pinned_at', 'archived_at', 'deleted_at')),
+        (SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'private'
+           AND table_name = 'workdesk_text_tasks'
+           AND column_name = 'usage_json'),
+        (SELECT COUNT(*) FROM information_schema.tables
+         WHERE table_schema = 'private'
+           AND table_name = 'workdesk_usage_events');
+    `);
+    expect(result).toBe("3|1|1");
+  });
+});
