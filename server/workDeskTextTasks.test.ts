@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
+import { canRetryWorkDeskTaskProviderOutcome, resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
 
 const service = readFileSync(new URL("./workDeskTextTasks.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261121150000_dsai_workdesk_persist_edited_results.sql", import.meta.url), "utf8");
@@ -228,5 +228,25 @@ describe("WorkDesk expired worker lease safety", () => {
     expect(recoverySql).toContain("provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown'");
     expect(recoverySql).toContain("'automaticRetry', false");
     expect(recoverySql).not.toContain("THEN 'retry_wait'");
+  });
+});
+
+
+describe("WorkDesk manual retry provider outcome guard", () => {
+  it("allows replay only when the previous attempt is durably proven not to have started", () => {
+    expect(canRetryWorkDeskTaskProviderOutcome("not_started")).toBe(true);
+    expect(canRetryWorkDeskTaskProviderOutcome("in_flight")).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome("unknown")).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome("response_received")).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome(null)).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome(undefined)).toBe(false);
+  });
+
+  it("enforces the outcome guard again in the SQL compare-and-set, not only in the UI", () => {
+    expect(service).toContain("provider_outcome_status = 'not_started'");
+    expect(service).toContain("AND provider_outcome_status = 'not_started'");
+    expect(service).toContain("PROVIDER_OUTCOME_RECONCILIATION_REQUIRED");
+    expect(service).toContain("provider_outcome_status = 'unknown'");
+    expect(service).toContain("provider_outcome_status = 'response_received'");
   });
 });
