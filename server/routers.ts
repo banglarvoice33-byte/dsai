@@ -364,13 +364,17 @@ export const appRouter = router({
         includeArchived: input?.includeArchived === true,
       })),
     usage: protectedProcedure
-      .input(z.object({ limit: z.number().int().min(1).max(100).default(50) }).optional())
+      .input(z.object({
+        limit: z.number().int().min(1).max(100).default(50),
+        periodDays: z.union([z.literal(7), z.literal(30), z.literal(90)]).nullable().default(30),
+      }).optional())
       .query(async ({ ctx, input }) => {
+        const periodDays = input?.periodDays === undefined ? 30 : input.periodDays;
         const [summary, events] = await Promise.all([
-          getWorkDeskUsageSummary(ctx.user.id),
-          listWorkDeskUsageEvents(ctx.user.id, input?.limit ?? 50),
+          getWorkDeskUsageSummary(ctx.user.id, periodDays),
+          listWorkDeskUsageEvents(ctx.user.id, input?.limit ?? 50, periodDays),
         ]);
-        return { summary, events };
+        return { summary, events, periodDays };
       }),
     searchConversations: protectedProcedure
       .input(z.object({
