@@ -130,7 +130,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
             (user_id, conversation_id, task_id, role, content)
           VALUES
             (2, '11111111-1111-4111-8111-111111111111',
-             '22222222-2222-4222-8222-222222222222', 'user', 'spoofed');
+             '33333333-3333-4333-8333-333333333333', 'user', 'spoofed');
           RAISE EXCEPTION 'OWNER_SCOPE_WAS_BYPASSED';
         EXCEPTION WHEN foreign_key_violation THEN
           RAISE NOTICE 'OWNER_COMPOSITE_FK=PASS';
