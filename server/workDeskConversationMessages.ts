@@ -209,7 +209,9 @@ export async function listWorkDeskConversationMessages(
   const oldest = items[items.length - 1];
   const nextCursor = hasMore && oldest
     ? {
-        createdAt: new Date(oldest.createdAt).toISOString(),
+        createdAt: oldest.createdAt instanceof Date
+          ? oldest.createdAt.toISOString()
+          : new Date(oldest.createdAt).toISOString(),
         taskId: oldest.taskId,
         roleOrder: oldest.role === "user" ? 0 : 1,
       }
