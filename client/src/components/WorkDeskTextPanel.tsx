@@ -53,6 +53,18 @@ async function copyText(value: string) {
   try { await navigator.clipboard.writeText(value); toast.success("লেখা কপি হয়েছে।"); }
   catch { toast.error("কপি করা যায়নি। ব্রাউজারের clipboard অনুমতি পরীক্ষা করুন।"); }
 }
+
+function formatProviderCost(value: unknown) {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim();
+  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$/.test(raw)) return null;
+  return `${raw} USD`;
+}
+
+function formatTokenCount(value: unknown) {
+  const count = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString("en-US") : null;
+}
 function downloadText(value: string, taskId: string) {
   const blob = new Blob([value], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -181,6 +193,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     refetchIntervalInBackground: false,
     staleTime: 5000,
   });
+  const usage = trpc.workDesk.usage.useQuery({ limit: 20 }, {
+    retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
   const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: showArchivedConversations }, {
     retry: false,
     staleTime: 10_000,
@@ -201,7 +218,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     },
   );
   const start = trpc.workDesk.startTextTask.useMutation({
-    onSuccess: async () => { await tasks.refetch(); },
+    onSuccess: async () => { await Promise.all([tasks.refetch(), usage.refetch()]); },
     onError: error => {
       toast.error(error.message || "কাজটি শুরু করা যায়নি। তালিকা থেকে আবার শুরু করুন।");
       void tasks.refetch();
@@ -537,6 +554,30 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />{completedCount.toLocaleString("bn-BD")} সম্পন্ন</span>
         </div>
       </header>
+
+      {usage.data && Number(usage.data.summary.requestCount ?? 0) > 0 && (
+        <section className="order-1 grid gap-2 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-3" aria-label="বাস্তব AI ব্যবহার সারাংশ">
+          <div><p className="text-[11px] text-[#718078]">সম্পন্ন অনুরোধ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{Number(usage.data.summary.requestCount).toLocaleString("bn-BD")}</p></div>
+          <div><p className="text-[11px] text-[#718078]">প্রদানকারীর রিপোর্ট করা টোকেন</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatTokenCount(usage.data.summary.reportedTotalTokens) ?? "তথ্য পাওয়া যায়নি"}</p></div>
+          <div><p className="text-[11px] text-[#718078]">আপনার BYOK API খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p></div>
+          {usage.data.events.length > 0 && (
+            <details className="sm:col-span-3">
+              <summary className="cursor-pointer text-xs font-medium text-[#52675b]">সাম্প্রতিক usage record দেখুন</summary>
+              <div className="mt-3 space-y-2">
+                {usage.data.events.slice(0, 5).map(event => (
+                  <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8eee8] pt-2 text-xs">
+                    <span className="min-w-0 flex-1 break-all text-[#52675b]">{event.provider}{event.model ? ` · ${event.model}` : ""}</span>
+                    <span className="text-[#718078]">{formatTokenCount(event.totalTokens) ? `${formatTokenCount(event.totalTokens)} tokens` : "টোকেন তথ্য নেই"}</span>
+                    <span className="text-[#718078]">{formatProviderCost(event.providerCostUsd) ?? "খরচ রিপোর্ট হয়নি"}</span>
+                    <span className="text-[#839087]">{event.billingScope === "byok" ? "আপনার API" : "DSAI সংযোগ"}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
+      )}
+      {usage.isError && <p className="order-1 text-xs text-[#839087]" role="status">ব্যবহারের হিসাব এখন পাওয়া যাচ্ছে না।</p>}
 
       <div className="order-1 hidden min-h-[20vh] flex-1 md:hidden" aria-hidden="true" />
 
