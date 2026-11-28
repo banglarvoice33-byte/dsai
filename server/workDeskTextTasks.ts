@@ -383,6 +383,7 @@ async function claimNextTextTask(ownerUserId?: number, requestedTaskId?: string)
     claimed AS (
       UPDATE private.workdesk_text_tasks AS task
       SET status = 'running',
+          provider_outcome_status = 'in_flight',
           attempt_count = task.attempt_count + 1,
           lease_token = ${leaseToken}::uuid,
           lease_expires_at = now() + make_interval(secs => ${LEASE_SECONDS}),
