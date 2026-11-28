@@ -39,9 +39,15 @@ export type WorkDeskUsageSummary = {
   requestCount: number;
   byokRequestCount: number;
   platformRequestCount: number;
+  reportedUsageCount: number;
+  unreportedUsageCount: number;
   reportedTotalTokens: number | string | null;
+  byokReportedTokens: number | string | null;
+  platformReportedTokens: number | string | null;
   byokProviderCostUsd: number | string | null;
   byokCostReportedCount: number;
+  platformProviderCostUsd: number | string | null;
+  platformCostReportedCount: number;
 };
 
 export type WorkDeskUsageEvent = {
@@ -291,9 +297,15 @@ export async function getWorkDeskUsageSummary(userId: number) {
       COUNT(*)::integer AS "requestCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokRequestCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformRequestCount",
+      (COUNT(*) FILTER (WHERE reported))::integer AS "reportedUsageCount",
+      (COUNT(*) FILTER (WHERE NOT reported))::integer AS "unreportedUsageCount",
       SUM(total_tokens) FILTER (WHERE reported) AS "reportedTotalTokens",
+      SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'byok') AS "byokReportedTokens",
+      SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'platform') AS "platformReportedTokens",
       SUM(provider_cost_usd) FILTER (WHERE billing_scope = 'byok') AS "byokProviderCostUsd",
-      (COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokCostReportedCount"
+      (COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokCostReportedCount",
+      SUM(provider_cost_usd) FILTER (WHERE billing_scope = 'platform') AS "platformProviderCostUsd",
+      (COUNT(provider_cost_usd) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformCostReportedCount"
     FROM private.workdesk_usage_events
     WHERE user_id = ${userId}
   `);
@@ -301,9 +313,15 @@ export async function getWorkDeskUsageSummary(userId: number) {
     requestCount: 0,
     byokRequestCount: 0,
     platformRequestCount: 0,
+    reportedUsageCount: 0,
+    unreportedUsageCount: 0,
     reportedTotalTokens: null,
+    byokReportedTokens: null,
+    platformReportedTokens: null,
     byokProviderCostUsd: null,
     byokCostReportedCount: 0,
+    platformProviderCostUsd: null,
+    platformCostReportedCount: 0,
   }) as WorkDeskUsageSummary;
 }
 
