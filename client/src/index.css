@@ -1456,6 +1456,7 @@ body {
 
 /* Keep desktop geometry unchanged; mobile orbit bounds fit a 320px viewport. */
 @keyframes tactile-orbit-mobile {
-  from { transform: translateX(-50%) rotate(-20deg) scale(.48); }
-  to { transform: translateX(-50%) rotate(340deg) scale(.48); }
+  /* The hero visual has 288px of content width at a 320px viewport. */
+  from { transform: translateX(-50%) rotate(-20deg) scale(.42); }
+  to { transform: translateX(-50%) rotate(340deg) scale(.42); }
 }
