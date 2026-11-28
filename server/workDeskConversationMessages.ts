@@ -83,27 +83,33 @@ export async function listWorkDeskConversationMessages(
   if (!db) throw new Error("Database is not configured");
   const limit = boundedInteger(requestedLimit, DEFAULT_MESSAGE_LIMIT, MAX_MESSAGE_LIMIT);
   const rows = await db.execute(sql`
-    SELECT
-      message.id,
-      message.task_id AS "taskId",
-      message.role,
-      message.content,
-      message.status,
-      message.provider,
-      message.model,
-      message.error_code AS "errorCode",
-      message.usage_json AS usage,
-      message.created_at AS "createdAt",
-      message.updated_at AS "updatedAt"
-    FROM private.workdesk_conversation_messages AS message
-    INNER JOIN private.workdesk_text_conversations AS conversation
-      ON conversation.id = message.conversation_id
-      AND conversation.user_id = message.user_id
-    WHERE message.user_id = ${userId}
-      AND message.conversation_id = ${conversationId}::uuid
-      AND conversation.deleted_at IS NULL
-    ORDER BY message.created_at ASC, message.id ASC
-    LIMIT ${limit}
+    SELECT *
+    FROM (
+      SELECT
+        message.id,
+        message.task_id AS "taskId",
+        message.role,
+        message.content,
+        message.status,
+        message.provider,
+        message.model,
+        message.error_code AS "errorCode",
+        message.usage_json AS usage,
+        message.created_at AS "createdAt",
+        message.updated_at AS "updatedAt"
+      FROM private.workdesk_conversation_messages AS message
+      INNER JOIN private.workdesk_text_conversations AS conversation
+        ON conversation.id = message.conversation_id
+        AND conversation.user_id = message.user_id
+      WHERE message.user_id = ${userId}
+        AND message.conversation_id = ${conversationId}::uuid
+        AND conversation.deleted_at IS NULL
+      ORDER BY message.created_at DESC, message.task_id DESC,
+        CASE message.role WHEN 'user' THEN 0 ELSE 1 END DESC
+      LIMIT ${limit}
+    ) AS recent_messages
+    ORDER BY "createdAt" ASC, "taskId" ASC,
+      CASE role WHEN 'user' THEN 0 ELSE 1 END ASC
   `);
   return rows;
 }
