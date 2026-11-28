@@ -389,7 +389,8 @@ export const appRouter = router({
         limit: z.number().int().min(1).max(200).default(100),
         cursor: z.object({
           createdAt: z.string().datetime({ offset: true }),
-          id: z.string().uuid(),
+          taskId: z.string().uuid(),
+          roleOrder: z.union([z.literal(0), z.literal(1)]),
         }).optional(),
       }))
       .query(({ ctx, input }) => listWorkDeskConversationMessages(
