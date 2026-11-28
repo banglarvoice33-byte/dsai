@@ -18,7 +18,7 @@ describe("fail-closed capability registry", () => {
       missingConfiguration: 0,
       reason: "configuration_present_runtime_acceptance_required",
     });
-    expect(result.every(item => item.state !== ("active" as never))).toBe(true);
+    expect(result.map(item => item.state)).not.toContain("active");
   });
 
   it("distinguishes absent configuration from partially configured capabilities", () => {
