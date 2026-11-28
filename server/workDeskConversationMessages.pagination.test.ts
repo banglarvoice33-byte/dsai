@@ -7,7 +7,9 @@ const panel = readFileSync(new URL("../client/src/components/WorkDeskTextPanel.t
 
 describe("WorkDesk conversation keyset pagination", () => {
   it("uses an exclusive composite cursor with a deterministic role tie-break", () => {
-    expect(service).toContain("(message.created_at,");
+    expect(service).toContain("message.created_at,");
+    expect(service).toContain("message.task_id,");
+    expect(service).toContain(") < (");
     expect(service).toContain("message.task_id,");
     expect(service).toContain("CASE message.role WHEN 'user' THEN 0 ELSE 1 END");
     expect(service).toContain("ORDER BY message.created_at DESC, message.task_id DESC");
