@@ -41,6 +41,7 @@ export type WorkDeskUsageSummary = {
   platformRequestCount: number;
   reportedUsageCount: number;
   unreportedUsageCount: number;
+  unknownByokChargeCount: number;
   reportedTotalTokens: number | string | null;
   byokReportedTokens: number | string | null;
   platformReportedTokens: number | string | null;
@@ -299,6 +300,11 @@ export async function getWorkDeskUsageSummary(userId: number) {
       (COUNT(*) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformRequestCount",
       (COUNT(*) FILTER (WHERE reported))::integer AS "reportedUsageCount",
       (COUNT(*) FILTER (WHERE NOT reported))::integer AS "unreportedUsageCount",
+      (SELECT COUNT(*)::integer
+       FROM private.workdesk_text_tasks AS task
+       WHERE task.user_id = ${userId}
+         AND task.requested_provider IS NOT NULL
+         AND task.provider_charge_status = 'unknown') AS "unknownByokChargeCount",
       SUM(total_tokens) FILTER (WHERE reported) AS "reportedTotalTokens",
       SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'byok') AS "byokReportedTokens",
       SUM(total_tokens) FILTER (WHERE reported AND billing_scope = 'platform') AS "platformReportedTokens",
@@ -315,6 +321,7 @@ export async function getWorkDeskUsageSummary(userId: number) {
     platformRequestCount: 0,
     reportedUsageCount: 0,
     unreportedUsageCount: 0,
+    unknownByokChargeCount: 0,
     reportedTotalTokens: null,
     byokReportedTokens: null,
     platformReportedTokens: null,
