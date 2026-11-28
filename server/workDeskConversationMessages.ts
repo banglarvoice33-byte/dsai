@@ -6,6 +6,58 @@ const MAX_CONVERSATION_LIMIT = 100;
 const DEFAULT_MESSAGE_LIMIT = 100;
 const MAX_MESSAGE_LIMIT = 200;
 
+type DatabaseTimestamp = Date | string;
+
+export type WorkDeskConversationListItem = {
+  id: string;
+  title: string;
+  createdAt: DatabaseTimestamp;
+  updatedAt: DatabaseTimestamp;
+  pinnedAt: DatabaseTimestamp | null;
+  archivedAt: DatabaseTimestamp | null;
+  messageCount: number;
+  lastMessagePreview: string | null;
+};
+
+export type WorkDeskConversationSearchItem = Omit<WorkDeskConversationListItem, "createdAt">;
+
+export type WorkDeskConversationMessage = {
+  id: string;
+  taskId: string;
+  role: "user" | "assistant";
+  content: string;
+  status: "queued" | "running" | "streaming" | "completed" | "failed" | "cancelled";
+  provider: string | null;
+  model: string | null;
+  errorCode: string | null;
+  usage: Record<string, unknown>;
+  createdAt: DatabaseTimestamp;
+  updatedAt: DatabaseTimestamp;
+};
+
+export type WorkDeskUsageSummary = {
+  requestCount: number;
+  byokRequestCount: number;
+  platformRequestCount: number;
+  reportedTotalTokens: number | string | null;
+  byokProviderCostUsd: number | string | null;
+  byokCostReportedCount: number;
+};
+
+export type WorkDeskUsageEvent = {
+  id: string;
+  taskId: string;
+  provider: string;
+  model: string | null;
+  inputTokens: number | string | null;
+  outputTokens: number | string | null;
+  totalTokens: number | string | null;
+  providerCostUsd: number | string | null;
+  billingScope: "platform" | "byok";
+  reported: boolean;
+  createdAt: DatabaseTimestamp;
+};
+
 /** Convert a durable task lifecycle into the smaller user-visible message lifecycle. */
 export function mapTaskStatusToMessageStatus(
   status: string,
@@ -70,7 +122,7 @@ export async function listWorkDeskConversations(
       conversation.id DESC
     LIMIT ${limit}
   `);
-  return rows;
+  return rows as unknown as WorkDeskConversationListItem[];
 }
 
 /** Fetch a chronological, bounded message window after verifying conversation ownership. */
@@ -111,7 +163,7 @@ export async function listWorkDeskConversationMessages(
     ORDER BY "createdAt" ASC, "taskId" ASC,
       CASE role WHEN 'user' THEN 0 ELSE 1 END ASC
   `);
-  return rows;
+  return rows as unknown as WorkDeskConversationMessage[];
 }
 
 /** Search titles and message bodies without exposing other users' rows. */
@@ -119,7 +171,7 @@ export async function searchWorkDeskConversations(userId: number, query: string,
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const term = query.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120);
-  if (term.length < 2) return [];
+  if (term.length < 2) return [] as WorkDeskConversationSearchItem[];
   const limit = boundConversationQueryLimit(requestedLimit, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
   return db.execute(sql`
     SELECT
@@ -159,6 +211,7 @@ export async function searchWorkDeskConversations(userId: number, query: string,
     ORDER BY (conversation.pinned_at IS NOT NULL) DESC, conversation.updated_at DESC
     LIMIT ${limit}
   `);
+  return rows as unknown as WorkDeskConversationSearchItem[];
 }
 
 export function normalizeConversationTitle(title: string) {
@@ -244,14 +297,14 @@ export async function getWorkDeskUsageSummary(userId: number) {
     FROM private.workdesk_usage_events
     WHERE user_id = ${userId}
   `);
-  return (rows as unknown as any[])[0] ?? {
+  return ((rows as unknown as WorkDeskUsageSummary[])[0] ?? {
     requestCount: 0,
     byokRequestCount: 0,
     platformRequestCount: 0,
     reportedTotalTokens: null,
     byokProviderCostUsd: null,
     byokCostReportedCount: 0,
-  };
+  }) as WorkDeskUsageSummary;
 }
 
 /** Recent per-user usage observations, never a wallet or an estimated invoice. */
@@ -277,4 +330,5 @@ export async function listWorkDeskUsageEvents(userId: number, requestedLimit = 5
     ORDER BY created_at DESC, id DESC
     LIMIT ${limit}
   `);
+  return rows as unknown as WorkDeskUsageEvent[];
 }
