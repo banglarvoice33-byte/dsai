@@ -85,7 +85,7 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("message.role === \"assistant\"");
     expect(panel).toContain("<Streamdown>{message.content}</Streamdown>");
     expect(panel).toContain("message.status === \"failed\"");
-    expect(panel).toContain("message.status === \"queued\"");
+    expect(panel).toContain('["queued", "running", "streaming"]');
   });
 
 });
