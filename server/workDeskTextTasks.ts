@@ -439,6 +439,32 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     FROM expired
   `);
 
+  // Reconcile transcript state after lease recovery; a crashed worker must not leave
+  // an assistant bubble showing "running" forever.
+  await db.execute(sql`
+    UPDATE private.workdesk_conversation_messages AS message
+    SET status = CASE task.status
+          WHEN 'running' THEN 'running'
+          WHEN 'completed' THEN 'completed'
+          WHEN 'failed' THEN 'failed'
+          WHEN 'cancelled' THEN 'cancelled'
+          ELSE 'queued'
+        END,
+        error_code = task.error_code,
+        updated_at = now()
+    FROM private.workdesk_text_tasks AS task
+    WHERE message.task_id = task.id
+      AND message.user_id = task.user_id
+      AND message.role = 'assistant'
+      AND message.status <> CASE task.status
+          WHEN 'running' THEN 'running'
+          WHEN 'completed' THEN 'completed'
+          WHEN 'failed' THEN 'failed'
+          WHEN 'cancelled' THEN 'cancelled'
+          ELSE 'queued'
+        END
+  `);
+
   let processed = 0;
   const boundedBatch = Math.min(Math.max(Math.trunc(batchSize), 1), MAX_BATCH_SIZE);
   for (let index = 0; index < boundedBatch; index += 1) {
