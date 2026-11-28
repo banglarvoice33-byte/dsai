@@ -143,7 +143,8 @@ export async function listWorkDeskConversations(
 
 export type WorkDeskConversationMessageCursor = {
   createdAt: string;
-  id: string;
+  taskId: string;
+  roleOrder: 0 | 1;
 };
 
 export type WorkDeskConversationMessagePage = {
@@ -153,7 +154,8 @@ export type WorkDeskConversationMessagePage = {
 
 /**
  * Fetch one chronological page of messages. The cursor is an exclusive
- * (created_at, id) keyset, so equal timestamps cannot cause duplicates or gaps.
+ * (created_at, task_id, roleOrder) keyset. The role tie-break preserves the
+ * user-before-assistant ordering for messages created in the same transaction.
  * Every page remains owner- and conversation-scoped.
  */
 export async function listWorkDeskConversationMessages(
@@ -187,10 +189,18 @@ export async function listWorkDeskConversationMessages(
       AND conversation.deleted_at IS NULL
       AND (
         ${cursor?.createdAt ?? null}::timestamptz IS NULL
-        OR (message.created_at, message.id) <
-           (${cursor?.createdAt ?? null}::timestamptz, ${cursor?.id ?? null}::uuid)
+        OR (
+          message.created_at,
+          message.task_id,
+          CASE message.role WHEN 'user' THEN 0 ELSE 1 END
+        ) < (
+          ${cursor?.createdAt ?? null}::timestamptz,
+          ${cursor?.taskId ?? null}::uuid,
+          ${cursor?.roleOrder ?? null}::integer
+        )
       )
-    ORDER BY message.created_at DESC, message.id DESC
+    ORDER BY message.created_at DESC, message.task_id DESC,
+      CASE message.role WHEN 'user' THEN 0 ELSE 1 END DESC
     LIMIT ${limit + 1}
   `);
   const descending = rows as unknown as WorkDeskConversationMessage[];
@@ -198,7 +208,11 @@ export async function listWorkDeskConversationMessages(
   const items = descending.slice(0, limit);
   const oldest = items[items.length - 1];
   const nextCursor = hasMore && oldest
-    ? { createdAt: new Date(oldest.createdAt).toISOString(), id: oldest.id }
+    ? {
+        createdAt: new Date(oldest.createdAt).toISOString(),
+        taskId: oldest.taskId,
+        roleOrder: oldest.role === "user" ? 0 : 1,
+      }
     : null;
 
   return { items: items.reverse(), nextCursor };
