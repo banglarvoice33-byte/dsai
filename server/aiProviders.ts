@@ -362,7 +362,7 @@ export function shouldConsumeSharedProviderQuota(provider: AIProvider, hasUserKe
 /** Normalize upstream attribution metadata without trusting provider-controlled display strings. */
 export function normalizeProviderAttributionText(value: unknown, maxLength = 160): string | null {
   if (typeof value !== "string" || !Number.isInteger(maxLength) || maxLength < 1 || maxLength > 256) return null;
-  const normalized = value.normalize("NFKC").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().replace(/\\s+/g, " ");
+  const normalized = value.normalize("NFKC").replace(/[\u0000-\u001f\u007f]/g, " ").trim().replace(/\s+/g, " ");
   return normalized ? Array.from(normalized).slice(0, maxLength).join("") : null;
 }
 
