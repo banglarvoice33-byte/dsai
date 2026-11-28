@@ -4,12 +4,14 @@ import { readFileSync } from "node:fs";
 const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 
 describe("Work Desk responsive information order", () => {
-  it("places task history first, the composer next, and generated output below", () => {
+  it("keeps the conversation archive, task execution history, composer, and response as distinct surfaces", () => {
     expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0');
-    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-1" aria-label="সাম্প্রতিক কাজের তালিকা"');
+    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস"');
+    expect(panel).toContain('order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা"');
     expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
-    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
     expect(panel).toContain('aria-label="নতুন কাজের নির্দেশনা"');
+    expect(panel).toContain('aria-label="কথোপকথনের বার্তা"');
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
   });
 
@@ -69,6 +71,21 @@ describe("Work Desk responsive information order", () => {
     expect(submitBody).toContain("toast.error");
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
     expect(panel).toContain("পাঠানোর আগে কমপক্ষে ৩টি অক্ষর লিখুন।");
+  });
+
+  it("binds the conversation archive and transcript to persistent owner-scoped APIs", () => {
+    expect(panel).toContain("trpc.workDesk.conversations.useQuery");
+    expect(panel).toContain("trpc.workDesk.searchConversations.useQuery");
+    expect(panel).toContain("trpc.workDesk.conversationMessages.useQuery");
+    expect(panel).toContain("trpc.workDesk.renameConversation.useMutation");
+    expect(panel).toContain("trpc.workDesk.setConversationPinned.useMutation");
+    expect(panel).toContain("trpc.workDesk.setConversationArchived.useMutation");
+    expect(panel).toContain("trpc.workDesk.deleteConversation.useMutation");
+    expect(panel).toContain("message.role === \"user\"");
+    expect(panel).toContain("message.role === \"assistant\"");
+    expect(panel).toContain("<Streamdown>{message.content}</Streamdown>");
+    expect(panel).toContain("message.status === \"failed\"");
+    expect(panel).toContain("message.status === \"queued\"");
   });
 
 });
