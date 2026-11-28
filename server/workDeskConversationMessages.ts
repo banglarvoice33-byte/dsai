@@ -173,7 +173,7 @@ export async function searchWorkDeskConversations(userId: number, query: string,
   const term = query.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 120);
   if (term.length < 2) return [] as WorkDeskConversationSearchItem[];
   const limit = boundConversationQueryLimit(requestedLimit, DEFAULT_CONVERSATION_LIMIT, MAX_CONVERSATION_LIMIT);
-  return db.execute(sql`
+  const rows = await db.execute(sql`
     SELECT
       conversation.id,
       conversation.title,
