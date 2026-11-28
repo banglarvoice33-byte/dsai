@@ -359,6 +359,13 @@ async function readBoundedProviderJson(response: Response, maxBytes = 512_000): 
 export function shouldConsumeSharedProviderQuota(provider: AIProvider, hasUserKey: boolean, freeOnlyMode = FREE_ONLY_MODE): boolean {
   return !hasUserKey && freeOnlyMode && (provider === "openrouter" || provider === "cloudflare" || provider === "gemini");
 }
+/** Normalize upstream attribution metadata without trusting provider-controlled display strings. */
+export function normalizeProviderAttributionText(value: unknown, maxLength = 160): string | null {
+  if (typeof value !== "string" || !Number.isInteger(maxLength) || maxLength < 1 || maxLength > 256) return null;
+  const normalized = value.normalize("NFKC").replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().replace(/\\s+/g, " ");
+  return normalized ? Array.from(normalized).slice(0, maxLength).join("") : null;
+}
+
 export type ProviderReportedUsage = {
   inputTokens: number | null;
   outputTokens: number | null;
@@ -476,7 +483,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
           };
     const response = await fetch(url, {
       method: "POST", redirect: "error", signal: controller.signal,
-      headers: input.provider === "gemini" ? { "content-type": "application/json", "x-goog-api-key": key } : { authorization: `Bearer ${key}`, "content-type": "application/json", ...(input.provider === "openrouter" ? { "HTTP-Referer": process.env.APP_PUBLIC_URL || "https://dsai-one.vercel.app", "X-Title": "DSAI" } : {}) },
+      headers: input.provider === "gemini" ? { "content-type": "application/json", "x-goog-api-key": key } : { authorization: `Bearer ${key}`, "content-type": "application/json", ...(input.provider === "openrouter" ? { "HTTP-Referer": process.env.APP_PUBLIC_URL || "https://dsai-hub.vercel.app", "X-Title": "DSAI" } : {}) },
       body: JSON.stringify(body),
     });
     const payload = await readBoundedProviderJson(response) as any;
@@ -489,6 +496,8 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
     if (typeof text !== "string" || !text) throw Object.assign(new Error("provider_empty_response"), { code: "PROVIDER_EMPTY_RESPONSE", status: 502 });
     return {
       provider: input.provider,
+      upstreamProvider: input.provider === "openrouter" ? normalizeProviderAttributionText(payload.provider, 80) : null,
+      providerRequestId: input.provider === "openrouter" ? normalizeProviderAttributionText(payload.id, 160) : null,
       model: resolveProviderModel(input.provider, model, payload.model),
       text,
       usage: normalizeProviderReportedUsage(input.provider, payload),
