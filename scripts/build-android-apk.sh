@@ -119,6 +119,7 @@ cat "$OUT_DIR/$NAME.sha256"
   printf 'version=1.0.2 (3)\n'
   printf 'gradle=%s\n' "$EXPECTED_GRADLE_VERSION"
   printf 'java=%s\n' "$JAVA_VERSION"
-  printf 'source_commit=%s\n' "${GITHUB_SHA:-local}"
+  printf 'source_commit=%s\n' "$SOURCE_COMMIT"
+  printf 'build_commit=%s\n' "$BUILD_COMMIT"
 } > "$OUT_DIR/$NAME.metadata.txt"
 printf 'APK_BUILD_SUCCESS=1\nARTIFACT=%s\nORIGIN=%s\n' "$OUT_DIR/$NAME" "$ORIGIN"
