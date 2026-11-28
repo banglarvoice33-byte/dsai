@@ -570,7 +570,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 value={usagePeriodDays === null ? "all" : String(usagePeriodDays)}
                 onChange={event => {
                   const value = event.currentTarget.value;
-                  setUsagePeriodDays(value === "all" ? null : Number(value) as 7 | 30 | 90);
+                  if (value === "all") setUsagePeriodDays(null);
+                  else if (value === "7") setUsagePeriodDays(7);
+                  else if (value === "90") setUsagePeriodDays(90);
+                  else setUsagePeriodDays(30);
                 }}
                 className="min-h-9 rounded-lg border border-[#dce7df] bg-white px-2 text-xs text-[#263c30] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27805b]"
               >
