@@ -600,7 +600,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                           <Button type="button" size="sm" variant="outline" onClick={() => {
                             setSelectedTaskId(message.taskId);
                             setShowCurrentResult(true);
-                            setIsEditingResult(false);
+                            setIsEditingResult(true);
                           }}>সম্পাদনা ও ডাউনলোড</Button>
                         )}
                       </>
@@ -618,7 +618,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
       )}
 
-      {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError) && (
+      {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || isEditingResult) && (
         <section className="order-4 md:order-3 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite">
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <span className="text-sm font-semibold text-[#344b3c]">আপনার কাজের ফলাফল</span>
