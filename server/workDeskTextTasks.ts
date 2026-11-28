@@ -75,18 +75,19 @@ async function syncTaskMessages(db: NonNullable<Awaited<ReturnType<typeof getDb>
     `);
     await tx.execute(sql`
       INSERT INTO private.workdesk_conversation_messages
-        (user_id, conversation_id, task_id, role, content, status, provider, model, error_code, created_at, updated_at)
+        (user_id, conversation_id, task_id, role, content, status, provider, model, error_code, usage_json, created_at, updated_at)
       VALUES
         (${row.user_id}, ${row.conversation_id}::uuid, ${row.id}::uuid, 'assistant',
          ${row.result_text ?? ""}, ${messageStatusFromTaskStatus(row.status)},
          ${row.provider ?? null}, ${row.model ?? null}, ${row.error_code ?? null},
-         ${row.created_at ?? new Date()}, now())
+         ${JSON.stringify(row.usage_json ?? {})}::jsonb, ${row.created_at ?? new Date()}, now())
       ON CONFLICT (task_id, role) DO UPDATE
         SET content = EXCLUDED.content,
             status = EXCLUDED.status,
             provider = EXCLUDED.provider,
             model = EXCLUDED.model,
             error_code = EXCLUDED.error_code,
+            usage_json = EXCLUDED.usage_json,
             updated_at = now()
     `);
   });
@@ -540,6 +541,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
             result_text = ${completion.text},
             provider = ${completion.provider},
             model = ${completion.model},
+            usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
             provider_charge_status = CASE WHEN ${row.requested_provider === "gemini"} THEN 'submitted' ELSE 'not_applicable' END,
             error_code = NULL,
             error_message = NULL,
@@ -557,6 +559,19 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       const finalRow = (saved as unknown as any[])[0];
       if (finalRow) {
         await syncTaskMessages(db, finalRow);
+        const usage = completion.usage ?? null;
+        const billingScope = row.requested_provider ? "byok" : "platform";
+        await db.execute(sql`
+          INSERT INTO private.workdesk_usage_events
+            (user_id, task_id, provider, model, input_tokens, output_tokens, total_tokens,
+             provider_cost_usd, billing_scope, reported, usage_json)
+          VALUES
+            (${row.user_id}, ${row.id}::uuid, ${completion.provider}, ${completion.model},
+             ${usage?.inputTokens ?? null}, ${usage?.outputTokens ?? null}, ${usage?.totalTokens ?? null},
+             ${usage?.providerCostUsd ?? null}, ${billingScope}, ${Boolean(usage)},
+             ${JSON.stringify(usage ?? {})}::jsonb)
+          ON CONFLICT (task_id) DO NOTHING
+        `);
         await recordTextTaskEvent(db, {
           taskId: row.id,
           userId: row.user_id,
