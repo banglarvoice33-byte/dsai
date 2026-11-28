@@ -43,6 +43,7 @@ describe("Work Desk responsive information order", () => {
 
   it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
     expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
+    expect(panel).toContain("enabled: showAdvanced");
     expect(panel).toContain('aria-label="OpenRouter Free model"');
     expect(panel).toContain("modelCatalog.data?.models");
     expect(panel).toContain("requestedModel: selectedModel");
