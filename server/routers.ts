@@ -23,6 +23,7 @@ import { TRPCError } from "@trpc/server";
 import { getAdminOperationsSnapshot } from "./adminOperations";
 import { USER_CONNECTOR_PROVIDERS, connectUserConnector, disconnectUserConnector, listUserConnectors, testUserConnector } from "./userConnectors";
 import { getOptionalUserOpenRouterKey } from "./aiAssistant";
+import { getCapabilitySnapshot } from "./capabilityRegistry";
 
 const interestSchema = z.enum(["access", "creative", "both"]);
 const workflowSchema = z.enum(["document", "government", "healthcare", "jobs", "legal", "billing"]);
@@ -48,6 +49,10 @@ function normalizeSearchTerm(term: string) {
 }
 
 export const appRouter = router({
+  capabilities: router({
+    // Configured means the required switches/credentials exist; it never means runtime acceptance passed.
+    snapshot: protectedProcedure.query(() => getCapabilitySnapshot()),
+  }),
   aiProviders: router({
     status: adminProcedure.query(() => getAIProviderStatus()),
     test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
