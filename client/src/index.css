@@ -1594,3 +1594,13 @@ body {
     font-size: 16px;
   }
 }
+
+/* Mobile form controls must remain readable on every public and member route. */
+@media (max-width: 767px) {
+  /* Regression guard: avoid sub-16px form text at 320px across every route. */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
