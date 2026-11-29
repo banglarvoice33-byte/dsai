@@ -12,6 +12,11 @@ type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
 
+/** A replay is safe only when durable state proves no provider request was started. */
+export function canRetryWorkDeskTaskProviderOutcome(status: string | null | undefined): boolean {
+  return status === "not_started";
+}
+
 /**
  * Resolve failure handling independently from database/provider I/O.
  * A received provider response is never retried: persistence retries must not
@@ -68,6 +73,7 @@ function toPublic(row: any, includeResult = false) {
     requestedProvider: row.requested_provider ?? null,
     requestedModel: row.requested_model ?? null,
     providerChargeStatus: row.provider_charge_status ?? null,
+    providerOutcomeStatus: row.provider_outcome_status ?? "unknown",
     model: row.model ?? null,
     attemptCount: Number(row.attempt_count ?? 0),
     maxAttempts: Number(row.max_attempts ?? 3),
@@ -271,6 +277,7 @@ export async function cancelWorkDeskTextTask(userId: number, taskId: string) {
         cancel_requested_at = now(),
         provider_charge_status = CASE WHEN requested_provider IS NOT NULL AND status = 'running' THEN 'unknown' WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
         error_message = CASE WHEN requested_provider IS NOT NULL AND status = 'running' THEN 'provider_charge_status_unknown' ELSE error_message END,
+        provider_outcome_status = CASE WHEN status = 'running' THEN 'unknown' ELSE provider_outcome_status END,
         lease_token = NULL,
         lease_expires_at = NULL,
         next_retry_at = NULL,
@@ -303,6 +310,14 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const existing = await getWorkDeskTextTask(userId, taskId);
+  // Never replay a failed task after a provider request may have been submitted.
+  // Only a durable "not_started" outcome is safe to retry without duplicate spend.
+  if (existing?.status === "failed" && !canRetryWorkDeskTaskProviderOutcome(existing.providerOutcomeStatus)) {
+    throw Object.assign(
+      new Error("provider_outcome_requires_reconciliation"),
+      { code: "PROVIDER_OUTCOME_RECONCILIATION_REQUIRED" },
+    );
+  }
   if (existing?.requestedProvider === "gemini" && providerConsent !== true) throw Object.assign(new Error("gemini_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   const rows = await db.execute(sql`
     UPDATE private.workdesk_text_tasks
@@ -317,10 +332,12 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
         error_code = NULL,
         error_message = NULL,
         completed_at = NULL,
+        provider_outcome_status = 'not_started',
         updated_at = now()
     WHERE user_id = ${userId}
       AND id = ${taskId}::uuid
       AND status = 'failed'
+      AND provider_outcome_status = 'not_started'
     RETURNING *
   `);
   const row = (rows as unknown as any[])[0];
@@ -366,6 +383,7 @@ async function claimNextTextTask(ownerUserId?: number, requestedTaskId?: string)
     claimed AS (
       UPDATE private.workdesk_text_tasks AS task
       SET status = 'running',
+          provider_outcome_status = 'in_flight',
           attempt_count = task.attempt_count + 1,
           lease_token = ${leaseToken}::uuid,
           lease_expires_at = now() + make_interval(secs => ${LEASE_SECONDS}),
@@ -467,6 +485,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           error_code = 'WORKER_LEASE_EXPIRED',
           error_message = 'Worker lease expired; provider outcome may be unknown. Review before retrying.',
           provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown' ELSE provider_charge_status END,
+          provider_outcome_status = 'unknown',
           lease_token = NULL,
           lease_expires_at = NULL,
           completed_at = now(),
@@ -525,6 +544,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     // Once a provider has returned a response, retrying this task could duplicate
     // provider spend if the following database transaction fails.
     let providerCompletionReceived = false;
+    let providerRequestStarted = false;
     try {
       const systemMessage = {
         role: "system" as const,
@@ -548,6 +568,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       const previousTurns = (previousRows as unknown as Array<{ prompt: string; result_text: string }>).reverse();
       const contextMessages = buildWorkDeskConversationContext(previousTurns, 4_000, 4);
       const messages = [systemMessage, ...contextMessages, { role: "user" as const, content: row.prompt }];
+      providerRequestStarted = true;
       const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
         row.requested_model
           ? runAIProvider({
@@ -601,6 +622,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               model = ${completion.model},
               usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
               provider_charge_status = CASE WHEN ${Boolean(row.requested_provider)} THEN 'submitted' ELSE 'not_applicable' END,
+              provider_outcome_status = 'response_received',
               error_code = NULL,
               error_message = NULL,
               lease_token = NULL,
@@ -688,6 +710,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
             error_code = ${code},
             error_message = ${chargeStatus === "unknown" ? code + " (provider charge status unknown)" : code},
             provider_charge_status = ${chargeStatus},
+            provider_outcome_status = ${providerCompletionReceived ? "response_received" : (!providerRequestStarted || chargeStatus === "not_submitted") ? "not_started" : "unknown"},
             lease_token = NULL,
             lease_expires_at = NULL,
             completed_at = CASE WHEN ${retry} THEN NULL ELSE now() END,

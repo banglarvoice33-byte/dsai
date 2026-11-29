@@ -7,6 +7,8 @@ const migrationPath = new URL("../supabase/migrations/20261129120000_workdesk_me
 const migrationSql = readFileSync(migrationPath, "utf8");
 const providerAttributionMigrationPath = new URL("../supabase/migrations/20261129130000_workdesk_usage_provider_attribution.sql", import.meta.url);
 const providerAttributionMigrationSql = readFileSync(providerAttributionMigrationPath, "utf8");
+const providerOutcomeMigrationPath = new URL("../supabase/migrations/20261129140000_workdesk_provider_outcome_guard.sql", import.meta.url);
+const providerOutcomeMigrationSql = readFileSync(providerOutcomeMigrationPath, "utf8");
 const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
 const containerName = `dsai-message-migration-${process.pid}-${randomUUID().slice(0, 8)}`;
 
@@ -60,6 +62,7 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
         conversation_id uuid NOT NULL,
         prompt text NOT NULL,
         status text NOT NULL,
+        provider_charge_status text NOT NULL DEFAULT 'not_applicable',
         result_text text,
         provider text,
         model text,
@@ -77,11 +80,24 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
         ('22222222-2222-4222-8222-222222222222', 1,
          '11111111-1111-4111-8111-111111111111',
          'বাংলাদেশের কৃষি বিশ্লেষণ করুন', 'completed',
-         'কৃষি খাতের বিশ্লেষণ', 'openrouter', 'deepseek/example:free');
+         'কৃষি খাতের বিশ্লেষণ', 'openrouter', 'deepseek/example:free'),
+        ('33333333-3333-4333-8333-333333333333', 1,
+         '11111111-1111-4111-8111-111111111111',
+         'নিরাপদে পুনরায় চেষ্টা', 'failed', NULL, 'openrouter', 'deepseek/example:free'),
+        ('44444444-4444-4444-8444-444444444444', 1,
+         '11111111-1111-4111-8111-111111111111',
+         'অজানা ফলাফল', 'failed', NULL, 'openrouter', 'deepseek/example:free'),
+        ('55555555-5555-4555-8555-555555555555', 1,
+         '11111111-1111-4111-8111-111111111111',
+         'চলমান অনুরোধ', 'running', NULL, 'openrouter', 'deepseek/example:free');
+      UPDATE private.workdesk_text_tasks
+      SET provider_charge_status = 'not_submitted'
+      WHERE id = '33333333-3333-4333-8333-333333333333';
     `);
 
     psql(migrationSql);
     psql(providerAttributionMigrationSql);
+    psql(providerOutcomeMigrationSql);
   }, 90_000);
 
   afterAll(() => {
@@ -171,7 +187,26 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
       END $$;
     `);
     expect(result).toContain("DO");
-    expect(psql("SELECT COUNT(*) FROM private.workdesk_conversation_messages;")).toBe("2");
+    expect(psql("SELECT COUNT(*) FROM private.workdesk_conversation_messages;")).toBe("8");
+  });
+
+
+  it("backfills ambiguous failed and running tasks as non-replayable", () => {
+    const result = psql(`
+      SELECT id::text || '|' || provider_outcome_status
+      FROM private.workdesk_text_tasks
+      WHERE id IN (
+        '33333333-3333-4333-8333-333333333333',
+        '44444444-4444-4444-8444-444444444444',
+        '55555555-5555-4555-8555-555555555555'
+      )
+      ORDER BY id;
+    `);
+    expect(result).toBe([
+      "33333333-3333-4333-8333-333333333333|not_started",
+      "44444444-4444-4444-8444-444444444444|unknown",
+      "55555555-5555-4555-8555-555555555555|unknown",
+    ].join("\n"));
   });
 
   it("adds archive, pin, soft-delete, and usage metadata without a wallet balance", () => {
