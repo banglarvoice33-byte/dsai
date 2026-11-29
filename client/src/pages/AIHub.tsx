@@ -57,10 +57,10 @@ export default function AIHub() {
           <label className="relative block min-w-0 flex-1">
             <span className="sr-only">এআই সেবা খুঁজুন</span>
             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a988e]" aria-hidden="true" />
-            <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setQuery(""); }} placeholder="কী করতে চান? যেমন: ছবি তৈরি, research, coding…" className="h-12 w-full rounded-xl border border-[#e3eae3] bg-[#fbfdfb] pl-11 pr-11 text-sm outline-none transition focus:border-[#27805b] focus:ring-4 focus:ring-[#27805b]/10" />
+            <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape") setQuery(""); }} placeholder="কী করতে চান? যেমন: ছবি তৈরি, research, coding…" className="h-12 w-full rounded-xl border border-[#e3eae3] bg-[#fbfdfb] pl-11 pr-11 text-base sm:text-sm outline-none transition focus:border-[#27805b] focus:ring-4 focus:ring-[#27805b]/10" />
             {query && <button type="button" onClick={() => setQuery("")} aria-label="সার্চ মুছুন" className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-[#5e6e63] hover:bg-[#edf3ee]"><X size={15} /></button>}
           </label>
-          <select aria-label="ক্যাটাগরি নির্বাচন" value={selected} onChange={event => setSelected(event.target.value as AIHubCategoryId | "all")} className="h-12 rounded-xl border border-[#e1e8e1] bg-[#fbfdfb] px-4 text-sm text-[#52675a] outline-none focus:border-[#27805b]">
+          <select aria-label="ক্যাটাগরি নির্বাচন" value={selected} onChange={event => setSelected(event.target.value as AIHubCategoryId | "all")} className="h-12 rounded-xl border border-[#e1e8e1] bg-[#fbfdfb] px-4 text-base sm:text-sm text-[#52675a] outline-none focus:border-[#27805b]">
             <option value="all">সব বিভাগ</option>
             {DSAI_AI_HUB_CATEGORIES.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
