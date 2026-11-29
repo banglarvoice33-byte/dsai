@@ -1586,9 +1586,11 @@ body {
 }
 
 
-/* Keep the homepage search input readable on mobile after its base rule. */
+/* Keep mobile search and credential inputs readable without browser focus zoom. */
 @media (max-width: 767px) {
-  #dsai-home-search .home-search-control input {
+  #dsai-home-search .home-search-control input,
+  .auth-login-page #auth-email,
+  .auth-login-page #auth-password {
     font-size: 16px;
   }
 }
