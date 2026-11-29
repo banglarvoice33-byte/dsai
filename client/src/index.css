@@ -1604,3 +1604,13 @@ body {
     font-size: 16px !important;
   }
 }
+
+
+/* Laptop economics orbit containment: keep the rotated decorative orbit inside the 901–1100px content viewport. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .economics-visual .economics-orbit {
+    /* A 10% scale reduction centers the rotated ellipse and removes the 1024px overflow. */
+    transform: rotate(16deg) scale(0.9);
+    transform-origin: center;
+  }
+}
