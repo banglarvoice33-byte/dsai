@@ -14,14 +14,15 @@ import { createRequestId } from "@/lib/requestId";
 import { toast } from "sonner";
 import { resolveWorkDeskTaskSubmission, type WorkDeskTaskSubmission } from "@shared/workDeskTaskSubmission";
 
+// Keep queued, running and retry-wait states distinct: they require different user actions.
 const statusLabel: Record<string, string> = {
-  queued: "চলছে", running: "চলছে", retry_wait: "চলছে",
+  queued: "অপেক্ষমাণ", running: "চলছে", retry_wait: "পুনরায় চেষ্টার অপেক্ষায়",
   completed: "সম্পন্ন", failed: "ব্যর্থ", cancelled: "বাতিল",
 };
 const statusTone: Record<string, string> = {
-  queued: "border-sky-200 bg-sky-50 text-sky-800",
+  queued: "border-amber-200 bg-amber-50 text-amber-900",
   running: "border-sky-200 bg-sky-50 text-sky-800",
-  retry_wait: "border-sky-200 bg-sky-50 text-sky-800",
+  retry_wait: "border-orange-200 bg-orange-50 text-orange-900",
   completed: "border-emerald-200 bg-emerald-50 text-emerald-800",
   failed: "border-rose-200 bg-rose-50 text-rose-800",
   cancelled: "border-slate-200 bg-slate-100 text-slate-600",
@@ -546,7 +547,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           
         </div>
         <div className="flex items-center gap-2 text-sm text-[#52675b]">
-          <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><Activity className="mr-1 inline h-3.5 w-3.5 text-[#27805b]" />{activeCount.toLocaleString("bn-BD")} চলমান</span>
+          <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><Activity className="mr-1 inline h-3.5 w-3.5 text-[#27805b]" />{activeCount.toLocaleString("bn-BD")} সক্রিয়</span>
           <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />{completedCount.toLocaleString("bn-BD")} সম্পন্ন</span>
         </div>
       </header>
@@ -811,7 +812,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               rows={2}
               required
               aria-label="আপনার কাজ লিখুন…"
-              placeholder="Ask DSAI"
+              placeholder="আপনার কাজ লিখুন বা প্রশ্ন করুন…"
               className="max-h-40 min-h-[54px] min-w-0 flex-1 resize-y border-0 bg-white px-1 py-3 text-base leading-6 text-[#202020] outline-none placeholder:text-[#8e8e93] focus:ring-0"
             />
             <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
