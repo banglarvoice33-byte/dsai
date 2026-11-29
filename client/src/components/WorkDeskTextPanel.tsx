@@ -673,7 +673,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <article key={message.id} className={"max-w-[94%] rounded-2xl p-4 sm:max-w-[88%] " + (message.role === "user" ? "ml-auto bg-[#eaf4ee] text-[#24372d]" : "mr-auto border border-[#e5ebe5] bg-[#fbfdfb] text-[#263c30]")}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#718078]">
                   <span>{message.role === "user" ? "আপনি" : "DSAI"}</span>
-                  <span>{message.status === "completed" ? "সম্পন্ন" : message.status === "failed" ? "ব্যর্থ" : message.status === "cancelled" ? "বাতিল" : "উত্তর তৈরি হচ্ছে"}</span>
+                  <span>{({ queued: "অপেক্ষমাণ", running: "উত্তর তৈরি হচ্ছে", streaming: "উত্তর আসছে", completed: "সম্পন্ন", failed: "ব্যর্থ", cancelled: "বাতিল" } as Record<string, string>)[message.status] ?? "অবস্থা জানা যাচ্ছে না"}</span>
                 </div>
                 {message.role === "assistant" && message.content ? (
                   <div className="prose prose-sm max-w-none break-words text-[#263c30] sm:prose-base"><Streamdown>{message.content}</Streamdown></div>
