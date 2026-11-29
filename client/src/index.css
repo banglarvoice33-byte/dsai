@@ -1584,3 +1584,11 @@ body {
     animation: none;
   }
 }
+
+
+/* Keep the homepage search input readable on mobile after its base rule. */
+@media (max-width: 767px) {
+  #dsai-home-search .home-search-control input {
+    font-size: 16px;
+  }
+}
