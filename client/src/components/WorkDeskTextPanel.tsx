@@ -10,6 +10,7 @@ import {
 import FileUploadPanel from "@/components/FileUploadPanel";
 import { Streamdown } from "streamdown";
 import { normalizeBanglaForSpeech } from "@/lib/bn-speech.mjs";
+import { createRequestId } from "@/lib/requestId";
 import { toast } from "sonner";
 import { resolveWorkDeskTaskSubmission, type WorkDeskTaskSubmission } from "@shared/workDeskTaskSubmission";
 
@@ -27,20 +28,7 @@ const statusTone: Record<string, string> = {
 };
 
 function createWorkDeskRequestId() {
-  const cryptoApi = globalThis.crypto;
-  if (typeof cryptoApi?.randomUUID === "function") return cryptoApi.randomUUID();
-
-  // Android WebViews may not expose randomUUID even on HTTPS.
-  const bytes = new Uint8Array(16);
-  if (typeof cryptoApi?.getRandomValues === "function") {
-    cryptoApi.getRandomValues(bytes);
-  } else {
-    for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
-  }
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return createRequestId();
 }
 
 function formatDate(value: string | Date) {
@@ -542,8 +530,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           </nav>
         </details>
 
-        <a href="/plans" aria-label="DSAI Plus plan details" title="DSAI Plus" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#eff5ff] px-4 py-2.5 text-sm font-semibold text-[#0066ff] transition hover:bg-[#e5efff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0066ff]">
-          <Sparkles size={17} /> DSAI Plus
+        <a href="/plans" aria-label="বিনামূল্যে ব্যবহার plan details" title="বিনামূল্যে ব্যবহার" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#eaf4ee] px-4 py-2.5 text-sm font-semibold text-[#176b4b] transition hover:bg-[#dcefe3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4b]">
+          <Sparkles size={17} /> বিনামূল্যে ব্যবহার
         </a>
 
         <button type="button" onClick={startNewChat} aria-label="New chat" title="New chat" className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#202020] shadow-[0_2px_12px_rgba(0,0,0,.07)] transition hover:bg-[#f7f9fc]">
@@ -638,7 +626,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
 
       {!composerFocused && (
         <div className="order-2 flex flex-col gap-4 px-6 md:hidden" aria-label="Quick actions">
-          <a href="/creative-studio" className="flex min-h-11 items-center gap-3 text-left text-sm font-medium text-[#252525] transition hover:text-[#0066ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0066ff]">
+          <a href="/creative-studio" className="flex min-h-11 items-center gap-3 text-left text-sm font-medium text-[#252525] transition hover:text-[#176b4b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176b4b]">
             <ImagePlus size={20} className="text-[#555]" /> ছবি তৈরি করুন
           </a>
           <button type="button" onClick={() => { setPrompt(current => [current.trim(), "নিচের বিষয়টি লিখুন বা সম্পাদনা করুন:"].filter(Boolean).join("\n\n").slice(0, 12000)); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-9 items-center gap-3 text-left text-sm font-medium text-[#252525]">
@@ -804,7 +792,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           submitPrompt();
         }}>
           <div className="flex items-center justify-between gap-3 px-2 pt-1">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#303030]"><Sparkles className="h-4 w-4 text-[#0066ff]" /> Ask DSAI</span>
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#303030]"><Sparkles className="h-4 w-4 text-[#176b4b]" /> Ask DSAI</span>
             <span className="text-[11px] text-[#8e8e93]">{prompt.length.toLocaleString("bn-BD")} / ১২,০০০</span>
           </div>
 
@@ -826,16 +814,16 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               placeholder="Ask DSAI"
               className="max-h-40 min-h-[54px] min-w-0 flex-1 resize-y border-0 bg-white px-1 py-3 text-base leading-6 text-[#202020] outline-none placeholder:text-[#8e8e93] focus:ring-0"
             />
-            <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eef4ff] text-[#0066ff]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
+            <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
               <Mic size={22} />
             </button>
-            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0066ff] text-white shadow-sm transition hover:bg-[#0055d4]">
+            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#176b4b] text-white shadow-sm transition hover:bg-[#10563b]">
               <Activity size={22} />
             </button>
           </div>
 
-          {isListening && <div className="flex items-center justify-between rounded-xl bg-[#f2f6ff] px-3 py-2 text-xs text-[#2457a7]" role="status">
-            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-[#0066ff]" /> শুনছি… কথা শেষ হলে মাইক্রোফোন বন্ধ করুন।</span>
+          {isListening && <div className="flex items-center justify-between rounded-xl bg-[#f1f6f2] px-3 py-2 text-xs text-[#176b4b]" role="status">
+            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-[#176b4b]" /> শুনছি… কথা শেষ হলে মাইক্রোফোন বন্ধ করুন।</span>
             <button type="button" onClick={stopSpeechInput} className="font-semibold underline">থামুন</button>
           </div>}
 
@@ -872,7 +860,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
             </details>
-            <Button type="submit" disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "AI-তে নির্দেশনা পাঠান"} className="hidden min-h-11 rounded-full bg-[#0066ff] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#0055d4] md:inline-flex">
+            <Button type="submit" disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "AI-তে নির্দেশনা পাঠান"} className="hidden min-h-11 rounded-full bg-[#176b4b] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#10563b] md:inline-flex">
               {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {start.isPending ? "AI-তে পাঠানো হচ্ছে…" : "পাঠানো হচ্ছে…"}</> : <><Send className="mr-2 h-4 w-4" /> পাঠান</>}
             </Button>
           </div>
@@ -892,7 +880,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       </div>
 
       {!composerFocused && <nav className="order-7 fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-[#ededed] bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-4px_18px_rgba(0,0,0,.04)] backdrop-blur md:hidden" aria-label="Primary navigation">
-        <button type="button" onClick={() => { setShowCurrentResult(false); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#0066ff]">
+        <button type="button" onClick={() => { setShowCurrentResult(false); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#176b4b]">
           <MessageSquare size={22} fill="currentColor" /> <span className="text-[10px] font-semibold">Chat</span>
         </button>
         <a href="/ai-hub" className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]">

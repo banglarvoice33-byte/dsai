@@ -15,9 +15,10 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
   });
 
-  it("routes visible image and Plus actions to their real product destinations", () => {
+  it("routes visible image and free-use actions to their real product destinations", () => {
     expect(panel).toContain('href="/creative-studio"');
-    expect(panel).toContain('aria-label="DSAI Plus plan details"');
+    expect(panel).toContain('aria-label="বিনামূল্যে ব্যবহার plan details"');
+    expect(panel).toContain('title="বিনামূল্যে ব্যবহার"');
     expect(panel).toContain('href="/plans"');
   });
 
@@ -53,10 +54,12 @@ describe("Work Desk responsive information order", () => {
   });
 
   it("creates Android-compatible idempotency keys without requiring crypto.randomUUID", () => {
+    const requestId = readFileSync(new URL("../lib/requestId.ts", import.meta.url), "utf8");
     expect(panel).toContain("function createWorkDeskRequestId()");
-    expect(panel).toContain('typeof cryptoApi?.randomUUID === "function"');
-    expect(panel).toContain('typeof cryptoApi?.getRandomValues === "function"');
-    expect(panel).toContain("createWorkDeskRequestId,");
+    expect(panel).toContain("return createRequestId();");
+    expect(requestId).toContain('typeof cryptoApi?.randomUUID === "function"');
+    expect(requestId).toContain('typeof cryptoApi?.getRandomValues === "function"');
+    expect(requestId).toContain("cryptoApi.getRandomValues(bytes)");
     expect(panel).not.toContain("() => crypto.randomUUID()");
   });
 
