@@ -578,7 +578,7 @@ export const appRouter = router({
       .mutation(({ input }) => buildCreativePreview(input)),
     jobPlan: protectedProcedure
       .input(z.object({ requestId: z.string().trim().min(1).max(128), mode: z.enum(["text-to-image", "text-to-video", "image-to-video"]), prompt: z.string().trim().min(3).max(4000), estimatedCredits: z.number().int().min(1).max(1000), rightsConfirmed: z.boolean(), safetyAcknowledged: z.boolean() }))
-      .mutation(({ ctx, input }) => buildMediaJobPlan({ ...input, userId: ctx.user.id })),
+      .mutation(({ ctx, input }) => buildMediaJobPlan({ ...input, providerConfigured: false, userId: ctx.user.id })),
     request: protectedProcedure
       .input(z.object({ prompt: z.string().trim().min(3).max(4000), tier: tierSchema.default("free") }))
       .mutation(({ ctx, input }) => createCreativeRequest({ ...input, userId: ctx.user.id })),
