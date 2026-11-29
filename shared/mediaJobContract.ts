@@ -9,7 +9,6 @@ export type MediaJobRequest = {
   mode: CreativeMode;
   prompt: string;
   estimatedCredits: number;
-  providerConfigured: boolean;
   rightsConfirmed: boolean;
   safetyAcknowledged: boolean;
 };
@@ -52,7 +51,9 @@ export function buildMediaJobPlan(input: MediaJobRequest): MediaJobPlan {
   const blockedReasons: string[] = [];
   if (!requestId) blockedReasons.push("requestId");
   if (!Number.isInteger(input.userId) || input.userId < 1) blockedReasons.push("userId");
-  if (!input.providerConfigured) blockedReasons.push("provider");
+  // No server-owned media adapter/health check is available yet. Never accept
+  // browser-supplied provider readiness; keep every plan provider-gated.
+  blockedReasons.push("provider");
   if (!input.rightsConfirmed) blockedReasons.push("rights");
   if (!input.safetyAcknowledged) blockedReasons.push("safety");
   if (!Number.isInteger(input.estimatedCredits) || input.estimatedCredits < 1 || input.estimatedCredits > 1000) blockedReasons.push("credit-cap");
