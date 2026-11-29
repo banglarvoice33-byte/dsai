@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { canRetryWorkDeskTaskProviderOutcome, resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
 
 const service = readFileSync(new URL("./workDeskTextTasks.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261121150000_dsai_workdesk_persist_edited_results.sql", import.meta.url), "utf8");
@@ -26,7 +27,7 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(panel).toContain("trpc.workDesk.retryTextTask.useMutation");
     expect(panel).toContain("trpc.workDesk.cancelTextTask.useMutation");
     expect(panel).toContain("trpc.workDesk.saveTextTaskResult.useMutation");
-    expect(panel).toContain("crypto.randomUUID()");
+    expect(panel).toContain("createWorkDeskRequestId,");
   });
 
   it("returns a durable task ID before starting provider work so the owner can cancel immediately", () => {
@@ -58,8 +59,8 @@ describe("WorkDesk owner editing and UI integration", () => {
 
   it("requires per-request billing consent and never auto-retries user-funded Gemini tasks", () => {
     expect(service).toContain("providerConsent !== true");
-    expect(service).toContain("row.requested_provider === \"gemini\"");
-    expect(service).toContain("row.requested_provider !== \"gemini\"");
+    expect(service).toContain("existing?.requestedProvider === \"gemini\"");
+
     expect(service).toContain("provider_charge_status");
     expect(service).toContain("billingConsent: existing?.requestedProvider === \"gemini\"");
     expect(panel).toContain("geminiBillingConsent");
@@ -100,5 +101,178 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(panel).toContain('import FileUploadPanel from "@/components/FileUploadPanel"');
     expect(panel).toContain("ফাইল / ছবি যোগ করুন");
     expect(panel).toContain("onOcrText=");
+  });
+});
+
+describe("WorkDesk completion persistence failure safety", () => {
+  it("does not repeat provider execution after a successful provider response when persistence fails", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const workerBody = service.slice(workerStart);
+    expect(workerBody).toContain("let providerCompletionReceived = false");
+    expect(workerBody).toContain("providerCompletionReceived = true");
+    expect(workerBody).toContain("resolveWorkDeskFailureDisposition({");
+    expect(workerBody).toContain("provider_outcome_status = ${providerCompletionReceived ?");
+  });
+
+  it("initializes explicit OpenRouter BYOK work as not submitted and marks in-flight cancellation unknown", () => {
+    expect(service).toContain('${input.provider ? "not_submitted" : "not_applicable"}');
+    expect(service).toContain("requested_provider IS NOT NULL AND status = 'running' THEN 'unknown'");
+    expect(service).toContain("requested_provider IS NOT NULL THEN 'not_submitted'");
+  });
+
+  it("records a successful OpenRouter BYOK provider response as submitted if persistence fails", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "submitted", retry: false });
+  });
+
+  it("marks an OpenRouter BYOK transport failure as not submitted only when the adapter proves that state", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "unknown", retry: false });
+  });
+
+  it("marks a BYOK request not submitted only when local control flow proves provider I/O never started", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerRequestStarted: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_submitted", retry: true });
+  });
+
+  it("treats a BYOK transport failure after request start as ambiguous unless the adapter proves otherwise", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerRequestStarted: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "unknown", retry: false });
+  });
+
+  it("records a successful BYOK Gemini provider response as submitted even if transcript persistence fails", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const workerBody = service.slice(workerStart);
+    expect(service).toContain('type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable"');
+    expect(workerBody).toContain("providerCompletionReceived = true");
+    expect(workerBody).toContain("provider_charge_status = ${chargeStatus}");
+  });
+});
+
+describe("WorkDesk provider failure disposition", () => {
+  it("never retries after a provider response, and marks BYOK Gemini as submitted", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "submitted", retry: false });
+  });
+
+  it("does not retry a Gemini request that failed before a response", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "unknown", retry: false });
+  });
+
+  it("allows bounded retries for transient platform-funded failures before provider completion", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: true });
+  });
+
+  it("does not retry a specific task execution after an uncertain provider failure", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      taskId: "task-123",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: false });
+  });
+
+  it("preserves an explicit provider charge status reported by the adapter", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: false,
+      providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    }).chargeStatus).toBe("unknown");
+  });
+});
+
+
+describe("WorkDesk expired worker lease safety", () => {
+  it("fails an expired BYOK task with unknown charge status instead of replaying provider I/O", () => {
+    expect(resolveWorkDeskLeaseExpiryDisposition({ requestedProvider: "gemini" })).toEqual({
+      status: "failed",
+      chargeStatus: "unknown",
+      retry: false,
+    });
+  });
+
+  it("requires an explicit retry for expired platform-funded work as well", () => {
+    expect(resolveWorkDeskLeaseExpiryDisposition({ requestedProvider: null })).toEqual({
+      status: "failed",
+      chargeStatus: "not_applicable",
+      retry: false,
+    });
+  });
+
+  it("records expired leases as terminal failures and removes them from the automatic retry queue", () => {
+    const recoveryStart = service.indexOf("const recovered = await db.execute");
+    const recoveryEnd = service.indexOf("let processed = 0", recoveryStart);
+    const recoverySql = service.slice(recoveryStart, recoveryEnd);
+    expect(recoverySql).toContain("SET status = 'failed'");
+    expect(recoverySql).toContain("provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown'");
+    expect(recoverySql).toContain("'automaticRetry', false");
+    expect(recoverySql).not.toContain("THEN 'retry_wait'");
+  });
+});
+
+
+describe("WorkDesk manual retry provider outcome guard", () => {
+  it("allows replay only when the previous attempt is durably proven not to have started", () => {
+    expect(canRetryWorkDeskTaskProviderOutcome("not_started")).toBe(true);
+    expect(canRetryWorkDeskTaskProviderOutcome("in_flight")).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome("unknown")).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome("response_received")).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome(null)).toBe(false);
+    expect(canRetryWorkDeskTaskProviderOutcome(undefined)).toBe(false);
+  });
+
+  it("enforces the outcome guard again in the SQL compare-and-set, not only in the UI", () => {
+    expect(service).toContain("provider_outcome_status = 'not_started'");
+    expect(service).toContain("AND provider_outcome_status = 'not_started'");
+    expect(service).toContain("PROVIDER_OUTCOME_RECONCILIATION_REQUIRED");
+    expect(service).toContain("provider_outcome_status = 'unknown'");
+    expect(service).toContain("provider_outcome_status = 'response_received'");
+    expect(panel).toContain("provider_outcome_requires_reconciliation");
+    expect(panel).toContain("দ্বৈত খরচ এড়াতে পুনরায় পাঠানো বন্ধ রাখা হয়েছে");
   });
 });

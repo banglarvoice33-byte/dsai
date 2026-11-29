@@ -63,7 +63,7 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { scroll-behavior: smooth; }
-  body { @apply bg-background text-foreground; margin: 0; font-family: "DM Sans", "Noto Sans Bengali", sans-serif; }
+  body { @apply bg-background text-foreground; margin: 0; font-family: "DM Sans", "Noto Sans Bengali", sans-serif; line-height: 1.7; }
   button, a { -webkit-tap-highlight-color: transparent; }
   button:not(:disabled), a[href] { cursor: pointer; }
 }
@@ -83,8 +83,8 @@
 .route-loading { min-height: 45vh; display: grid; place-items: center; background: #f2eee4; color: #18241f; font-size: .9rem; letter-spacing: .04em; }
 .launch-proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 1.6rem 0 1.8rem; border: 1px solid rgba(255,250,240,.2); background: rgba(255,250,240,.2); }
 .launch-proof-grid > div { display: grid; gap: .35rem; min-height: 88px; padding: 1rem; background: rgba(24,33,31,.14); }
-.launch-proof-grid strong { color: #d6a84f; font-family: "Fraunces", "Noto Serif Bengali", serif; font-size: 1.15rem; font-weight: 500; }
-.launch-proof-grid span { color: #c9d0c7; font-size: .72rem; line-height: 1.45; }
+.launch-proof-grid strong { color: #fff8ed; font-family: "Fraunces", "Noto Serif Bengali", serif; font-size: 1.15rem; font-weight: 500; }
+.launch-proof-grid span { color: #fff0df; font-size: .72rem; line-height: 1.45; }
 @media (max-width: 620px) { .launch-proof-grid { grid-template-columns: 1fr; } .launch-proof-grid > div { min-height: 0; } }
 
 .top-ribbon { min-height: 28px; padding: 6px 4vw; display: flex; align-items: center; gap: 10px; background: #18211f; color: #e7dcca; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -282,7 +282,7 @@
 .final-cta .section-eyebrow { color: #f5d6b8; }
 .final-cta .section-eyebrow span { color: #f8e4b9; }
 .final-cta h2 { margin-top: 24px; font-size: clamp(3.4rem, 6vw, 6.2rem); }
-.final-cta h2 em { color: #18211f; }
+.final-cta h2 em { color: #fff8ed; }
 .final-cta p { max-width: 430px; margin: 28px 0 30px; color: #f3d6c1; line-height: 1.75; font-size: 14px; }
 .btn-light { padding: 15px 21px; background: #f5f1e8; color: #18211f; }
 .btn-light:hover { transform: translateY(-2px); background: #d6a84f; }
@@ -1269,4 +1269,312 @@ html.dark .theme-toggle { border-color: rgba(226,183,93,.5); background: rgba(22
   .dark .site-header .mobile-nav a,
   .dark .site-header .mobile-nav button { color: #f9f4ea; }
   .dark .site-header .mobile-nav .mobile-nav-close { color: #e8a08d; }
+}
+
+
+/* Semantic palette for the AI Hub and comfortable Bengali reading rhythm. */
+:root {
+  --dsai-ai-primary: #176b4b;
+  --dsai-ai-primary-hover: #10563b;
+  --dsai-ai-focus: #27805b;
+  --dsai-ai-border: #e3eae3;
+  --dsai-ai-surface: #fbfdfb;
+  --dsai-ai-muted: #718078;
+  --dsai-bengali-line-height: 1.75;
+}
+.ai-hub-page {
+  --primary: var(--dsai-ai-primary);
+  --ring: var(--dsai-ai-focus);
+  --ai-hub-primary-hover: var(--dsai-ai-primary-hover);
+  --ai-hub-border: var(--dsai-ai-border);
+  --ai-hub-surface: var(--dsai-ai-surface);
+  --ai-hub-muted: var(--dsai-ai-muted);
+  --ai-hub-legend-text: #617167;
+  --ai-hub-brand-muted: #728078;
+  --ai-hub-category-description: #839087;
+  --ai-hub-page-bg: #f5f8f5;
+  --ai-hub-ink: #1d3028;
+  --ai-hub-header-border: #e2e8e2;
+  --ai-hub-surface-accent: #eaf4ee;
+  --ai-hub-nav-muted: #66756b;
+  --ai-hub-nav-hover: #f1f5f1;
+  --ai-hub-hero-bg: #153d2d;
+  --ai-hub-hero-accent: #a9d6b7;
+  --ai-hub-on-light: #17432f;
+  --ai-hub-hero-soft: #e0eee4;
+  --ai-hub-hero-muted: #c6d9cc;
+  --ai-hub-legend-border: #dfe9e0;
+  --ai-hub-legend-strong: #2f5b42;
+  --ai-hub-control-border: #e1e8e1;
+  --ai-hub-icon-muted: #8a988e;
+  --ai-hub-control-hover: #edf3ee;
+  --ai-hub-control-text: #52675a;
+  --ai-hub-filter-muted: #64746a;
+  --ai-hub-filter-hover-border: #a9c7b2;
+  --ai-hub-count-text: #314b3a;
+  --ai-hub-empty-border: #d8e2d9;
+  --ai-hub-empty-icon: #9aaa9f;
+  --ai-hub-empty-text: #77857b;
+  --ai-hub-divider: #edf1ed;
+  --ai-hub-category-title: #263c30;
+  --ai-hub-category-count-bg: #f3f6f3;
+  --ai-hub-category-count-text: #6e7d73;
+  --ai-hub-card-border: #e7ece7;
+  --ai-hub-card-bg: #fcfdfc;
+  --ai-hub-card-border-hover: #b9d2bf;
+  --ai-hub-card-title: #2a4033;
+  --ai-hub-success-bg: #e5f4ea;
+  --ai-hub-success-text: #236b42;
+  --ai-hub-card-muted: #69786e;
+  --ai-hub-setup-border: #dce6dd;
+  --ai-hub-setup-border-hover: #9bbca7;
+  line-height: var(--dsai-bengali-line-height);
+}
+
+
+/* Bengali-first reading rhythm: body copy and display headings need separate metrics. */
+:lang(bn) body {
+  line-height: 1.85;
+}
+
+:lang(bn) :is(h1, h2, h3, h4, h5, h6) {
+  /* Avoid clipping Bengali vowel marks/ligatures without flattening the editorial scale. */
+  line-height: 1.28;
+}
+
+/* Cross-device comfort layer: protect Bengali text, intrinsic sizing, and touch use. */
+:root {
+  color-scheme: light;
+  --dsai-content-gutter: clamp(1rem, 3.2vw, 2.5rem);
+  --dsai-reading-width: 72ch;
+  --dsai-control-height: 2.75rem;
+}
+html {
+  min-width: 320px;
+  scroll-padding-top: 5rem;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+body, #root {
+  min-width: 320px;
+  min-height: 100%;
+}
+body {
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+:where(main, section, article, aside, header, footer, nav, form, fieldset, figure) {
+  min-width: 0;
+}
+:where(img, video, canvas, iframe) {
+  max-width: 100%;
+}
+:where(img, video) {
+  height: auto;
+}
+:where(input, textarea, select, button) {
+  max-width: 100%;
+}
+:where(textarea) {
+  resize: vertical;
+}
+:where(pre) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+:where(code, kbd, samp) {
+  overflow-wrap: anywhere;
+}
+:where(table) {
+  max-width: 100%;
+}
+:where(a, button, input, textarea, select, summary) {
+  touch-action: manipulation;
+}
+:where(button, a, input, textarea, select):focus-visible {
+  scroll-margin-block: 6rem;
+}
+:where(.container, .workspace-shell, .quality-gates-shell, .oauth-tests-shell,
+.trace-store-shell, .read-only-pilot-shell, .agent-detail-shell,
+.creative-studio-shell, .capability-shell, .lead-composer-page) {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 4rem; }
+  .container {
+    padding-inline: var(--dsai-content-gutter);
+  }
+  :where(h1, h2, h3, h4) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  :where(p, li, dd, dt, label, small) {
+    overflow-wrap: anywhere;
+  }
+  :where(.form-grid, .workspace-create-form, .lead-composer-page) input,
+  :where(.form-grid, .workspace-create-form, .lead-composer-page) textarea,
+  :where(.form-grid, .workspace-create-form, .lead-composer-page) select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :where(.workspace-tabs, .filter-row, .preview-actions, .header-actions) {
+    max-width: 100%;
+  }
+  :where(.workspace-tabs) {
+    scrollbar-width: thin;
+    overscroll-behavior-inline: contain;
+  }
+  :where(.workspace-panel, .composer-card, .composer-result, .quality-panel) {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 420px) {
+  :root { --dsai-content-gutter: .875rem; }
+  body { font-size: 15px; }
+  .workspace-shell { padding-inline: var(--dsai-content-gutter); }
+  .workspace-panel { padding-inline: .875rem; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  :root { --dsai-content-gutter: clamp(1.25rem, 3vw, 2rem); }
+  .container { padding-inline: var(--dsai-content-gutter); }
+}
+@media (pointer: coarse) {
+  :where(button, input, select, summary, .btn-primary, .btn-secondary,
+  .header-cta, .composer-submit, .workspace-tabs button) {
+    min-height: max(var(--dsai-control-height), 44px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .site-header {
+    background: var(--background, #f5f1e8);
+    backdrop-filter: none;
+  }
+}
+
+
+/* The changelog intro sits on a light surface; keep its eyebrow label readable. */
+.changelog-intro > .learn-label { color: #963a28 !important; }
+
+
+
+/* Mobile visual bounds: center and scale decorative orbits within narrow viewports. */
+@media (max-width: 560px) {
+  .hero-visual .map-orbit {
+    left: 50%;
+    transform-origin: center;
+    /* Keep the static transform bounded when reduced-motion or test tooling disables animation. */
+    transform: translateX(-50%) rotate(-20deg) scale(.42);
+    animation-name: tactile-orbit-mobile;
+  }
+
+  .economics-visual .economics-orbit {
+    transform: rotate(16deg) scale(.68);
+    transform-origin: center;
+  }
+}
+
+/* Keep desktop geometry unchanged; mobile orbit bounds fit a 320px viewport. */
+@keyframes tactile-orbit-mobile {
+  /* The hero visual has 288px of content width at a 320px viewport. */
+  from { transform: translateX(-50%) rotate(-20deg) scale(.42); }
+  to { transform: translateX(-50%) rotate(340deg) scale(.42); }
+}
+
+
+/* Regression guard: keep decorative hero orbits inside the 320px mobile viewport. */
+@media (max-width: 560px) {
+  .hero-visual .map-orbit {
+    left: 50%;
+    max-width: calc(100vw - 64px);
+    height: auto;
+    aspect-ratio: 560 / 330;
+    transform: translateX(-50%) rotate(-20deg);
+    animation: none;
+  }
+
+  .hero-visual .orbit-one {
+    width: min(260px, calc(100vw - 64px));
+  }
+
+  .hero-visual .orbit-two {
+    width: min(210px, calc(100vw - 96px));
+    aspect-ratio: 430 / 260;
+  }
+}
+
+
+/* Mobile orbit containment: keep decorative map geometry inside narrow viewports. */
+@media (max-width: 360px) {
+  .hero-visual { overflow: hidden; }
+  .map-orbit {
+    left: 50%;
+    transform-origin: center;
+  }
+  .orbit-one,
+  .orbit-two {
+    transform: translateX(-50%) rotate(-20deg) scale(0.46);
+  }
+}
+
+@media (min-width: 361px) and (max-width: 420px) {
+  .hero-visual { overflow: hidden; }
+  .map-orbit {
+    left: 50%;
+    transform-origin: center;
+  }
+  .orbit-one,
+  .orbit-two {
+    transform: translateX(-50%) rotate(-20deg) scale(0.52);
+  }
+}
+
+@media (min-width: 421px) and (max-width: 480px) {
+  .hero-visual { overflow: hidden; }
+  .map-orbit {
+    left: 50%;
+    transform-origin: center;
+  }
+  .orbit-one,
+  .orbit-two {
+    transform: translateX(-50%) rotate(-20deg) scale(0.58);
+  }
+}
+
+
+/* Tablet hero illustration bounds: avoid a rotated orbit escaping the viewport at 768px. */
+@media (min-width: 561px) and (max-width: 900px) {
+  .hero-visual .map-orbit {
+    left: 50%;
+    transform-origin: center;
+    transform: translateX(-50%) rotate(-20deg) scale(0.88);
+    animation: none;
+  }
+}
+
+
+/* Laptop hero illustration bounds: rotated decorative orbits must not create
+   document-level horizontal scrolling at the 901–1100px two-column breakpoint. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .hero-visual {
+    overflow: hidden;
+  }
+
+  .hero-visual .map-orbit {
+    left: 50%;
+    transform-origin: center;
+    transform: translateX(-50%) rotate(-20deg) scale(0.78);
+    animation: none;
+  }
 }
