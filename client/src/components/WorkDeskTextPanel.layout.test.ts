@@ -3,13 +3,15 @@ import { readFileSync } from "node:fs";
 
 const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 
-describe("Work Desk conversation-first information architecture", () => {
-  it("places the composer and active response before recent task history on desktop", () => {
+describe("Work Desk responsive information order", () => {
+  it("keeps the conversation archive, task execution history, composer, and response as distinct surfaces", () => {
     expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0');
-    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
+    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস"');
+    expect(panel).toContain('order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা"');
+    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
     expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
-    expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5"');
     expect(panel).toContain('aria-label="নতুন কাজের নির্দেশনা"');
+    expect(panel).toContain('aria-label="কথোপকথনের বার্তা"');
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
   });
 
@@ -27,18 +29,20 @@ describe("Work Desk conversation-first information architecture", () => {
     expect(panel).toContain("<Streamdown>{editedResult}</Streamdown>");
   });
 
-  it("keeps task history accurately named and its search, filters, and actions connected", () => {
-    expect(panel).toContain('aria-label="সাম্প্রতিক কাজের তালিকা"');
-    expect(panel).toContain('placeholder="কাজ খুঁজুন"');
-    expect(panel).toContain('onClick={() => void tasks.refetch()}');
-    expect(panel).toContain('onClick={() => setFilter(item.id)}');
-    expect(panel).toContain('onClick={() => { setFollowLatestTask(false); setSelectedTaskId(task.id); setShowCurrentResult(true); }}');
-    expect(panel).toContain('onClick={() => retry.mutate({ taskId: task.id })}');
+  it("keeps the conversation archive accurately named and its search, filter, and actions connected", () => {
+    expect(panel).toContain('aria-label="কথোপকথনের ইতিহাস"');
+    expect(panel).toContain('placeholder="কথোপকথন খুঁজুন"');
+    expect(panel).toContain('setShowArchivedConversations');
+    expect(panel).toContain('trpc.workDesk.renameConversation.useMutation');
+    expect(panel).toContain('trpc.workDesk.setConversationPinned.useMutation');
+    expect(panel).toContain('trpc.workDesk.setConversationArchived.useMutation');
+    expect(panel).toContain('trpc.workDesk.deleteConversation.useMutation');
   });
 
-  it("routes visible image and plan actions to their real product destinations", () => {
+  it("routes visible image and free-use actions to their real product destinations", () => {
     expect(panel).toContain('href="/creative-studio"');
-    expect(panel).toContain('aria-label="DSAI Plus plan details"');
+    expect(panel).toContain('aria-label="বিনামূল্যে ব্যবহার plan details"');
+    expect(panel).toContain('title="বিনামূল্যে ব্যবহার"');
     expect(panel).toContain('href="/plans"');
   });
 
@@ -64,11 +68,22 @@ describe("Work Desk conversation-first information architecture", () => {
     expect(panel).toContain('aria-live="polite"');
   });
 
+  it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
+    expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
+    expect(panel).toContain("enabled: showAdvanced");
+    expect(panel).toContain('aria-label="OpenRouter Free model"');
+    expect(panel).toContain("modelCatalog.data?.models");
+    expect(panel).toContain("requestedModel: selectedModel");
+    expect(panel).toContain("disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError}");
+  });
+
   it("creates Android-compatible idempotency keys without requiring crypto.randomUUID", () => {
+    const requestId = readFileSync(new URL("../lib/requestId.ts", import.meta.url), "utf8");
     expect(panel).toContain("function createWorkDeskRequestId()");
-    expect(panel).toContain('typeof cryptoApi?.randomUUID === "function"');
-    expect(panel).toContain('typeof cryptoApi?.getRandomValues === "function"');
-    expect(panel).toContain("createWorkDeskRequestId,");
+    expect(panel).toContain("return createRequestId();");
+    expect(requestId).toContain('typeof cryptoApi?.randomUUID === "function"');
+    expect(requestId).toContain('typeof cryptoApi?.getRandomValues === "function"');
+    expect(requestId).toContain("cryptoApi.getRandomValues(bytes)");
     expect(panel).not.toContain("() => crypto.randomUUID()");
   });
 
@@ -84,4 +99,32 @@ describe("Work Desk conversation-first information architecture", () => {
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
     expect(panel).toContain("পাঠানোর আগে কমপক্ষে ৩টি অক্ষর লিখুন।");
   });
+
+  it("binds the conversation archive and transcript to persistent owner-scoped APIs", () => {
+    expect(panel).toContain("trpc.workDesk.conversations.useQuery");
+    expect(panel).toContain("trpc.workDesk.searchConversations.useQuery");
+    expect(panel).toContain("trpc.workDesk.conversationMessages.useInfiniteQuery");
+    expect(panel).toContain("trpc.workDesk.renameConversation.useMutation");
+    expect(panel).toContain("trpc.workDesk.setConversationPinned.useMutation");
+    expect(panel).toContain("trpc.workDesk.setConversationArchived.useMutation");
+    expect(panel).toContain("trpc.workDesk.deleteConversation.useMutation");
+    expect(panel).toContain("message.role === \"user\"");
+    expect(panel).toContain("message.role === \"assistant\"");
+    expect(panel).toContain("<Streamdown>{message.content}</Streamdown>");
+    expect(panel).toContain("message.status === \"failed\"");
+    expect(panel).toContain('["queued", "running", "streaming"]');
+  });
+
 });
+
+  it("uses a conversation-first layout without hiding the user's prompt", () => {
+    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
+    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('!activeTask && !composerFocused');
+    expect(panel).toContain('aria-label="কাজ শুরু করার পরিচিতি"');
+    expect(panel).toContain("আজ কী করতে চান?");
+    expect(panel).toContain("আপনার প্রশ্ন");
+    expect(panel).toContain('{activeTask.prompt || "নির্দেশনা দেওয়া হয়নি"}');
+    expect(panel).toContain('id="workdesk-history" className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6"');
+    expect(panel).not.toContain('min-h-[20vh] flex-1 md:hidden');
+  });

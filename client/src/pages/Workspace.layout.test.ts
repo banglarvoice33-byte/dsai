@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const workspace = readFileSync(new URL("./Workspace.tsx", import.meta.url), "utf8");
 
 describe("Authenticated Work Desk dashboard shell", () => {
-  it("provides a responsive desktop workspace navigation with real routes", () => {
+  it("provides responsive desktop navigation with real product routes", () => {
     expect(workspace).toContain('lg:grid-cols-[224px_minmax(0,1fr)]');
     expect(workspace).toContain('aria-label="Work Desk navigation"');
     expect(workspace).toContain('href="/documents"');
@@ -19,7 +19,7 @@ describe("Authenticated Work Desk dashboard shell", () => {
     expect(workspace).toContain('hidden items-center gap-1 md:flex lg:hidden');
   });
 
-  it("links the current workspace to its real composer and task-history anchors", () => {
+  it("links the workspace to real composer, task-history and tools anchors", () => {
     expect(workspace).toContain('href="#workdesk-title"');
     expect(workspace).toContain('href="#workdesk-history"');
     expect(workspace).toContain('id="workdesk-tools"');

@@ -13,7 +13,7 @@ import { buildMediaJobPlan } from "@shared/mediaJobContract";
 import { buildGuestDemo } from "./guestDemo";
 import { composeMultilingualLead } from "./multilingualLead";
 import { multilingualLeadInputSchema } from "@shared/multilingualLead";
-import { getAIProviderStatus, getImageGenerationAdminStatus, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
+import { getAIProviderStatus, getImageGenerationAdminStatus, getOpenRouterFreeModels, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { runBengaliProviderSmokeBenchmark } from "./bengaliProviderBenchmark";
 import { aiConversationHistorySchema } from "./aiAssistantHistory";
 import { cancelDocumentTask, createDocumentTask, getDocumentTask, listDocumentTasks, processOwnDocumentTasks, retryDocumentTask } from "./workDeskTasks";
@@ -23,6 +23,18 @@ import { TRPCError } from "@trpc/server";
 import { getAdminOperationsSnapshot } from "./adminOperations";
 import { USER_CONNECTOR_PROVIDERS, connectUserConnector, disconnectUserConnector, listUserConnectors, testUserConnector } from "./userConnectors";
 import { getOptionalUserOpenRouterKey } from "./aiAssistant";
+import { getCapabilitySnapshot } from "./capabilityRegistry";
+import {
+  listWorkDeskConversations,
+  listWorkDeskConversationMessages,
+  searchWorkDeskConversations,
+  renameWorkDeskConversation,
+  setWorkDeskConversationPinned,
+  setWorkDeskConversationArchived,
+  softDeleteWorkDeskConversation,
+  getWorkDeskUsageSummary,
+  listWorkDeskUsageEvents,
+} from "./workDeskConversationMessages";
 
 const interestSchema = z.enum(["access", "creative", "both"]);
 const workflowSchema = z.enum(["document", "government", "healthcare", "jobs", "legal", "billing"]);
@@ -48,6 +60,10 @@ function normalizeSearchTerm(term: string) {
 }
 
 export const appRouter = router({
+  capabilities: router({
+    // Configured means the required switches/credentials exist; it never means runtime acceptance passed.
+    snapshot: protectedProcedure.query(() => getCapabilitySnapshot()),
+  }),
   aiProviders: router({
     status: adminProcedure.query(() => getAIProviderStatus()),
     test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
@@ -331,17 +347,96 @@ export const appRouter = router({
     published: publicProcedure.query(() => listPublishedChangelog()),
   }),
   workDesk: router({
+    openRouterFreeModels: protectedProcedure.query(async () => {
+      const [models, status] = await Promise.all([getOpenRouterFreeModels(), getAIProviderStatus()]);
+      return { models, platformAvailable: status.openrouter.enabled };
+    }),
     textTasks: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(50).default(30) }).optional())
       .query(({ ctx, input }) => listWorkDeskTextTasks(ctx.user.id, input?.limit ?? 30)),
+    conversations: protectedProcedure
+      .input(z.object({
+        limit: z.number().int().min(1).max(100).default(30),
+        includeArchived: z.boolean().optional().default(false),
+      }).optional())
+      .query(({ ctx, input }) => listWorkDeskConversations(ctx.user.id, {
+        limit: input?.limit ?? 30,
+        includeArchived: input?.includeArchived === true,
+      })),
+    usage: protectedProcedure
+      .input(z.object({
+        limit: z.number().int().min(1).max(100).default(50),
+        periodDays: z.union([z.literal(7), z.literal(30), z.literal(90)]).nullable().default(30),
+      }).optional())
+      .query(async ({ ctx, input }) => {
+        const periodDays = input?.periodDays === undefined ? 30 : input.periodDays;
+        const [summary, events] = await Promise.all([
+          getWorkDeskUsageSummary(ctx.user.id, periodDays),
+          listWorkDeskUsageEvents(ctx.user.id, input?.limit ?? 50, periodDays),
+        ]);
+        return { summary, events, periodDays };
+      }),
+    searchConversations: protectedProcedure
+      .input(z.object({
+        query: z.string().trim().min(2).max(120),
+        limit: z.number().int().min(1).max(100).default(30),
+        includeArchived: z.boolean().optional().default(false),
+      }))
+      .query(({ ctx, input }) => searchWorkDeskConversations(ctx.user.id, input.query, input.limit, input.includeArchived === true)),
+    conversationMessages: protectedProcedure
+      .input(z.object({
+        conversationId: z.string().uuid(),
+        limit: z.number().int().min(1).max(200).default(100),
+        cursor: z.object({
+          createdAt: z.string().datetime({ offset: true }),
+          taskId: z.string().uuid(),
+          roleOrder: z.union([z.literal(0), z.literal(1)]),
+        }).optional(),
+      }))
+      .query(({ ctx, input }) => listWorkDeskConversationMessages(
+        ctx.user.id,
+        input.conversationId,
+        input.limit,
+        input.cursor,
+      )),
+    renameConversation: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), title: z.string().trim().min(1).max(160) }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await renameWorkDeskConversation(ctx.user.id, input.conversationId, input.title);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return result;
+      }),
+    setConversationPinned: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), pinned: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await setWorkDeskConversationPinned(ctx.user.id, input.conversationId, input.pinned);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return result;
+      }),
+    setConversationArchived: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid(), archived: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await setWorkDeskConversationArchived(ctx.user.id, input.conversationId, input.archived);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return result;
+      }),
+    deleteConversation: protectedProcedure
+      .input(z.object({ conversationId: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const result = await softDeleteWorkDeskConversation(ctx.user.id, input.conversationId);
+        if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "কথোপকথনটি পাওয়া যায়নি।" });
+        return { success: true as const };
+      }),
     createTextTask: protectedProcedure
-      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini"]).optional(), providerConsent: z.boolean().optional() }).superRefine((input, context) => { if (input.provider === "gemini" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Gemini provider billing consent is required." }); }))
+      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini"]).optional(), providerConsent: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider === "gemini" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Gemini provider billing consent is required." }); if (input.provider === "gemini" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
       .mutation(async ({ ctx, input }) => {
         try { return await createWorkDeskTextTask({ ...input, userId: ctx.user.id }); }
         catch (error) {
           const code = (error as { code?: string }).code;
           if (code === "CONFLICT") throw new TRPCError({ code: "CONFLICT", message: "এই request key আগে ভিন্ন লেখার জন্য ব্যবহৃত হয়েছে।" });
           if (code === "BAD_REQUEST") throw new TRPCError({ code: "BAD_REQUEST", message: "লেখাটি ৩ থেকে ১২,০০০ অক্ষরের মধ্যে দিন।" });
+          if (code === "MODEL_NOT_ALLOWED") throw new TRPCError({ code: "BAD_REQUEST", message: "নির্বাচিত মডেলটি যাচাইকৃত OpenRouter Free তালিকায় নেই। তালিকা থেকে আবার নির্বাচন করুন।" });
+          if (code === "OPENROUTER_CATALOG_UNAVAILABLE") throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Free model তালিকা যাচাই করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।" });
           throw error;
         }
       }),

@@ -1,6 +1,6 @@
 # DSAI Android wrapper
 
-This module packages the DSAI web application as an installable Android WebView app. The canonical Production origin is `https://dsai-one.vercel.app`. The Android app ID is `com.dsai.platform`; current Android version is `1.0.2 (versionCode 3)`.
+This module packages the DSAI web application as an installable Android WebView app. The canonical Production origin is `https://dsai-hub.vercel.app`. The Android app ID is `com.dsai.platform`; current Android version is `1.0.2 (versionCode 3)`.
 
 ## Reproducible build requirements
 
@@ -19,7 +19,7 @@ The debug build is signed with the local Android debug key and is suitable for d
 ```bash
 export ANDROID_HOME="$HOME/Android/Sdk"
 export PATH="/path/to/gradle-8.11.1/bin:$ANDROID_HOME/platform-tools:$PATH"
-DSAI_APK_VARIANT=debug DSAI_ANDROID_ORIGIN=https://dsai-one.vercel.app \
+DSAI_APK_VARIANT=debug DSAI_ANDROID_ORIGIN=https://dsai-hub.vercel.app \
   DSAI_APK_OUT_DIR="$PWD/artifacts" bash scripts/build-android-apk.sh
 ```
 
