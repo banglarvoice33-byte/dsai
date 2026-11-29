@@ -15,6 +15,30 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
   });
 
+  it("shows a useful mobile empty state instead of an unexplained blank spacer", () => {
+    expect(panel).toContain('!activeTask && !composerFocused');
+    expect(panel).toContain('aria-label="কাজ শুরু করার পরিচিতি"');
+    expect(panel).toContain("আজ কী করতে চান?");
+    expect(panel).not.toContain('min-h-[20vh] flex-1 md:hidden');
+  });
+
+  it("renders the submitted prompt as a distinct user message before the AI response", () => {
+    expect(panel).toContain("আপনার প্রশ্ন");
+    expect(panel).toContain("{activeTask.prompt || \"নির্দেশনা দেওয়া হয়নি\"}");
+    expect(panel).toContain('role="region" aria-label="DSAI উত্তর"');
+    expect(panel).toContain("<Streamdown>{editedResult}</Streamdown>");
+  });
+
+  it("keeps the conversation archive accurately named and its search, filter, and actions connected", () => {
+    expect(panel).toContain('aria-label="কথোপকথনের ইতিহাস"');
+    expect(panel).toContain('placeholder="কথোপকথন খুঁজুন"');
+    expect(panel).toContain('setShowArchivedConversations');
+    expect(panel).toContain('trpc.workDesk.renameConversation.useMutation');
+    expect(panel).toContain('trpc.workDesk.setConversationPinned.useMutation');
+    expect(panel).toContain('trpc.workDesk.setConversationArchived.useMutation');
+    expect(panel).toContain('trpc.workDesk.deleteConversation.useMutation');
+  });
+
   it("routes visible image and free-use actions to their real product destinations", () => {
     expect(panel).toContain('href="/creative-studio"');
     expect(panel).toContain('aria-label="বিনামূল্যে ব্যবহার plan details"');
