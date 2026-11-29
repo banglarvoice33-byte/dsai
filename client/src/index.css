@@ -1614,3 +1614,14 @@ body {
     transform-origin: center;
   }
 }
+
+/* Clip decorative economics geometry at its own layout boundary on laptop widths.
+   Unlike scaling alone, this prevents transformed ellipse pixels from expanding
+   the document scroll area while preserving the content cards and grid geometry. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .economics-visual {
+    min-width: 0;
+    overflow: clip;
+    contain: paint;
+  }
+}
