@@ -41,6 +41,18 @@ async function copyText(value: string) {
   try { await navigator.clipboard.writeText(value); toast.success("লেখা কপি হয়েছে।"); }
   catch { toast.error("কপি করা যায়নি। ব্রাউজারের clipboard অনুমতি পরীক্ষা করুন।"); }
 }
+
+function formatProviderCost(value: unknown) {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim();
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,12})?$/.test(raw)) return null;
+  return "USD " + raw;
+}
+
+function formatTokenCount(value: unknown) {
+  const count = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString("en-US") : null;
+}
 function downloadText(value: string, taskId: string) {
   const blob = new Blob([value], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -91,12 +103,21 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [filter, setFilter] = useState<"all" | "active" | "completed" | "failed">("all");
   const [search, setSearch] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  // Conversation identity is persisted with every task; changing models does not reset context.
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationSearch, setConversationSearch] = useState("");
+  const [showArchivedConversations, setShowArchivedConversations] = useState(false);
+  const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
+  const [conversationTitleDraft, setConversationTitleDraft] = useState("");
   // Follow the newest server task until the user explicitly selects history.
   const [followLatestTask, setFollowLatestTask] = useState(true);
   const [editedResult, setEditedResult] = useState("");
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini">("auto");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [usagePeriodDays, setUsagePeriodDays] = useState<7 | 30 | 90 | null>(30);
   const [geminiBillingConsent, setGeminiBillingConsent] = useState(false);
   const [showFiles, setShowFiles] = useState(initialShowFiles);
   const [documentExtractionPending, setDocumentExtractionPending] = useState(false);
@@ -137,6 +158,22 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
+  const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
+    enabled: showAdvanced,
+    retry: false,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const canSelectFreeModel = modelCatalog.data?.platformAvailable === true
+    || (selectedProvider === "openrouter" && personalOpenRouterReady);
+  useEffect(() => {
+    if (selectedModel && (
+      !canSelectFreeModel
+      || (modelCatalog.data && !modelCatalog.data.models.some(model => model.id === selectedModel))
+    )) {
+      setSelectedModel("");
+    }
+  }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
   useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
@@ -145,8 +182,35 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     refetchIntervalInBackground: false,
     staleTime: 5000,
   });
+  const usage = trpc.workDesk.usage.useQuery({ limit: 20, periodDays: usagePeriodDays }, {
+    retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+  const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: showArchivedConversations }, {
+    retry: false,
+    staleTime: 10_000,
+    refetchOnWindowFocus: false,
+  });
+  const conversationSearchResults = trpc.workDesk.searchConversations.useQuery(
+    { query: conversationSearch.trim(), limit: 30, includeArchived: showArchivedConversations },
+    { enabled: conversationSearch.trim().length >= 2, retry: false, staleTime: 10_000 },
+  );
+  const conversationMessages = trpc.workDesk.conversationMessages.useInfiniteQuery(
+    { conversationId: conversationId ?? "00000000-0000-4000-8000-000000000000", limit: 100 },
+    {
+      enabled: Boolean(conversationId),
+      retry: false,
+      getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
+      refetchInterval: query => query.state.data?.pages.some(page => page.items.some(message => ["queued", "running", "streaming"].includes(message.status))) ? 2_000 : false,
+      refetchIntervalInBackground: false,
+      staleTime: 1_000,
+    },
+  );
+  // Infinite-query pages arrive newest-first; render all loaded pages oldest-first.
+  const conversationMessageItems = conversationMessages.data?.pages.slice().reverse().flatMap(page => page.items) ?? [];
   const start = trpc.workDesk.startTextTask.useMutation({
-    onSuccess: async () => { await tasks.refetch(); },
+    onSuccess: async () => { await Promise.all([tasks.refetch(), usage.refetch()]); },
     onError: error => {
       toast.error(error.message || "কাজটি শুরু করা যায়নি। তালিকা থেকে আবার শুরু করুন।");
       void tasks.refetch();
@@ -155,11 +219,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const create = trpc.workDesk.createTextTask.useMutation({
     onSuccess: async result => {
       setPendingSubmission(null);
+      setConversationId(result.conversationId);
       setPrompt(""); setFollowLatestTask(true); setSelectedTaskId(result.id); setShowCurrentResult(true);
       // Start separately after receiving the task ID. This leaves the UI free
       // to issue Cancel while the provider request is still running.
       if (["queued", "retry_wait"].includes(result.status)) start.mutate({ taskId: result.id });
-      await tasks.refetch();
+      await Promise.all([tasks.refetch(), conversations.refetch()]);
       toast.success(result.status === "completed" ? "আপনার কাজ সম্পন্ন হয়েছে।" : "কাজ জমা হয়েছে; প্রক্রিয়া শুরু হচ্ছে।");
     },
     onError: error => toast.error(error.message || "কাজটি জমা দেওয়া যায়নি।"),
@@ -182,11 +247,44 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await tasks.refetch();
       toast.success("কাজটি আবার শুরু হচ্ছে।");
     },
-    onError: error => toast.error(error.message || "কাজটি আবার শুরু করা যায়নি।"),
+    onError: error => toast.error(
+      error.message.includes("provider_outcome_requires_reconciliation")
+        ? "আগের AI অনুরোধের ফলাফল নিশ্চিত নয় বা উত্তর ইতিমধ্যে পাওয়া গেছে। দ্বৈত খরচ এড়াতে পুনরায় পাঠানো বন্ধ রাখা হয়েছে; আগে Usage ও provider request reference মিলিয়ে দেখুন।"
+        : error.message || "কাজটি আবার শুরু করা যায়নি।",
+    ),
   });
   const cancel = trpc.workDesk.cancelTextTask.useMutation({
     onSuccess: async () => { await tasks.refetch(); toast.info("কাজ বাতিল করা হয়েছে।"); },
     onError: error => toast.error(error.message || "কাজটি বাতিল করা যায়নি।"),
+  });
+  const renameConversation = trpc.workDesk.renameConversation.useMutation({
+    onSuccess: async () => {
+      setRenamingConversationId(null);
+      setConversationTitleDraft("");
+      await conversations.refetch();
+      toast.success("কথোপকথনের নাম সংরক্ষণ হয়েছে।");
+    },
+    onError: error => toast.error(error.message || "নাম পরিবর্তন করা যায়নি।"),
+  });
+  const pinConversation = trpc.workDesk.setConversationPinned.useMutation({
+    onSuccess: async () => { await conversations.refetch(); },
+    onError: error => toast.error(error.message || "পিনের অবস্থা পরিবর্তন করা যায়নি।"),
+  });
+  const archiveConversation = trpc.workDesk.setConversationArchived.useMutation({
+    onSuccess: async result => {
+      if (result.archivedAt && conversationId === result.id) { setConversationId(null); setShowCurrentResult(false); }
+      await conversations.refetch();
+      toast.success("কথোপকথন আর্কাইভ করা হয়েছে।");
+    },
+    onError: error => toast.error(error.message || "আর্কাইভ করা যায়নি।"),
+  });
+  const deleteConversation = trpc.workDesk.deleteConversation.useMutation({
+    onSuccess: async (_result, variables) => {
+      if (conversationId === variables.conversationId) { setConversationId(null); setShowCurrentResult(false); }
+      await conversations.refetch();
+      toast.success("কথোপকথন তালিকা থেকে সরানো হয়েছে।");
+    },
+    onError: error => toast.error(error.message || "কথোপকথন সরানো যায়নি।"),
   });
 
   const allTasks = tasks.data ?? [];
@@ -202,6 +300,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     return matchesFilter && (!q || String(task.prompt ?? "").toLocaleLowerCase().includes(q));
   }), [allTasks, filter, search]);
   const activeTask = allTasks.find(task => task.id === selectedTaskId) ?? null;
+  const visibleConversations = conversationSearch.trim().length >= 2
+    ? (conversationSearchResults.data ?? [])
+    : (conversations.data ?? []);
 
   useEffect(() => {
     if (followLatestTask && allTasks.length > 0 && selectedTaskId !== allTasks[0].id) {
@@ -363,11 +464,14 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     recognitionRef.current = null;
     setIsListening(false);
     setPrompt("");
+    setConversationId(null);
+    setSelectedTaskId(null);
     setShowCurrentResult(false);
     setFollowLatestTask(false);
     setIsEditingResult(false);
     setShowFiles(false);
     setSelectedProvider("auto");
+    setSelectedModel("");
     setGeminiBillingConsent(false);
     setPendingSubmission(null);
     setEditedResult("");
@@ -399,9 +503,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: cleanPrompt, language, ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}) },
+        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
+      setConversationId(submission.conversationId ?? null);
       setPendingSubmission(submission);
       create.mutate(submission);
     } catch (error) {
@@ -446,7 +551,78 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </div>
       </header>
 
-      <div className="order-1 hidden min-h-[20vh] flex-1 md:hidden" aria-hidden="true" />
+      {usage.data && (
+        <section className="order-1 grid gap-3 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="বাস্তব AI ব্যবহার সারাংশ">
+          <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#263c30]">AI ব্যবহার / Usage dashboard</h2>
+              <p className="mt-1 text-[10px] text-[#839087]">শুধু সংরক্ষিত provider usage event; অনুমান করা token বা খরচ নয়</p>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[#52675b]">
+              <span>সময়কাল</span>
+              <select
+                aria-label="ব্যবহারের হিসাবের সময়কাল"
+                value={usagePeriodDays === null ? "all" : String(usagePeriodDays)}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  if (value === "all") setUsagePeriodDays(null);
+                  else if (value === "7") setUsagePeriodDays(7);
+                  else if (value === "90") setUsagePeriodDays(90);
+                  else setUsagePeriodDays(30);
+                }}
+                className="min-h-9 rounded-lg border border-[#dce7df] bg-white px-2 text-xs text-[#263c30] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#27805b]"
+              >
+                <option value="7">শেষ ৭ দিন</option>
+                <option value="30">শেষ ৩০ দিন</option>
+                <option value="90">শেষ ৯০ দিন</option>
+                <option value="all">সব সময়</option>
+              </select>
+            </label>
+          </div>
+          {Number(usage.data.summary.requestCount ?? 0) > 0 ? (
+            <>
+              <div><p className="text-[11px] text-[#718078]">সম্পন্ন AI inference</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{Number(usage.data.summary.requestCount).toLocaleString("bn-BD")}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {Number(usage.data.summary.platformRequestCount ?? 0).toLocaleString("bn-BD")} · আপনার API: {Number(usage.data.summary.byokRequestCount ?? 0).toLocaleString("bn-BD")}</p></div>
+              <div><p className="text-[11px] text-[#718078]">রিপোর্ট পাওয়া টোকেন</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatTokenCount(usage.data.summary.reportedTotalTokens) ?? "তথ্য পাওয়া যায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {formatTokenCount(usage.data.summary.platformReportedTokens) ?? "—"} · BYOK: {formatTokenCount(usage.data.summary.byokReportedTokens) ?? "—"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.reportedUsageCount ?? 0).toLocaleString("bn-BD")} / {Number(usage.data.summary.requestCount).toLocaleString("bn-BD")} inference-এ usage report</p></div>
+              <div><p className="text-[11px] text-[#718078]">DSAI সংযোগের রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.platformProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.platformCostReportedCount ?? 0).toLocaleString("bn-BD")}টি খরচ-রিপোর্ট · DSAI provider expenditure; আপনার বিল নয়</p></div>
+              <div><p className="text-[11px] text-[#718078]">আপনার API (BYOK) রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.byokCostReportedCount ?? 0).toLocaleString("bn-BD")}টি খরচ-রিপোর্ট · provider-এর হিসাব; আপনার invoice নয়</p></div>
+            </>
+          ) : (
+            <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-dashed border-[#dce7df] bg-white px-4 py-5 text-center text-xs leading-5 text-[#718078]">
+              এই সময়সীমায় কোনো সম্পন্ন inference record নেই। কাজ সম্পন্ন হলে provider-এর রিপোর্ট করা token ও খরচ এখানে দেখা যাবে।
+            </p>
+          )}
+          <p className="sm:col-span-2 lg:col-span-4 text-[10px] leading-5 text-[#839087]">রিপোর্ট করা inference cost পূর্ণ invoice, tax বা তৃতীয় পক্ষের fee-এর বিকল্প নয়। provider কোনো metric না দিলে সেটি অনুপস্থিতই থাকবে।</p>
+          {Number(usage.data.summary.unreconciledByokRequestCount ?? 0) > 0 && <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{Number(usage.data.summary.unreconciledByokRequestCount).toLocaleString("bn-BD")}টি BYOK অনুরোধের provider outcome বা usage record এখনো পুনর্মিলিত হয়নি। অনুমান করে token/খরচ যোগ করা হয়নি; দ্বৈত চার্জ এড়াতে পুনরায় পাঠানোর আগে provider history পরীক্ষা করুন।</p>}
+          {Number(usage.data.summary.unreconciledPlatformRequestCount ?? 0) > 0 && <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">DSAI সংযোগের {Number(usage.data.summary.unreconciledPlatformRequestCount).toLocaleString("bn-BD")}টি অনুরোধের provider outcome বা usage record নিশ্চিত নয়। এগুলো সম্পন্ন inference total-এ যোগ করা হয়নি এবং পুনর্মিলন না হওয়া পর্যন্ত স্বয়ংক্রিয়ভাবে পুনরায় পাঠানো হবে না।</p>}
+          {usage.data.events.length > 0 && (
+            <details className="sm:col-span-2 lg:col-span-4">
+              <summary className="cursor-pointer text-xs font-medium text-[#52675b]">সাম্প্রতিক usage record দেখুন</summary>
+              <div className="mt-3 space-y-2">
+                {usage.data.events.slice(0, 5).map(event => (
+                  <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8eee8] pt-2 text-xs">
+                    <span className="min-w-0 flex-1 break-all text-[#52675b]">{event.provider}{event.upstreamProvider ? ` → ${event.upstreamProvider}` : ""}{event.model ? ` · ${event.model}` : ""}</span>
+                    <span className="text-[#718078]">{formatTokenCount(event.totalTokens) ? `${formatTokenCount(event.totalTokens)} tokens` : "টোকেন তথ্য নেই"}</span>
+                    {event.providerRequestId && <span className="max-w-full break-all text-[#9aa59e]" title="Provider request reference">Ref: {event.providerRequestId}</span>}
+                    <span className="text-[#718078]">{formatProviderCost(event.providerCostUsd) ?? "খরচ রিপোর্ট হয়নি"}</span>
+                    <span className="text-[#839087]">{event.billingScope === "byok" ? "আপনার API" : "DSAI সংযোগ"}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
+      )}
+      {usage.isError && <p className="order-1 text-xs text-[#839087]" role="status">ব্যবহারের হিসাব এখন পাওয়া যাচ্ছে না।</p>}
+
+      {!activeTask && !composerFocused && (
+        <section className="order-1 flex min-h-[22vh] flex-col items-center justify-center px-6 py-8 text-center md:hidden" aria-label="কাজ শুরু করার পরিচিতি">
+          <span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-[#eaf4ee] text-[#176b4b]">
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h2 className="text-xl font-semibold tracking-tight text-[#263c30]">আজ কী করতে চান?</h2>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-[#718078]">প্রশ্ন লিখুন, নথি যোগ করুন অথবা আপনার কাজের জন্য উপযুক্ত AI সেবা খুঁজুন।</p>
+        </section>
+      )}
 
       {!composerFocused && (
         <div className="order-2 flex flex-col gap-4 px-6 md:hidden" aria-label="Quick actions">
@@ -459,11 +635,101 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </div>
       )}
 
-      {activeTask && showCurrentResult && (
-        <section className="order-4 md:order-3 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite">
+      {conversationId && (
+        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white" aria-label="কথোপকথনের বার্তা" aria-live="polite">
+          <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#263c30]">কথোপকথন</h2>
+              <p className="text-xs text-[#778278]">প্রতিটি প্রশ্ন ও AI উত্তর আলাদাভাবে সংরক্ষিত</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {conversationMessages.hasNextPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void conversationMessages.fetchNextPage()}
+                  disabled={conversationMessages.isFetchingNextPage}
+                >
+                  {conversationMessages.isFetchingNextPage ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+                  {conversationMessages.isFetchingNextPage ? "লোড হচ্ছে…" : "পুরোনো বার্তা"}
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="sm" onClick={() => void conversationMessages.refetch()} disabled={conversationMessages.isFetching}>
+                <RefreshCw className={"mr-1 h-3.5 w-3.5 " + (conversationMessages.isFetching ? "animate-spin" : "")} /> হালনাগাদ
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-4 p-4 sm:p-5">
+            {conversationMessages.isLoading ? (
+              <div className="flex items-center gap-2 py-6 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কথোপকথন লোড হচ্ছে…</div>
+            ) : conversationMessages.isError ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                কথোপকথনের বার্তা এখন পাওয়া যাচ্ছে না। ডেটাবেস migration ও সংযোগ যাচাই প্রয়োজন।
+                <Button type="button" variant="outline" size="sm" className="ml-2 mt-2" onClick={() => void conversationMessages.refetch()}>আবার চেষ্টা</Button>
+              </div>
+            ) : conversationMessageItems.length ? conversationMessageItems.map(message => (
+              <article key={message.id} className={"max-w-[94%] rounded-2xl p-4 sm:max-w-[88%] " + (message.role === "user" ? "ml-auto bg-[#eaf4ee] text-[#24372d]" : "mr-auto border border-[#e5ebe5] bg-[#fbfdfb] text-[#263c30]")}>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#718078]">
+                  <span>{message.role === "user" ? "আপনি" : "DSAI"}</span>
+                  <span>{message.status === "completed" ? "সম্পন্ন" : message.status === "failed" ? "ব্যর্থ" : message.status === "cancelled" ? "বাতিল" : "উত্তর তৈরি হচ্ছে"}</span>
+                </div>
+                {message.role === "assistant" && message.content ? (
+                  <div className="prose prose-sm max-w-none break-words text-[#263c30] sm:prose-base"><Streamdown>{message.content}</Streamdown></div>
+                ) : message.role === "user" ? (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>
+                ) : message.status === "failed" ? (
+                  <p className="text-sm leading-7 text-rose-700">উত্তর তৈরি করা যায়নি। সাম্প্রতিক কাজ থেকে আবার চেষ্টা করুন।</p>
+                ) : message.status === "cancelled" ? (
+                  <p className="text-sm leading-7 text-[#778278]">এই অনুরোধটি বাতিল করা হয়েছে।</p>
+                ) : (
+                  <p className="flex items-center gap-2 text-sm text-[#718078]"><Loader2 className="h-4 w-4 animate-spin" /> উত্তর প্রস্তুত হচ্ছে…</p>
+                )}
+                {message.role === "assistant" && (message.provider || message.model) && (
+                  <p className="mt-3 border-t border-[#e5ebe5] pt-2 text-[10px] text-[#839087]">
+                    {[message.provider, message.model].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+                {message.role === "assistant" && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {message.status === "completed" && message.content && (
+                      <>
+                        <Button type="button" size="sm" variant="outline" onClick={() => void copyText(message.content)}>কপি</Button>
+                        {allTasks.some(task => task.id === message.taskId) && (
+                          <Button type="button" size="sm" variant="outline" onClick={() => {
+                            setEditedResult(message.content);
+                            setDraftTaskId(message.taskId);
+                            setSelectedTaskId(message.taskId);
+                            setShowCurrentResult(true);
+                            setIsEditingResult(true);
+                          }}>সম্পাদনা ও ডাউনলোড</Button>
+                        )}
+                      </>
+                    )}
+                    {message.status === "failed" && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => retry.mutate({ taskId: message.taskId })} disabled={retry.isPending}>পুনরায় চেষ্টা</Button>
+                    )}
+                  </div>
+                )}
+              </article>
+            )) : (
+              <p className="py-6 text-center text-sm text-[#778278]">এই কথোপকথনে এখনো কোনো বার্তা নেই।</p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || !conversationMessageItems.length || isEditingResult) && (
+        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite">
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <span className="text-sm font-semibold text-[#344b3c]">আপনার কাজের ফলাফল</span>
             <span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[activeTask.status] ?? statusTone.cancelled)}>{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</span>
+          </div>
+          <div className="px-5 pt-5 sm:px-6">
+            <div className="ml-auto max-w-3xl rounded-2xl rounded-br-md bg-[#eaf4ee] px-4 py-3 text-sm leading-7 text-[#274635] sm:px-5">
+              <p className="mb-1 text-[11px] font-semibold text-[#5f7868]">আপনার প্রশ্ন</p>
+              <p className="whitespace-pre-wrap break-words">{activeTask.prompt || "নির্দেশনা দেওয়া হয়নি"}</p>
+            </div>
           </div>
           {activeTask.status === "completed" ? (
             <div className="space-y-4 p-5 sm:p-6">
@@ -478,8 +744,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                     <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Gemini API · Google-এর বিলিং প্রযোজ্য" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
                     {activeTask.provider && <p>AI সেবা: {activeTask.provider}</p>}
                     {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
-                    {activeTask.requestedProvider === "gemini" && (
-                      <p>অনুরোধের অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                    {activeTask.requestedProvider && (
+                      <p>{activeTask.requestedProvider === "gemini" ? "Google" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
                     )}
                   </div>
                 </details>
@@ -509,18 +775,18 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               {["queued", "running", "retry_wait"].includes(activeTask.status) ? <Loader2 className="h-7 w-7 animate-spin text-[#27805b]" /> : <Activity className="h-7 w-7 text-amber-600" />}
               <p className="text-sm font-semibold text-[#2c4235]">{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</p>
               <p className="max-w-lg text-sm leading-6 text-[#718078]">{activeTask.errorMessage || "ফলাফল প্রস্তুত হলে এখানে দেখা যাবে।"}</p>
-              {activeTask.providerChargeStatus === "unknown" && <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">Provider অনুরোধ গ্রহণ বা বিল করেছে কি না নিশ্চিত হওয়া যায়নি। Google AI Studio-এর usage পরীক্ষা না করে আবার চালাবেন না। পুনরায় চেষ্টা করলে নতুন provider charge হতে পারে।</p>}
+               {activeTask.requestedProvider && activeTask.providerChargeStatus === "unknown" && <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{activeTask.requestedProvider === "gemini" ? "Google AI Studio" : "OpenRouter"} অনুরোধ গ্রহণ বা বিল করেছে কি না নিশ্চিত হওয়া যায়নি। provider-এর usage history পরীক্ষা না করে আবার চালাবেন না। পুনরায় চেষ্টা করলে নতুন provider charge হতে পারে।</p>}
               <div className="flex flex-wrap justify-center gap-2">
                 {["queued", "running", "retry_wait"].includes(activeTask.status) && <Button type="button" variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: activeTask.id })} disabled={cancel.isPending}>কাজ বাতিল</Button>}
                 {activeTask.status === "queued" && <Button type="button" variant="outline" size="sm" onClick={() => start.mutate({ taskId: activeTask.id })} disabled={start.isPending}>আবার শুরু</Button>}
-                {activeTask.status === "failed" && <Button type="button" variant="outline" size="sm" onClick={() => { const gemini = activeTask.requestedProvider === "gemini"; if (gemini && !window.confirm("এই Gemini request আবার পাঠালে Google আপনার project-এ নতুন charge করতে পারে। আপনি কি নতুন করে সম্মতি দিচ্ছেন?")) return; retry.mutate({ taskId: activeTask.id, ...(gemini ? { providerConsent: true } : {}) }); }} disabled={retry.isPending}><RotateCcw className="mr-1 h-3.5 w-3.5" /> পুনরায় চেষ্টা</Button>}
+                 {activeTask.status === "failed" && <Button type="button" variant="outline" size="sm" onClick={() => { const provider = activeTask.requestedProvider; const gemini = provider === "gemini"; if (provider && !window.confirm(gemini ? "এই Gemini request আবার পাঠালে Google আপনার project-এ নতুন charge করতে পারে। আপনি কি নতুন করে সম্মতি দিচ্ছেন?" : "এই OpenRouter request আবার পাঠালে আপনার OpenRouter account-এ নতুন charge হতে পারে। আপনি কি আবার পাঠাতে চান?")) return; retry.mutate({ taskId: activeTask.id, ...(gemini ? { providerConsent: true } : {}) }); }} disabled={retry.isPending}><RotateCcw className="mr-1 h-3.5 w-3.5" /> পুনরায় চেষ্টা</Button>}
               </div>
             </div>
           )}
         </section>
       )}
 
-      <section className="order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-2 md:rounded-[28px] md:border-[#dfe7df] md:shadow-[0_18px_55px_rgba(22,55,38,.07)]" aria-label="নতুন কাজের নির্দেশনা">
+      <section className="order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1 md:rounded-[28px] md:border-[#dfe7df] md:shadow-[0_18px_55px_rgba(22,55,38,.07)]" aria-label="নতুন কাজের নির্দেশনা">
         <form id="workdesk-compose-form" className="space-y-3 p-3 sm:p-5" onSubmit={event => {
           event.preventDefault();
           submitPrompt();
@@ -572,7 +838,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {documentExtractionPending && <p role="status" className="mx-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">নথির নিরাপত্তা যাচাই ও লেখা পড়া হচ্ছে। শেষ হলে নির্দেশনায় যোগ হবে; তার আগে পাঠানো বন্ধ থাকবে।</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ed] px-2 pt-3">
-            <details className="min-w-0 flex-1">
+            <details open={showAdvanced} onToggle={event => setShowAdvanced(event.currentTarget.open)} className="min-w-0 flex-1">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full px-3 text-xs font-semibold text-[#52675b] hover:bg-[#f5f7f5] [&::-webkit-details-marker]:hidden">
                 <Sparkles size={15} /> আরও বিকল্প
               </summary>
@@ -580,9 +846,17 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <label className="flex items-center gap-2 text-xs text-[#5e7065]">ভাষা
                   <select value={language} onChange={event => setLanguage(event.target.value as "bn" | "en" | "auto")} className="min-h-10 rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-sm text-[#33463b]"><option value="bn">বাংলা</option><option value="en">English</option><option value="auto">স্বয়ংক্রিয়</option></select>
                 </label>
-                <select aria-label="AI provider" value={selectedProvider} onChange={event => { setSelectedProvider(event.target.value as "auto" | "openrouter" | "gemini"); setGeminiBillingConsent(false); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
+                <select aria-label="AI provider" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini"; setSelectedProvider(next); setGeminiBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
                   <option value="auto">DSAI Free route</option>{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}
                 </select>
+                {selectedProvider !== "gemini" && <label className="flex min-w-0 items-center gap-2 text-xs text-[#5e7065]">মডেল
+                  <select aria-label="OpenRouter Free model" value={selectedModel} disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError} onChange={event => setSelectedModel(event.target.value)} className="min-h-10 min-w-0 max-w-full rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#33463b] disabled:cursor-not-allowed disabled:bg-[#f2f4f2]">
+                    <option value="">স্বয়ংক্রিয় Free routing</option>
+                    {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
+                  </select>
+                </label>}
+                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।</p>}
+                {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
             </details>
@@ -592,7 +866,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           </div>
         </form>
       </section>
-      <p className="order-6 px-2 text-center text-xs leading-5 text-[#7b897f] md:order-4">
+      <p className="order-6 px-2 text-center text-xs leading-5 text-[#7b897f] md:order-3">
         এআই-তৈরি উত্তর ভুল হতে পারে—গুরুত্বপূর্ণ তথ্য যাচাই করে নিন।
       </p>
 
@@ -617,7 +891,65 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </button>
       </nav>}
 
-      <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-1" aria-label="সাম্প্রতিক কাজের তালিকা">
+      <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">কথোপকথনের ইতিহাস</h2>
+            <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন ও উত্তরের তালিকা</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative">
+              <span className="sr-only">কথোপকথন খুঁজুন</span>
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" />
+              <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
+            </label>
+            <Button type="button" size="sm" variant="outline" onClick={() => setShowArchivedConversations(value => !value)}>
+              {showArchivedConversations ? "আর্কাইভ লুকান" : "আর্কাইভ দেখুন"}
+            </Button>
+          </div>
+        </div>
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+          {conversations.isLoading ? <div className="col-span-full flex items-center gap-2 py-6 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> ইতিহাস লোড হচ্ছে…</div>
+            : conversations.isError ? <div className="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">কথোপকথনের ইতিহাসের ডেটাবেস পরিবর্তন এখনো প্রয়োগ করা হয়নি বা সেবা অনুপলব্ধ।</div>
+            : conversationSearch.trim().length >= 2 && conversationSearchResults.isLoading ? <div className="col-span-full py-6 text-sm text-[#778278]">খোঁজা হচ্ছে…</div>
+            : visibleConversations.length ? visibleConversations.map(conversation => <article key={conversation.id} className={"rounded-2xl border p-4 " + (conversationId === conversation.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white")}>
+                {renamingConversationId === conversation.id ? (
+                  <div className="flex gap-2">
+                    <input autoFocus value={conversationTitleDraft} onChange={event => setConversationTitleDraft(event.target.value)} maxLength={160} aria-label="কথোপকথনের নতুন নাম" className="h-10 min-w-0 flex-1 rounded-lg border border-[#dce5dd] px-3 text-sm" />
+                    <Button type="button" size="sm" onClick={() => renameConversation.mutate({ conversationId: conversation.id, title: conversationTitleDraft })} disabled={renameConversation.isPending || !conversationTitleDraft.trim()}>সংরক্ষণ</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setRenamingConversationId(null)}>বাতিল</Button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => {
+                    setConversationId(conversation.id);
+                    setFollowLatestTask(false);
+                    const latest = allTasks.find(task => task.conversationId === conversation.id);
+                    setSelectedTaskId(latest?.id ?? null);
+                    setShowCurrentResult(false);
+                  }} className="w-full text-left">
+                    <div className="flex items-center gap-2">
+                      {conversation.pinnedAt && <span className="rounded-full bg-[#eaf4ee] px-2 py-0.5 text-[10px] font-semibold text-[#176b4b]">পিন</span>}
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}</p>
+                      <span className="text-[10px] text-[#839087]">{Number(conversation.messageCount ?? 0).toLocaleString("bn-BD")} বার্তা</span>
+                    </div>
+                    {conversation.lastMessagePreview && <p className="mt-2 line-clamp-2 break-words text-xs leading-5 text-[#718078]">{conversation.lastMessagePreview}</p>}
+                    <p className="mt-2 text-[10px] text-[#839087]">{formatDate(conversation.updatedAt)}</p>
+                  </button>
+                )}
+                {renamingConversationId !== conversation.id && (
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-[#e6ebe6] pt-3">
+                    <Button type="button" size="sm" variant="outline" onClick={() => pinConversation.mutate({ conversationId: conversation.id, pinned: !conversation.pinnedAt })} disabled={pinConversation.isPending}>{conversation.pinnedAt ? "পিন খুলুন" : "পিন"}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { setRenamingConversationId(conversation.id); setConversationTitleDraft(conversation.title); }}>নাম বদল</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => archiveConversation.mutate({ conversationId: conversation.id, archived: !conversation.archivedAt })} disabled={archiveConversation.isPending}>{conversation.archivedAt ? "আর্কাইভ থেকে ফেরান" : "আর্কাইভ"}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm("এই কথোপকথনটি তালিকা থেকে সরাতে চান?")) deleteConversation.mutate({ conversationId: conversation.id }); }} disabled={deleteConversation.isPending}>মুছুন</Button>
+                  </div>
+                )}
+              </article>)
+            : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
+        </div>
+      </section>
+
+      <section id="workdesk-history" className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div><h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">সাম্প্রতিক কাজ</h2></div>
           <div className="flex flex-wrap gap-2">
@@ -632,7 +964,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {tasks.isLoading ? <div className="col-span-full flex items-center gap-2 py-8 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কাজ লোড হচ্ছে…</div>
             : tasks.isError ? <div className="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">কাজের তালিকা পাওয়া যায়নি। <Button variant="outline" size="sm" onClick={() => void tasks.refetch()}>আবার চেষ্টা</Button></div>
             : filteredTasks.length ? filteredTasks.map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
-                <button type="button" onClick={() => { setFollowLatestTask(false); setSelectedTaskId(task.id); setShowCurrentResult(true); }} className="w-full text-left">
+                <button type="button" onClick={() => { setFollowLatestTask(false); setConversationId(task.conversationId); setSelectedTaskId(task.id); setShowCurrentResult(true); }} className="w-full text-left">
                   <div className="flex items-center justify-between gap-3"><span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[task.status] ?? statusTone.cancelled)}>{statusLabel[task.status] ?? "অবস্থা জানা যাচ্ছে না"}</span><span className="text-xs text-[#75847a]">{formatDate(task.createdAt)}</span></div>
                   <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-base leading-7 text-[#34473a]">{task.prompt || "নির্দেশনা"}</p>
                   {task.editedResult && <div className="mt-3 text-xs font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />সম্পাদনা সংরক্ষিত</div>}

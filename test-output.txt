@@ -1,0 +1,20 @@
+== 0) health (no user token needed beyond gateway) ==
+{
+  "ok": true,
+  "service": "super-api",
+  "version": "2.0.0",
+  "actions": [
+    "ocr",
+    "doc_scan",
+    "explain",
+    "draft",
+    "chat",
+    "transcribe",
+    "me",
+    "history",
+    "delete",
+    "expense_report"
+  ]
+}
+== 1) login → user access token ==
+login failed — check email/password and that the user exists
