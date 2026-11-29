@@ -64,7 +64,10 @@ jobs:
       - name: Build and verify production-origin APK
         shell: bash
         env:
-          DSAI_ANDROID_ORIGIN: https://dsai-one.vercel.app
+          DSAI_ANDROID_ORIGIN: https://dsai-hub.vercel.app
+          DSAI_EXPECTED_ANDROID_ORIGIN: https://dsai-hub.vercel.app
+          DSAI_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          DSAI_BUILD_COMMIT: ${{ github.sha }}
           DSAI_APK_VARIANT: debug
           DSAI_ANDROID_ARTIFACT: apk
           DSAI_APK_OUT_DIR: ${{ runner.temp }}/dsai-apk
@@ -74,7 +77,11 @@ jobs:
           test -s "${{ runner.temp }}/dsai-apk/DSAI-Android-1.0.2-debug.apk"
           test -s "${{ runner.temp }}/dsai-apk/DSAI-Android-1.0.2-debug.apk.sha256"
           test -s "${{ runner.temp }}/dsai-apk/DSAI-Android-1.0.2-debug.apk.metadata.txt"
-          cat "${{ runner.temp }}/dsai-apk/DSAI-Android-1.0.2-debug.apk.metadata.txt"
+          METADATA="${{ runner.temp }}/dsai-apk/DSAI-Android-1.0.2-debug.apk.metadata.txt"
+          cat "$METADATA"
+          grep --quiet --fixed-strings --line-regexp "origin=https://dsai-hub.vercel.app" "$METADATA"
+          grep --quiet --fixed-strings --line-regexp "source_commit=${DSAI_SOURCE_COMMIT}" "$METADATA"
+          grep --quiet --fixed-strings --line-regexp "build_commit=${DSAI_BUILD_COMMIT}" "$METADATA"
 
       - name: Upload debug APK for device smoke testing
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -153,7 +160,7 @@ jobs:
           DSAI_KEYSTORE_PASSWORD: ${{ secrets.DSAI_KEYSTORE_PASSWORD }}
           DSAI_KEY_ALIAS: ${{ secrets.DSAI_KEY_ALIAS }}
           DSAI_KEY_PASSWORD: ${{ secrets.DSAI_KEY_PASSWORD }}
-          DSAI_ANDROID_ORIGIN: https://dsai-one.vercel.app
+          DSAI_ANDROID_ORIGIN: https://dsai-hub.vercel.app
           DSAI_APK_VARIANT: release
           DSAI_ANDROID_ARTIFACT: aab
           DSAI_APK_NAME: DSAI-Android-1.0.2-release.aab

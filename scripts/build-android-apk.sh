@@ -5,7 +5,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT_DIR/android"
 SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 OUT_DIR="${DSAI_APK_OUT_DIR:-$ROOT_DIR/../dsai-apk-release}"
-ORIGIN="${DSAI_ANDROID_ORIGIN:-https://dsai-one.vercel.app}"
+ORIGIN="${DSAI_ANDROID_ORIGIN:-https://dsai-hub.vercel.app}"
+EXPECTED_ORIGIN="${DSAI_EXPECTED_ANDROID_ORIGIN:-}"
+SOURCE_COMMIT="${DSAI_SOURCE_COMMIT:-${GITHUB_SHA:-local}}"
+BUILD_COMMIT="${DSAI_BUILD_COMMIT:-${GITHUB_SHA:-local}}"
 GRADLE_BIN="${GRADLE_BIN:-}"
 VARIANT="${DSAI_APK_VARIANT:-debug}"
 FORMAT="${DSAI_ANDROID_ARTIFACT:-apk}"
@@ -44,6 +47,10 @@ grep --quiet --fixed-strings --line-regexp -- "Gradle $EXPECTED_GRADLE_VERSION" 
   echo 'APK_BUILD_FAIL: DSAI_ANDROID_ORIGIN must be a bare HTTPS origin'
   exit 1
 }
+if [[ -n "$EXPECTED_ORIGIN" && "$ORIGIN" != "$EXPECTED_ORIGIN" ]]; then
+  echo "APK_BUILD_FAIL: configured origin $ORIGIN does not match required origin $EXPECTED_ORIGIN"
+  exit 1
+fi
 case "$VARIANT" in debug|release) ;; *) echo 'APK_BUILD_FAIL: DSAI_APK_VARIANT must be debug or release'; exit 1 ;; esac
 case "$FORMAT" in apk|aab) ;; *) echo 'APK_BUILD_FAIL: DSAI_ANDROID_ARTIFACT must be apk or aab'; exit 1 ;; esac
 mkdir -p "$OUT_DIR"
@@ -75,6 +82,27 @@ APKSIGNER="$SDK_DIR/build-tools/$EXPECTED_BUILD_TOOLS/apksigner"
 AAPT="$SDK_DIR/build-tools/$EXPECTED_BUILD_TOOLS/aapt"
 if [[ "$FORMAT" == "apk" ]]; then
   "$APKSIGNER" verify --verbose "$ARTIFACT"
+
+  # Confirm the configured origin is present in the actual compiled APK bytecode.
+  command -v unzip >/dev/null 2>&1 || { echo 'APK_BUILD_FAIL: unzip is required for binary origin verification'; exit 1; }
+  DEX_ENTRIES="$(unzip -Z1 "$ARTIFACT" | grep -E '^classes([0-9]+)?\.dex$' || true)"
+  [[ -n "$DEX_ENTRIES" ]] || { echo 'APK_BUILD_FAIL: APK contains no DEX bytecode'; exit 1; }
+  DEX_TMP="$(mktemp)"
+  DEX_ORIGIN_FOUND=0
+  while IFS= read -r dex_entry; do
+    [[ -n "$dex_entry" ]] || continue
+    unzip -p "$ARTIFACT" "$dex_entry" > "$DEX_TMP"
+    if grep --binary-files=text --fixed-strings --quiet -- "$ORIGIN" "$DEX_TMP"; then
+      DEX_ORIGIN_FOUND=1
+      break
+    fi
+  done <<< "$DEX_ENTRIES"
+  rm -f "$DEX_TMP"
+  if [[ "$DEX_ORIGIN_FOUND" -ne 1 ]]; then
+    echo 'APK_BUILD_FAIL: configured origin was not found in compiled DEX bytecode'
+    exit 1
+  fi
+
   BADGING="$("$AAPT" dump badging "$ARTIFACT")"
   grep --quiet --fixed-strings "package: name='$EXPECTED_PACKAGE'" <<<"$BADGING" || {
     echo "APK_BUILD_FAIL: APK package name is not $EXPECTED_PACKAGE"
@@ -112,6 +140,7 @@ cat "$OUT_DIR/$NAME.sha256"
   printf 'version=1.0.2 (3)\n'
   printf 'gradle=%s\n' "$EXPECTED_GRADLE_VERSION"
   printf 'java=%s\n' "$JAVA_VERSION"
-  printf 'source_commit=%s\n' "${GITHUB_SHA:-local}"
+  printf 'source_commit=%s\n' "$SOURCE_COMMIT"
+  printf 'build_commit=%s\n' "$BUILD_COMMIT"
 } > "$OUT_DIR/$NAME.metadata.txt"
 printf 'APK_BUILD_SUCCESS=1\nARTIFACT=%s\nORIGIN=%s\n' "$OUT_DIR/$NAME" "$ORIGIN"

@@ -10,6 +10,51 @@ const LEASE_SECONDS = 90;
 const MAX_BATCH_SIZE = 3;
 type Lang = "bn" | "en" | "auto";
 
+type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
+
+/**
+ * Resolve failure handling independently from database/provider I/O.
+ * A received provider response is never retried: persistence retries must not
+ * trigger a second potentially billable inference request.
+ */
+/**
+ * A worker lease expiring is an ambiguous provider outcome: the process may have
+ * received a billable response and died before committing it. Never auto-replay
+ * an expired in-flight task; require an explicit owner retry instead.
+ */
+export function resolveWorkDeskLeaseExpiryDisposition(input: {
+  requestedProvider?: "openrouter" | "gemini" | null;
+}) {
+  return {
+    status: "failed" as const,
+    chargeStatus: input.requestedProvider ? "unknown" as const : "not_applicable" as const,
+    retry: false as const,
+  };
+}
+
+export function resolveWorkDeskFailureDisposition(input: {
+  requestedProvider?: "openrouter" | "gemini" | null;
+  providerCompletionReceived: boolean;
+  providerChargeStatus?: WorkDeskChargeStatus;
+  taskId?: string | null;
+  permanent: boolean;
+  attemptCount: number;
+  maxAttempts: number;
+}) {
+  // Both OpenRouter and Gemini explicit connectors are user-funded BYOK routes.
+  // Preserve ambiguous transport outcomes supplied by the adapter as "unknown".
+  const chargeStatus = input.providerChargeStatus
+    ?? (input.requestedProvider
+      ? (input.providerCompletionReceived ? "submitted" : "not_submitted")
+      : "not_applicable");
+  const retry = !input.providerCompletionReceived
+    && !input.taskId
+    && input.requestedProvider !== "gemini"
+    && !input.permanent
+    && input.attemptCount < input.maxAttempts;
+  return { chargeStatus, retry };
+}
+
 function toPublic(row: any, includeResult = false) {
   return {
     id: row.id,
@@ -147,7 +192,7 @@ export async function createWorkDeskTextTask(input: {
     INSERT INTO private.workdesk_text_tasks
       (user_id, conversation_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_charge_status, status, max_attempts)
     VALUES
-      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider === "gemini" ? "not_submitted" : "not_applicable"}, 'queued', 3)
+      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider ? "not_submitted" : "not_applicable"}, 'queued', 3)
     ON CONFLICT (user_id, idempotency_key) DO NOTHING
     RETURNING *
   `);
@@ -224,8 +269,8 @@ export async function cancelWorkDeskTextTask(userId: number, taskId: string) {
     UPDATE private.workdesk_text_tasks
     SET status = 'cancelled',
         cancel_requested_at = now(),
-        provider_charge_status = CASE WHEN requested_provider = 'gemini' AND status = 'running' THEN 'unknown' WHEN requested_provider = 'gemini' THEN 'not_submitted' ELSE provider_charge_status END,
-        error_message = CASE WHEN requested_provider = 'gemini' AND status = 'running' THEN 'provider_charge_status_unknown' ELSE error_message END,
+        provider_charge_status = CASE WHEN requested_provider IS NOT NULL AND status = 'running' THEN 'unknown' WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
+        error_message = CASE WHEN requested_provider IS NOT NULL AND status = 'running' THEN 'provider_charge_status_unknown' ELSE error_message END,
         lease_token = NULL,
         lease_expires_at = NULL,
         next_retry_at = NULL,
@@ -263,7 +308,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
     UPDATE private.workdesk_text_tasks
     SET status = 'queued',
         attempt_count = 0,
-        provider_charge_status = CASE WHEN requested_provider = 'gemini' THEN 'not_submitted' ELSE provider_charge_status END,
+        provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
         provider_consent_at = CASE WHEN requested_provider = 'gemini' THEN now() ELSE provider_consent_at END,
         next_retry_at = NULL,
         lease_token = NULL,
@@ -417,13 +462,14 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
   const recovered = await db.execute(sql`
     WITH expired AS (
       UPDATE private.workdesk_text_tasks
-      SET status = CASE WHEN attempt_count >= max_attempts THEN 'failed' ELSE 'retry_wait' END,
-          next_retry_at = CASE WHEN attempt_count >= max_attempts THEN NULL ELSE now() END,
+      SET status = 'failed',
+          next_retry_at = NULL,
           error_code = 'WORKER_LEASE_EXPIRED',
-          error_message = 'Worker lease expired before a result was committed',
+          error_message = 'Worker lease expired; provider outcome may be unknown. Review before retrying.',
+          provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown' ELSE provider_charge_status END,
           lease_token = NULL,
           lease_expires_at = NULL,
-          completed_at = CASE WHEN attempt_count >= max_attempts THEN now() ELSE NULL END,
+          completed_at = now(),
           updated_at = now()
       WHERE status = 'running'
         AND (${ownerUserId ?? null}::integer IS NULL OR user_id = ${ownerUserId ?? null})
@@ -434,9 +480,13 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     INSERT INTO private.workdesk_text_task_events
       (task_id, user_id, event_type, attempt_count, detail_json)
     SELECT id, user_id,
-      CASE WHEN status = 'failed' THEN 'failed' ELSE 'retry_scheduled' END,
+      'failed',
       attempt_count,
-      jsonb_build_object('errorCode', 'WORKER_LEASE_EXPIRED')
+      jsonb_build_object(
+        'errorCode', 'WORKER_LEASE_EXPIRED',
+        'providerOutcomeUnknown', true,
+        'automaticRetry', false
+      )
     FROM expired
   `);
 
@@ -472,6 +522,9 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
     const claimed = await claimNextTextTask(ownerUserId, taskId);
     if (!claimed) break;
     const { row, leaseToken } = claimed;
+    // Once a provider has returned a response, retrying this task could duplicate
+    // provider spend if the following database transaction fails.
+    let providerCompletionReceived = false;
     try {
       const systemMessage = {
         role: "system" as const,
@@ -534,34 +587,67 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               signal,
             }),
       );
+      providerCompletionReceived = true;
 
-      const saved = await db.execute(sql`
-        UPDATE private.workdesk_text_tasks
-        SET status = 'completed',
-            result_text = ${completion.text},
-            provider = ${completion.provider},
-            model = ${completion.model},
-            usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
-            provider_charge_status = CASE WHEN ${row.requested_provider === "gemini"} THEN 'submitted' ELSE 'not_applicable' END,
-            error_code = NULL,
-            error_message = NULL,
-            lease_token = NULL,
-            lease_expires_at = NULL,
-            next_retry_at = NULL,
-            completed_at = now(),
-            updated_at = now()
-        WHERE id = ${row.id}::uuid
-          AND user_id = ${row.user_id}
-          AND status = 'running'
-          AND lease_token = ${leaseToken}::uuid
-        RETURNING *
-      `);
-      const finalRow = (saved as unknown as any[])[0];
-      if (finalRow) {
-        await syncTaskMessages(db, finalRow);
+      // Commit task completion, transcript messages, provider usage, and audit event
+      // atomically. A partial write must never leave a completed task with a blank
+      // assistant message or a missing usage observation.
+      const finalRow = await db.transaction(async tx => {
+        const saved = await tx.execute(sql`
+          UPDATE private.workdesk_text_tasks
+          SET status = 'completed',
+              result_text = ${completion.text},
+              provider = ${completion.provider},
+              model = ${completion.model},
+              usage_json = ${JSON.stringify({ ...(completion.usage ?? {}), billingScope: row.requested_provider ? "byok" : "platform" })}::jsonb,
+              provider_charge_status = CASE WHEN ${Boolean(row.requested_provider)} THEN 'submitted' ELSE 'not_applicable' END,
+              error_code = NULL,
+              error_message = NULL,
+              lease_token = NULL,
+              lease_expires_at = NULL,
+              next_retry_at = NULL,
+              completed_at = now(),
+              updated_at = now()
+          WHERE id = ${row.id}::uuid
+            AND user_id = ${row.user_id}
+            AND status = 'running'
+            AND lease_token = ${leaseToken}::uuid
+          RETURNING *
+        `);
+        const completedTask = (saved as unknown as any[])[0];
+        if (!completedTask) return null;
+
+        await tx.execute(sql`
+          INSERT INTO private.workdesk_conversation_messages
+            (user_id, conversation_id, task_id, role, content, status, created_at, updated_at)
+          VALUES
+            (${completedTask.user_id}, ${completedTask.conversation_id}::uuid, ${completedTask.id}::uuid,
+             'user', ${completedTask.prompt}, 'completed', ${completedTask.created_at ?? new Date()}, now())
+          ON CONFLICT (task_id, role) DO UPDATE
+            SET content = EXCLUDED.content, updated_at = now()
+        `);
+        await tx.execute(sql`
+          INSERT INTO private.workdesk_conversation_messages
+            (user_id, conversation_id, task_id, role, content, status, provider, model, error_code, usage_json, created_at, updated_at)
+          VALUES
+            (${completedTask.user_id}, ${completedTask.conversation_id}::uuid, ${completedTask.id}::uuid,
+             'assistant', ${completedTask.result_text ?? ""}, 'completed',
+             ${completedTask.provider ?? null}, ${completedTask.model ?? null}, NULL,
+             ${JSON.stringify(completedTask.usage_json ?? {})}::jsonb,
+             ${completedTask.created_at ?? new Date()}, now())
+          ON CONFLICT (task_id, role) DO UPDATE
+            SET content = EXCLUDED.content,
+                status = 'completed',
+                provider = EXCLUDED.provider,
+                model = EXCLUDED.model,
+                error_code = NULL,
+                usage_json = EXCLUDED.usage_json,
+                updated_at = now()
+        `);
+
         const usage = completion.usage ?? null;
         const billingScope = row.requested_provider ? "byok" : "platform";
-        await db.execute(sql`
+        await tx.execute(sql`
           INSERT INTO private.workdesk_usage_events
             (user_id, task_id, provider, model, input_tokens, output_tokens, total_tokens,
              provider_cost_usd, billing_scope, reported, usage_json)
@@ -572,21 +658,27 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
              ${JSON.stringify(usage ?? {})}::jsonb)
           ON CONFLICT (task_id) DO NOTHING
         `);
-        await recordTextTaskEvent(db, {
-          taskId: row.id,
-          userId: row.user_id,
-          eventType: "completed",
-          attemptCount: Number(row.attempt_count),
-        });
-      }
+        await tx.execute(sql`
+          INSERT INTO private.workdesk_text_task_events
+            (task_id, user_id, event_type, attempt_count, detail_json)
+          VALUES
+            (${row.id}::uuid, ${row.user_id}, 'completed', ${Number(row.attempt_count)},
+             ${JSON.stringify({ usageReported: Boolean(usage) })}::jsonb)
+        `);
+        return completedTask;
+      });
     } catch (error) {
       const code = String((error as { code?: string })?.code || "AI_TASK_FAILED").slice(0, 80);
       const permanent = ["BAD_REQUEST", "INVALID_PROMPT", "UNAUTHORIZED", "FORBIDDEN"].includes(code);
-      const chargeStatus = (error as { chargeStatus?: "unknown" | "not_submitted" | "not_applicable" })?.chargeStatus
-        ?? (row.requested_provider === "gemini" ? "not_submitted" : "not_applicable");
-      // Never automatically retry user-funded Gemini requests: an interrupted
-      // provider call may have been accepted and billed even without a response.
-      const retry = !taskId && row.requested_provider !== "gemini" && !permanent && Number(row.attempt_count) < Number(row.max_attempts);
+      const { chargeStatus, retry } = resolveWorkDeskFailureDisposition({
+        requestedProvider: row.requested_provider,
+        providerCompletionReceived,
+        providerChargeStatus: (error as { chargeStatus?: WorkDeskChargeStatus })?.chargeStatus,
+        taskId,
+        permanent,
+        attemptCount: Number(row.attempt_count),
+        maxAttempts: Number(row.max_attempts),
+      });
       const delaySeconds = Math.min(900, 30 * (2 ** Math.max(0, Number(row.attempt_count) - 1)));
       const failed = await db.execute(sql`
         UPDATE private.workdesk_text_tasks

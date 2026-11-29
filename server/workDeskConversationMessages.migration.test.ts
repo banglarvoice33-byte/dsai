@@ -121,6 +121,36 @@ describe.skipIf(!dockerAvailable)("WorkDesk message persistence migration (isola
     expect(result).toBe("true|true|false|false|true|true|false|false");
   });
 
+  it("keeps usage events server-only, owner-linked, and append-only", () => {
+    const result = psql(`
+      SELECT
+        usage_events.relrowsecurity::text,
+        usage_events.relforcerowsecurity::text,
+        has_table_privilege('anon', usage_events.oid, 'SELECT')::text,
+        has_table_privilege('anon', usage_events.oid, 'INSERT')::text,
+        has_table_privilege('anon', usage_events.oid, 'UPDATE')::text,
+        has_table_privilege('anon', usage_events.oid, 'DELETE')::text,
+        has_table_privilege('authenticated', usage_events.oid, 'SELECT')::text,
+        has_table_privilege('authenticated', usage_events.oid, 'INSERT')::text,
+        has_table_privilege('authenticated', usage_events.oid, 'UPDATE')::text,
+        has_table_privilege('authenticated', usage_events.oid, 'DELETE')::text,
+        has_table_privilege('service_role', usage_events.oid, 'SELECT')::text,
+        has_table_privilege('service_role', usage_events.oid, 'INSERT')::text,
+        has_table_privilege('service_role', usage_events.oid, 'UPDATE')::text,
+        has_table_privilege('service_role', usage_events.oid, 'DELETE')::text,
+        EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = usage_events.oid
+            AND conname = 'workdesk_usage_events_task_owner_fk'
+        )::text
+      FROM pg_class AS usage_events
+      INNER JOIN pg_namespace AS ns ON ns.oid = usage_events.relnamespace
+      WHERE ns.nspname = 'private'
+        AND usage_events.relname = 'workdesk_usage_events';
+    `);
+    expect(result).toBe("true|true|false|false|false|false|false|false|false|false|true|true|false|false|true");
+  });
+
   it("rejects a message whose user does not own its conversation and task", () => {
     const result = psql(`
       DO $$

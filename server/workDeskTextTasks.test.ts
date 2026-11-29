@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
 
 const service = readFileSync(new URL("./workDeskTextTasks.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261121150000_dsai_workdesk_persist_edited_results.sql", import.meta.url), "utf8");
@@ -100,5 +101,132 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(panel).toContain('import FileUploadPanel from "@/components/FileUploadPanel"');
     expect(panel).toContain("ফাইল / ছবি যোগ করুন");
     expect(panel).toContain("onOcrText=");
+  });
+});
+
+describe("WorkDesk completion persistence failure safety", () => {
+  it("does not repeat provider execution after a successful provider response when persistence fails", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const workerBody = service.slice(workerStart);
+    expect(workerBody).toContain("let providerCompletionReceived = false");
+    expect(workerBody).toContain("providerCompletionReceived = true");
+    expect(workerBody).toContain("!providerCompletionReceived && !taskId");
+  });
+
+  it("initializes explicit OpenRouter BYOK work as not submitted and marks in-flight cancellation unknown", () => {
+    expect(service).toContain('${input.provider ? "not_submitted" : "not_applicable"}');
+    expect(service).toContain("requested_provider IS NOT NULL AND status = 'running' THEN 'unknown'");
+    expect(service).toContain("requested_provider IS NOT NULL THEN 'not_submitted'");
+  });
+
+  it("records a successful OpenRouter BYOK provider response as submitted if persistence fails", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "submitted", retry: false });
+  });
+
+  it("marks an OpenRouter BYOK transport failure as not submitted only when the adapter proves that state", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "openrouter",
+      providerCompletionReceived: false,
+      providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "unknown", retry: false });
+  });
+
+  it("records a successful BYOK Gemini provider response as submitted even if transcript persistence fails", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const workerBody = service.slice(workerStart);
+    expect(workerBody).toContain('"unknown" | "submitted" | "not_submitted" | "not_applicable"');
+    expect(workerBody).toContain('row.requested_provider === "gemini" ? "submitted" : "not_applicable"');
+  });
+});
+
+describe("WorkDesk provider failure disposition", () => {
+  it("never retries after a provider response, and marks BYOK Gemini as submitted", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: true,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "submitted", retry: false });
+  });
+
+  it("does not retry a Gemini request that failed before a response", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_submitted", retry: false });
+  });
+
+  it("allows bounded retries for transient platform-funded failures before provider completion", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: true });
+  });
+
+  it("does not retry a specific task execution after an uncertain provider failure", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      taskId: "task-123",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: false });
+  });
+
+  it("preserves an explicit provider charge status reported by the adapter", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: "gemini",
+      providerCompletionReceived: false,
+      providerChargeStatus: "unknown",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    }).chargeStatus).toBe("unknown");
+  });
+});
+
+
+describe("WorkDesk expired worker lease safety", () => {
+  it("fails an expired BYOK task with unknown charge status instead of replaying provider I/O", () => {
+    expect(resolveWorkDeskLeaseExpiryDisposition({ requestedProvider: "gemini" })).toEqual({
+      status: "failed",
+      chargeStatus: "unknown",
+      retry: false,
+    });
+  });
+
+  it("requires an explicit retry for expired platform-funded work as well", () => {
+    expect(resolveWorkDeskLeaseExpiryDisposition({ requestedProvider: null })).toEqual({
+      status: "failed",
+      chargeStatus: "not_applicable",
+      retry: false,
+    });
+  });
+
+  it("records expired leases as terminal failures and removes them from the automatic retry queue", () => {
+    const recoveryStart = service.indexOf("const recovered = await db.execute");
+    const recoveryEnd = service.indexOf("let processed = 0", recoveryStart);
+    const recoverySql = service.slice(recoveryStart, recoveryEnd);
+    expect(recoverySql).toContain("SET status = 'failed'");
+    expect(recoverySql).toContain("provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'unknown'");
+    expect(recoverySql).toContain("'automaticRetry', false");
+    expect(recoverySql).not.toContain("THEN 'retry_wait'");
   });
 });
