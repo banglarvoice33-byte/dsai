@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildAIRequestRateLimit, buildCloudflareRequestBody, shouldConsumeSharedProviderQuota } from "./aiProviders";
+import { buildAIRequestRateLimit, buildCloudflareRequestBody, parseOpenRouterFreeModelCatalog, shouldConsumeSharedProviderQuota } from "./aiProviders";
 import { buildAIProviderFallbackOrder, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted } from "./aiProviders";
 
 describe("personal BYOK quota isolation", () => {
@@ -200,6 +200,45 @@ describe("provider model identity", () => {
   });
 });
 
+
+describe("OpenRouter Free model catalogue validation", () => {
+  const model = (overrides: Record<string, unknown> = {}) => ({
+    id: "google/gemma-4-flash:free",
+    name: "Gemma 4 Flash",
+    context_length: 131072,
+    pricing: { prompt: "0", completion: "0" },
+    architecture: {
+      modality: "text->text",
+      input_modalities: ["text"],
+      output_modalities: ["text"],
+    },
+    ...overrides,
+  });
+
+  it("accepts only explicitly zero-priced text models with the :free variant", () => {
+    expect(parseOpenRouterFreeModelCatalog({ data: [model()] })).toEqual([{
+      id: "google/gemma-4-flash:free",
+      name: "Gemma 4 Flash",
+      contextLength: 131072,
+    }]);
+  });
+
+  it("rejects paid, missing-price, non-free and non-text-output models", () => {
+    const paid = model({ id: "anthropic/claude-sonnet", pricing: { prompt: "0.000003", completion: "0.000015" } });
+    const missingPrice = model({ id: "vendor/model:free", pricing: { prompt: "0" } });
+    const nonFree = model({ id: "vendor/model" });
+    const imageOutput = model({
+      id: "vendor/vision:free",
+      architecture: { modality: "text+image->text+image", input_modalities: ["text", "image"], output_modalities: ["text", "image"] },
+    });
+    expect(parseOpenRouterFreeModelCatalog({ data: [paid, missingPrice, nonFree, imageOutput] })).toEqual([]);
+  });
+
+  it("fails closed when the API payload or modality evidence is missing", () => {
+    expect(parseOpenRouterFreeModelCatalog(null)).toEqual([]);
+    expect(parseOpenRouterFreeModelCatalog({ data: [model({ architecture: undefined })] })).toEqual([]);
+  });
+});
 
 describe("AI provider status exposure contract", () => {
   it("keeps the user-facing provider status behind authentication and returns no credential material", async () => {

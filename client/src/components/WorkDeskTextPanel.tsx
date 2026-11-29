@@ -103,12 +103,16 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [filter, setFilter] = useState<"all" | "active" | "completed" | "failed">("all");
   const [search, setSearch] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  // Conversation identity is persisted with every task; changing models does not reset context.
+  const [conversationId, setConversationId] = useState<string | null>(null);
   // Follow the newest server task until the user explicitly selects history.
   const [followLatestTask, setFollowLatestTask] = useState(true);
   const [editedResult, setEditedResult] = useState("");
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini">("auto");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [geminiBillingConsent, setGeminiBillingConsent] = useState(false);
   const [showFiles, setShowFiles] = useState(initialShowFiles);
   const [documentExtractionPending, setDocumentExtractionPending] = useState(false);
@@ -149,6 +153,22 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
+  const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
+    enabled: showAdvanced,
+    retry: false,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const canSelectFreeModel = modelCatalog.data?.platformAvailable === true
+    || (selectedProvider === "openrouter" && personalOpenRouterReady);
+  useEffect(() => {
+    if (selectedModel && (
+      !canSelectFreeModel
+      || (modelCatalog.data && !modelCatalog.data.models.some(model => model.id === selectedModel))
+    )) {
+      setSelectedModel("");
+    }
+  }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
   useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
@@ -167,6 +187,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const create = trpc.workDesk.createTextTask.useMutation({
     onSuccess: async result => {
       setPendingSubmission(null);
+      setConversationId(result.conversationId);
       setPrompt(""); setFollowLatestTask(true); setSelectedTaskId(result.id); setShowCurrentResult(true);
       // Start separately after receiving the task ID. This leaves the UI free
       // to issue Cancel while the provider request is still running.
@@ -375,11 +396,13 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     recognitionRef.current = null;
     setIsListening(false);
     setPrompt("");
+    setConversationId(null);
     setShowCurrentResult(false);
     setFollowLatestTask(false);
     setIsEditingResult(false);
     setShowFiles(false);
     setSelectedProvider("auto");
+    setSelectedModel("");
     setGeminiBillingConsent(false);
     setPendingSubmission(null);
     setEditedResult("");
@@ -411,9 +434,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: cleanPrompt, language, ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}) },
+        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
+      setConversationId(submission.conversationId ?? null);
       setPendingSubmission(submission);
       create.mutate(submission);
     } catch (error) {
@@ -584,7 +608,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {documentExtractionPending && <p role="status" className="mx-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">নথির নিরাপত্তা যাচাই ও লেখা পড়া হচ্ছে। শেষ হলে নির্দেশনায় যোগ হবে; তার আগে পাঠানো বন্ধ থাকবে।</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ed] px-2 pt-3">
-            <details className="min-w-0 flex-1">
+            <details open={showAdvanced} onToggle={event => setShowAdvanced(event.currentTarget.open)} className="min-w-0 flex-1">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full px-3 text-xs font-semibold text-[#52675b] hover:bg-[#f5f7f5] [&::-webkit-details-marker]:hidden">
                 <Sparkles size={15} /> আরও বিকল্প
               </summary>
@@ -592,9 +616,17 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <label className="flex items-center gap-2 text-xs text-[#5e7065]">ভাষা
                   <select value={language} onChange={event => setLanguage(event.target.value as "bn" | "en" | "auto")} className="min-h-10 rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-sm text-[#33463b]"><option value="bn">বাংলা</option><option value="en">English</option><option value="auto">স্বয়ংক্রিয়</option></select>
                 </label>
-                <select aria-label="AI provider" value={selectedProvider} onChange={event => { setSelectedProvider(event.target.value as "auto" | "openrouter" | "gemini"); setGeminiBillingConsent(false); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
+                <select aria-label="AI provider" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini"; setSelectedProvider(next); setGeminiBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
                   <option value="auto">DSAI Free route</option>{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}
                 </select>
+                {selectedProvider !== "gemini" && <label className="flex min-w-0 items-center gap-2 text-xs text-[#5e7065]">মডেল
+                  <select aria-label="OpenRouter Free model" value={selectedModel} disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError} onChange={event => setSelectedModel(event.target.value)} className="min-h-10 min-w-0 max-w-full rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#33463b] disabled:cursor-not-allowed disabled:bg-[#f2f4f2]">
+                    <option value="">স্বয়ংক্রিয় Free routing</option>
+                    {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
+                  </select>
+                </label>}
+                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।</p>}
+                {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
             </details>
@@ -644,7 +676,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {tasks.isLoading ? <div className="col-span-full flex items-center gap-2 py-8 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কাজ লোড হচ্ছে…</div>
             : tasks.isError ? <div className="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">কাজের তালিকা পাওয়া যায়নি। <Button variant="outline" size="sm" onClick={() => void tasks.refetch()}>আবার চেষ্টা</Button></div>
             : filteredTasks.length ? filteredTasks.map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
-                <button type="button" onClick={() => { setFollowLatestTask(false); setSelectedTaskId(task.id); setShowCurrentResult(true); }} className="w-full text-left">
+                <button type="button" onClick={() => { setFollowLatestTask(false); setConversationId(task.conversationId); setSelectedTaskId(task.id); setShowCurrentResult(true); }} className="w-full text-left">
                   <div className="flex items-center justify-between gap-3"><span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[task.status] ?? statusTone.cancelled)}>{statusLabel[task.status] ?? "অবস্থা জানা যাচ্ছে না"}</span><span className="text-xs text-[#75847a]">{formatDate(task.createdAt)}</span></div>
                   <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-base leading-7 text-[#34473a]">{task.prompt || "নির্দেশনা"}</p>
                   {task.editedResult && <div className="mt-3 text-xs font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />সম্পাদনা সংরক্ষিত</div>}

@@ -13,7 +13,7 @@ import { buildMediaJobPlan } from "@shared/mediaJobContract";
 import { buildGuestDemo } from "./guestDemo";
 import { composeMultilingualLead } from "./multilingualLead";
 import { multilingualLeadInputSchema } from "@shared/multilingualLead";
-import { getAIProviderStatus, getImageGenerationAdminStatus, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
+import { getAIProviderStatus, getImageGenerationAdminStatus, getOpenRouterFreeModels, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { runBengaliProviderSmokeBenchmark } from "./bengaliProviderBenchmark";
 import { aiConversationHistorySchema } from "./aiAssistantHistory";
 import { cancelDocumentTask, createDocumentTask, getDocumentTask, listDocumentTasks, processOwnDocumentTasks, retryDocumentTask } from "./workDeskTasks";
@@ -23,6 +23,7 @@ import { TRPCError } from "@trpc/server";
 import { getAdminOperationsSnapshot } from "./adminOperations";
 import { USER_CONNECTOR_PROVIDERS, connectUserConnector, disconnectUserConnector, listUserConnectors, testUserConnector } from "./userConnectors";
 import { getOptionalUserOpenRouterKey } from "./aiAssistant";
+import { getCapabilitySnapshot } from "./capabilityRegistry";
 
 const interestSchema = z.enum(["access", "creative", "both"]);
 const workflowSchema = z.enum(["document", "government", "healthcare", "jobs", "legal", "billing"]);
@@ -48,6 +49,10 @@ function normalizeSearchTerm(term: string) {
 }
 
 export const appRouter = router({
+  capabilities: router({
+    // Configured means the required switches/credentials exist; it never means runtime acceptance passed.
+    snapshot: protectedProcedure.query(() => getCapabilitySnapshot()),
+  }),
   aiProviders: router({
     status: adminProcedure.query(() => getAIProviderStatus()),
     test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
@@ -331,17 +336,23 @@ export const appRouter = router({
     published: publicProcedure.query(() => listPublishedChangelog()),
   }),
   workDesk: router({
+    openRouterFreeModels: protectedProcedure.query(async () => {
+      const [models, status] = await Promise.all([getOpenRouterFreeModels(), getAIProviderStatus()]);
+      return { models, platformAvailable: status.openrouter.enabled };
+    }),
     textTasks: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(50).default(30) }).optional())
       .query(({ ctx, input }) => listWorkDeskTextTasks(ctx.user.id, input?.limit ?? 30)),
     createTextTask: protectedProcedure
-      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini"]).optional(), providerConsent: z.boolean().optional() }).superRefine((input, context) => { if (input.provider === "gemini" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Gemini provider billing consent is required." }); }))
+      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini"]).optional(), providerConsent: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider === "gemini" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Gemini provider billing consent is required." }); if (input.provider === "gemini" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
       .mutation(async ({ ctx, input }) => {
         try { return await createWorkDeskTextTask({ ...input, userId: ctx.user.id }); }
         catch (error) {
           const code = (error as { code?: string }).code;
           if (code === "CONFLICT") throw new TRPCError({ code: "CONFLICT", message: "এই request key আগে ভিন্ন লেখার জন্য ব্যবহৃত হয়েছে।" });
           if (code === "BAD_REQUEST") throw new TRPCError({ code: "BAD_REQUEST", message: "লেখাটি ৩ থেকে ১২,০০০ অক্ষরের মধ্যে দিন।" });
+          if (code === "MODEL_NOT_ALLOWED") throw new TRPCError({ code: "BAD_REQUEST", message: "নির্বাচিত মডেলটি যাচাইকৃত OpenRouter Free তালিকায় নেই। তালিকা থেকে আবার নির্বাচন করুন।" });
+          if (code === "OPENROUTER_CATALOG_UNAVAILABLE") throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Free model তালিকা যাচাই করা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।" });
           throw error;
         }
       }),

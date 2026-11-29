@@ -134,6 +134,125 @@ async function consumeAIRequest(identity: string, personalByok = false): Promise
     }
   }
 }
+export type OpenRouterFreeModel = {
+  id: string;
+  name: string;
+  contextLength: number | null;
+};
+
+/**
+ * Accept only explicit :free text-in/text-out models whose input and output
+ * token prices are both exactly zero. Missing pricing or modality metadata
+ * fails closed; a model's marketing label is never treated as proof of cost.
+ */
+export function parseOpenRouterFreeModelCatalog(payload: unknown): OpenRouterFreeModel[] {
+  if (!payload || typeof payload !== "object" || !Array.isArray((payload as { data?: unknown }).data)) return [];
+  const rows = (payload as { data: unknown[] }).data;
+  const models: OpenRouterFreeModel[] = [];
+  for (const value of rows) {
+    if (!value || typeof value !== "object") continue;
+    const row = value as {
+      id?: unknown;
+      name?: unknown;
+      context_length?: unknown;
+      pricing?: { prompt?: unknown; completion?: unknown };
+      architecture?: { modality?: unknown; input_modalities?: unknown; output_modalities?: unknown };
+    };
+    if (typeof row.id !== "string" || row.id.length > 160 || !row.id.endsWith(":free")) continue;
+    const price = (item: unknown) => {
+      if (typeof item === "number") return item;
+      if (typeof item === "string" && item.trim()) return Number(item);
+      return Number.NaN;
+    };
+    if (price(row.pricing?.prompt) !== 0 || price(row.pricing?.completion) !== 0) continue;
+
+    const architecture = row.architecture;
+    const modality = typeof architecture?.modality === "string" ? architecture.modality : "";
+    const input = Array.isArray(architecture?.input_modalities) ? architecture.input_modalities : [];
+    const output = Array.isArray(architecture?.output_modalities) ? architecture.output_modalities : [];
+    const modalityParts = modality.split("->");
+    const hasTextInput = input.includes("text") || modalityParts[0]?.split("+").includes("text") === true;
+    // WorkDesk's current composer is text-only; reject image/audio/video output models.
+    const hasTextOutput = output.length > 0
+      ? output.length === 1 && output[0] === "text"
+      : modalityParts[1] === "text";
+    if (!hasTextInput || !hasTextOutput) continue;
+
+    const name = typeof row.name === "string" && row.name.trim() ? row.name.trim().slice(0, 120) : row.id;
+    const contextLength = Number.isSafeInteger(row.context_length) && Number(row.context_length) > 0
+      ? Number(row.context_length)
+      : null;
+    models.push({ id: row.id, name, contextLength });
+  }
+  return models.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+let openRouterFreeModelCache: { expiresAt: number; models: OpenRouterFreeModel[] } | null = null;
+let openRouterFreeModelRequest: Promise<OpenRouterFreeModel[]> | null = null;
+
+/** Public OpenRouter catalogue; short cache prevents per-render upstream requests. */
+export async function getOpenRouterFreeModels(): Promise<OpenRouterFreeModel[]> {
+  if (openRouterFreeModelCache && openRouterFreeModelCache.expiresAt > Date.now()) {
+    return openRouterFreeModelCache.models;
+  }
+  if (openRouterFreeModelRequest) return openRouterFreeModelRequest;
+
+  openRouterFreeModelRequest = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(new Error("openrouter_catalog_timeout")), 5_000);
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/models", {
+        method: "GET",
+        headers: { accept: "application/json" },
+        redirect: "error",
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw Object.assign(new Error("openrouter_catalog_unavailable"), {
+          code: "OPENROUTER_CATALOG_UNAVAILABLE",
+          status: 503,
+        });
+      }
+      const payload = await readBoundedProviderJson(response, 2_000_000);
+      const models = parseOpenRouterFreeModelCatalog(payload);
+      if (models.length === 0) {
+        throw Object.assign(new Error("openrouter_free_catalog_empty"), {
+          code: "OPENROUTER_CATALOG_UNAVAILABLE",
+          status: 503,
+        });
+      }
+      openRouterFreeModelCache = { expiresAt: Date.now() + 5 * 60_000, models };
+      return models;
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw Object.assign(new Error("openrouter_catalog_timeout"), {
+          code: "OPENROUTER_CATALOG_UNAVAILABLE",
+          status: 503,
+        });
+      }
+      if (typeof error === "object" && error !== null
+        && "code" in error && (error as { code?: string }).code === "OPENROUTER_CATALOG_UNAVAILABLE") {
+        throw error;
+      }
+      // Do not forward upstream payloads or parser details through tRPC errors.
+      throw Object.assign(new Error("openrouter_catalog_unavailable"), {
+        code: "OPENROUTER_CATALOG_UNAVAILABLE",
+        status: 503,
+      });
+    } finally {
+      clearTimeout(timeout);
+      openRouterFreeModelRequest = null;
+    }
+  })();
+  return openRouterFreeModelRequest;
+}
+
+export async function isOpenRouterFreeModelAllowed(modelId: string): Promise<boolean> {
+  if (!modelId || modelId.length > 160 || !modelId.endsWith(":free")) return false;
+  const models = await getOpenRouterFreeModels();
+  return models.some(model => model.id === modelId);
+}
+
 export async function getAIProviderStatus() {
   const result = {} as Record<AIProvider, { configured: boolean; enabled: boolean; model: string }>;
   for (const provider of Object.keys(SECRET_NAMES) as AIProvider[]) {
@@ -174,6 +293,8 @@ export function throwIfRequestAborted(signal?: AbortSignal): void {
 }
 export type AICompletionInput = {
   provider: AIProvider;
+  /** Exact, server-catalogue-validated OpenRouter :free model ID. */
+  model?: string;
   messages: AIMessage[];
   maxTokens?: number;
   requestIdentity?: string;
@@ -241,6 +362,13 @@ export function shouldConsumeSharedProviderQuota(provider: AIProvider, hasUserKe
 export async function runAIProvider(input: AICompletionInput, options: { skipRateLimit?: boolean } = {}) {
   throwIfRequestAborted(input.signal);
   if (process.env.AI_PROVIDERS_ENABLED !== "true") throw Object.assign(new Error("ai_providers_disabled"), { code: "AI_PROVIDERS_DISABLED", status: 503 });
+  if (input.model && input.provider !== "openrouter") {
+    throw Object.assign(new Error("model_selection_requires_openrouter"), { code: "MODEL_NOT_ALLOWED", status: 400 });
+  }
+  // A client-supplied model ID is never trusted; validate it before quota/network work.
+  if (input.model && !(await isOpenRouterFreeModelAllowed(input.model))) {
+    throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED", status: 400 });
+  }
   const personalGemini = Boolean(input.apiKeyOverride && input.provider === "gemini");
   if (input.apiKeyOverride && input.provider !== "openrouter" && !personalGemini) throw Object.assign(new Error("personal_connector_provider_not_allowed"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   // A personal Gemini key is an explicit user-funded route, not a DSAI free-provider route.
@@ -262,7 +390,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   // BYOK Gemini model selection is server-controlled and constrained to an explicit allowlist.
   const byokGeminiModels = new Set((process.env.BYOK_GEMINI_MODELS || "gemini-3.8-flash,gemini-3.5-flash-lite").split(",").map(value => value.trim()).filter(Boolean));
   const byokGeminiModel = process.env.BYOK_GEMINI_MODEL || "gemini-3.8-flash";
-  const model = personalGemini
+  const model = input.provider === "openrouter" && input.model ? input.model : personalGemini
     ? byokGeminiModel
     : input.apiKeyOverride
       ? "openrouter/free"
