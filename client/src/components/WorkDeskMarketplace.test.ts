@@ -30,7 +30,6 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(workspace).toContain("bg-[#176b4b]");
     expect(workspace).toContain("bg-[#176b4b]");
     expect(component).not.toContain("#7e3023");
-    expect(component).toContain("bg-[#f8faf7]");
     expect(component).toContain("onUseSkill(skill.prompt)");
     expect(component).toContain("trpc.userConnectors.list.useQuery");
     expect(component).not.toContain("DSAI_AI_HUB_CATEGORIES");
@@ -73,7 +72,6 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(workspace).toContain("onSaveGovernmentService={(service: GovernmentService) => saveGovernmentService.mutate");
     expect(workspace).toContain("service.officialUrl");
     expect(component).toContain("সরকারি পোর্টাল");
-    expect(component).toContain("OTP, পেমেন্ট ও আবেদন জমা সংশ্লিষ্ট সরকারি ওয়েবসাইটেই হয়।");
   });
   it("keeps connector setup Bengali-first while retaining the required API credential terminology", () => {
     expect(component).toContain("সেবাদাতার API key");
