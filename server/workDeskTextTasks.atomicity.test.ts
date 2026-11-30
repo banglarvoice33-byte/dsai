@@ -63,7 +63,8 @@ describe("WorkDesk completion atomicity contract", () => {
     expect(worker).toContain("providerCompletionReceived = true");
     expect(catchBody).toContain("providerCompletionReceived,");
     expect(service).toContain("const retry = !input.providerCompletionReceived");
-    expect(service).toContain("&& !input.taskId");
+    expect(service).toContain("input.providerRequestStarted === false || chargeStatus === \"not_submitted\"");
+    expect(service).not.toContain("&& !input.taskId");
   });
 
   it("does not report provider cost or token counts as zero when the provider omitted them", () => {
