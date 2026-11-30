@@ -174,6 +174,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       setSelectedModel("");
     }
   }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
+  const canUseFreeRoute = selectedProvider === "auto"; // TODO: replace with real free-route availability check
   useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
@@ -947,7 +948,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   }} className="w-full text-left">
                     <div className="flex items-center gap-2">
                       {conversation.pinnedAt && <span className="rounded-full bg-[#eaf4ee] px-2 py-0.5 text-[10px] font-semibold text-[#176b4b]">পিন</span>}
-                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation[conversation.id] ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">{latestTaskTitleByConversation[conversation.id]}</span> : null}</p>
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation.get(conversation.id) ?? '' ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">{latestTaskTitleByConversation.get(conversation.id) ?? ''}</span> : null}</p>
                       <span className="text-[10px] text-[#839087]">{Number(conversation.messageCount ?? 0).toLocaleString("bn-BD")} বার্তা</span>
                     </div>
                     {conversation.lastMessagePreview && <p className="mt-2 line-clamp-2 break-words text-xs leading-5 text-[#718078]">{conversation.lastMessagePreview}</p>}
