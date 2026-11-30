@@ -174,7 +174,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       setSelectedModel("");
     }
   }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
-  const canUseFreeRoute = selectedProvider === "auto"; // TODO: replace with real free-route availability check
+  const canUseFreeRoute = modelCatalog.data?.platformAvailable === true;
   useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
