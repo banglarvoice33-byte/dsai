@@ -58,10 +58,13 @@ export function resolveWorkDeskFailureDisposition(input: {
       : "not_applicable");
   // An ambiguous BYOK transport outcome is not proof of non-submission. Retry
   // only when the adapter or local control flow proves that no request was sent.
+  // Task IDs are always present for durable worker executions. Retry eligibility
+  // must depend on provider evidence, never on whether this is a persisted task.
+  // "not_submitted" is also safe when the adapter can prove no upstream request
+  // was accepted; unknown outcomes are deliberately never replayed.
   const retry = !input.providerCompletionReceived
-    && !input.taskId
+    && (input.providerRequestStarted === false || chargeStatus === "not_submitted")
     && input.requestedProvider !== "gemini"
-    && (!input.requestedProvider || chargeStatus === "not_submitted")
     && !input.permanent
     && input.attemptCount < input.maxAttempts;
   return { chargeStatus, retry };
@@ -577,6 +580,12 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       const previousTurns = (previousRows as unknown as Array<{ prompt: string; result_text: string }>).reverse();
       const contextMessages = buildWorkDeskConversationContext(previousTurns, 4_000, 4);
       const messages = [systemMessage, ...contextMessages, { role: "user" as const, content: row.prompt }];
+      // Resolve BYOK credentials before marking provider I/O as started. A missing,
+      // revoked, or unreadable connector key is a local preflight failure and is
+      // therefore safe to retry without risking a duplicate upstream charge.
+      const connectorApiKey = row.requested_provider === "openrouter" || row.requested_provider === "gemini"
+        ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider)
+        : undefined;
       providerRequestStarted = true;
       const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
         row.requested_model
@@ -586,9 +595,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               messages,
               maxTokens: 1800,
               requestIdentity: String(row.user_id),
-              apiKeyOverride: row.requested_provider === "openrouter"
-                ? await getUserWorkDeskConnectorKey(Number(row.user_id), "openrouter")
-                : undefined,
+              apiKeyOverride: row.requested_provider === "openrouter" ? connectorApiKey : undefined,
               signal,
             })
           : row.requested_provider === "openrouter"
@@ -597,7 +604,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               messages,
               maxTokens: 1800,
               requestIdentity: String(row.user_id),
-              apiKeyOverride: await getUserWorkDeskConnectorKey(Number(row.user_id), "openrouter"),
+              apiKeyOverride: connectorApiKey,
               signal,
             })
           : row.requested_provider === "gemini"
@@ -606,7 +613,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
                 messages,
                 maxTokens: 1800,
                 requestIdentity: String(row.user_id),
-                apiKeyOverride: await getUserWorkDeskConnectorKey(Number(row.user_id), "gemini"),
+                apiKeyOverride: connectorApiKey,
                 signal,
               })
           : runAIProviderWithFallback({
