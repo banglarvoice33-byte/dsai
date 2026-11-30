@@ -146,6 +146,7 @@ describe("WorkDesk completion persistence failure safety", () => {
       requestedProvider: "openrouter",
       providerCompletionReceived: false,
       providerRequestStarted: false,
+      taskId: "task-123",
       permanent: false,
       attemptCount: 1,
       maxAttempts: 3,
@@ -193,17 +194,31 @@ describe("WorkDesk provider failure disposition", () => {
     })).toEqual({ chargeStatus: "unknown", retry: false });
   });
 
-  it("allows bounded retries for transient platform-funded failures before provider completion", () => {
+  it("allows bounded retries for platform-funded failures proven to occur before provider I/O", () => {
     expect(resolveWorkDeskFailureDisposition({
       requestedProvider: null,
       providerCompletionReceived: false,
+      providerRequestStarted: false,
+      taskId: "task-123",
       permanent: false,
       attemptCount: 1,
       maxAttempts: 3,
     })).toEqual({ chargeStatus: "not_applicable", retry: true });
   });
 
-  it("does not retry a specific task execution after an uncertain provider failure", () => {
+  it("does not retry a durable task after provider I/O has started and its outcome is uncertain", () => {
+    expect(resolveWorkDeskFailureDisposition({
+      requestedProvider: null,
+      providerCompletionReceived: false,
+      providerRequestStarted: true,
+      taskId: "task-123",
+      permanent: false,
+      attemptCount: 1,
+      maxAttempts: 3,
+    })).toEqual({ chargeStatus: "not_applicable", retry: false });
+  });
+
+  it("does not retry when provider start evidence is missing", () => {
     expect(resolveWorkDeskFailureDisposition({
       requestedProvider: null,
       providerCompletionReceived: false,
