@@ -67,6 +67,16 @@ describe("WorkDesk completion atomicity contract", () => {
     expect(service).not.toContain("&& !input.taskId");
   });
 
+  it("resolves BYOK credentials before marking provider I/O as started", () => {
+    const workerStart = service.indexOf("export async function runWorkDeskTextTaskBatch");
+    const worker = service.slice(workerStart);
+    const keyLookup = worker.indexOf("await getUserWorkDeskConnectorKey");
+    const providerStart = worker.indexOf("providerRequestStarted = true");
+    expect(keyLookup).toBeGreaterThanOrEqual(0);
+    expect(providerStart).toBeGreaterThan(keyLookup);
+    expect(worker).toContain("apiKeyOverride: connectorApiKey");
+  });
+
   it("does not report provider cost or token counts as zero when the provider omitted them", () => {
     const transaction = completionTransactionSource();
     expect(transaction).toContain("${usage?.inputTokens ?? null}");
