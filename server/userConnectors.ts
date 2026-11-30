@@ -86,6 +86,29 @@ function getEncryptionKey(keyId = activeEncryptionKeyId()): Buffer {
   return key;
 }
 
+export type UserConnectorAuditAction = "add" | "validate" | "rotate" | "disconnect" | "test";
+
+/**
+ * Append-only audit trail for connector key lifecycle events.
+ * Never receives or stores plaintext key material.
+ */
+export async function logConnectorAudit(
+  userId: number,
+  provider: UserConnectorProvider | null,
+  action: UserConnectorAuditAction,
+  metadata: Record<string, unknown> = {},
+) {
+  try {
+    await getSql()`
+      insert into private.user_connector_audit_log (user_id, provider, action, metadata, created_at)
+      values (${userId}, ${provider}, ${action}, ${JSON.stringify(metadata)}::jsonb, now())
+    `;
+  } catch (error) {
+    // Audit must never break the user flow; surface via server logs only.
+    console.error("connector audit write failed", error instanceof Error ? error.message : "unknown");
+  }
+}
+
 export type ConnectorOwner = { userId: number; provider: UserConnectorProvider };
 type EncryptedConnectorSecret = { ciphertext: string; nonce: string; authTag: string; version?: 1 | 2; keyId?: string };
 
@@ -285,11 +308,13 @@ export async function connectUserConnector(
   const apiKey = input.apiKey.trim();
   const verification = await verifyConnectorCredential(input.provider, apiKey);
   if (!verification.ok) {
+    await logConnectorAudit(userId, input.provider, "validate", { ok: false, reason: verification.code });
     throw Object.assign(new Error(verification.message), {
       code: "CONNECTOR_VERIFICATION_FAILED",
       reason: verification.code,
     });
   }
+  await logConnectorAudit(userId, input.provider, "validate", { ok: true });
   const encryptionKey = getEncryptionKey();
   let encrypted: ReturnType<typeof encryptConnectorSecret>;
   try { encrypted = encryptConnectorSecret({ apiKey }, encryptionKey, { userId, provider: input.provider }); }
@@ -314,6 +339,7 @@ export async function connectUserConnector(
       last_error_code = null,
       updated_at = now()
   `;
+  await logConnectorAudit(userId, input.provider, "add", { keyVersion: encrypted.version ?? 1 });
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
 }
 
@@ -371,7 +397,9 @@ export async function disconnectUserConnector(userId: number, provider: UserConn
     where user_id = ${userId} and provider = ${provider}
     returning provider
   `;
-  return { provider, disconnected: result.length > 0 };
+  const disconnected = result.length > 0;
+  if (disconnected) await logConnectorAudit(userId, provider, "disconnect", {});
+  return { provider, disconnected };
 }
 
 /**

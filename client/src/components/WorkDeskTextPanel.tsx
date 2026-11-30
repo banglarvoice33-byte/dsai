@@ -291,6 +291,14 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
   const completedCount = allTasks.filter(task => task.status === "completed").length;
   const failedCount = allTasks.filter(task => task.status === "failed").length;
+  const latestTaskTitleByConversation = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const task of allTasks) {
+      if (!task.conversationId || map.has(task.conversationId)) continue;
+      map.set(task.conversationId, task.prompt ? task.prompt.slice(0, 60) : "নির্দেশনা");
+    }
+    return map;
+  }, [allTasks]);
   const filteredTasks = useMemo(() => allTasks.filter(task => {
     const matchesFilter = filter === "all" ||
       (filter === "active" && ["queued", "running", "retry_wait"].includes(task.status)) ||
@@ -582,13 +590,15 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {Number(usage.data.summary.requestCount ?? 0) > 0 ? (
             <>
               <div><p className="text-[11px] text-[#718078]">সম্পন্ন AI inference</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{Number(usage.data.summary.requestCount).toLocaleString("bn-BD")}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {Number(usage.data.summary.platformRequestCount ?? 0).toLocaleString("bn-BD")} · আপনার API: {Number(usage.data.summary.byokRequestCount ?? 0).toLocaleString("bn-BD")}</p></div>
+              <div><p className="text-[11px] text-[#718078]">অপেক্ষমাণ / অনিশ্চিত</p><p className="mt-1 text-lg font-semibold text-amber-700">{Number(usage.data.summary.pendingCount ?? 0).toLocaleString("bn-BD")}</p><p className="mt-1 text-[10px] text-[#839087]">চলমান বা provider report-এর অপেক্ষায় থাকা অনুরোধ</p></div>
+              <div><p className="text-[11px] text-[#718078]">ব্যর্থ</p><p className="mt-1 text-lg font-semibold text-rose-700">{Number(usage.data.summary.failedCount ?? 0).toLocaleString("bn-BD")}</p><p className="mt-1 text-[10px] text-[#839087]">সম্পন্ন হয়নি; কাজের তালিকা থেকে আবার চেষ্টা করা যাবে</p></div>
               <div><p className="text-[11px] text-[#718078]">রিপোর্ট পাওয়া টোকেন</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatTokenCount(usage.data.summary.reportedTotalTokens) ?? "তথ্য পাওয়া যায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">DSAI: {formatTokenCount(usage.data.summary.platformReportedTokens) ?? "—"} · BYOK: {formatTokenCount(usage.data.summary.byokReportedTokens) ?? "—"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.reportedUsageCount ?? 0).toLocaleString("bn-BD")} / {Number(usage.data.summary.requestCount).toLocaleString("bn-BD")} inference-এ usage report</p></div>
               <div><p className="text-[11px] text-[#718078]">DSAI সংযোগের রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.platformProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.platformCostReportedCount ?? 0).toLocaleString("bn-BD")}টি খরচ-রিপোর্ট · DSAI provider expenditure; আপনার বিল নয়</p></div>
               <div><p className="text-[11px] text-[#718078]">আপনার API (BYOK) রিপোর্ট করা খরচ</p><p className="mt-1 text-lg font-semibold text-[#263c30]">{formatProviderCost(usage.data.summary.byokProviderCostUsd) ?? "প্রদানকারী খরচ জানায়নি"}</p><p className="mt-1 text-[10px] text-[#839087]">{Number(usage.data.summary.byokCostReportedCount ?? 0).toLocaleString("bn-BD")}টি খরচ-রিপোর্ট · provider-এর হিসাব; আপনার invoice নয়</p></div>
             </>
           ) : (
             <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-dashed border-[#dce7df] bg-white px-4 py-5 text-center text-xs leading-5 text-[#718078]">
-              এই সময়সীমায় কোনো সম্পন্ন inference record নেই। কাজ সম্পন্ন হলে provider-এর রিপোর্ট করা token ও খরচ এখানে দেখা যাবে।
+              {Number(usage.data.summary.pendingCount ?? 0) + Number(usage.data.summary.failedCount ?? 0) > 0 ? <>এই সময়সীমায় কোনো সম্পন্ন inference record নেই। এখন {Number(usage.data.summary.pendingCount ?? 0).toLocaleString("bn-BD")}টি অনুরোধ অপেক্ষমাণ এবং {Number(usage.data.summary.failedCount ?? 0).toLocaleString("bn-BD")}টি ব্যর্থ — উপরের কাউন্টার ও কাজের তালিকা দেখুন।</> : <>এই সময়সীমায় কোনো সম্পন্ন inference record নেই। কাজ সম্পন্ন হলে provider-এর রিপোর্ট করা token ও খরচ এখানে দেখা যাবে।</>}
             </p>
           )}
           <p className="sm:col-span-2 lg:col-span-4 text-[10px] leading-5 text-[#839087]">রিপোর্ট করা inference cost পূর্ণ invoice, tax বা তৃতীয় পক্ষের fee-এর বিকল্প নয়। provider কোনো metric না দিলে সেটি অনুপস্থিতই থাকবে।</p>
@@ -674,18 +684,26 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <span>{message.role === "user" ? "আপনি" : "DSAI"}</span>
                   <span>{message.status === "completed" ? "সম্পন্ন" : message.status === "failed" ? "ব্যর্থ" : message.status === "cancelled" ? "বাতিল" : "উত্তর তৈরি হচ্ছে"}</span>
                 </div>
-                {message.role === "assistant" && message.content ? (
+                {message.role === "assistant" && message.status === "failed" ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm leading-6 text-rose-800">
+                    দুঃখিত — উত্তর তৈরি করা যায়নি। সাময়িক সমস্যা হতে পারে।
+                    {message.taskId && allTasks.some(task => task.id === message.taskId) && (
+                      <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { const tid = message.taskId!; retry.mutate({ taskId: tid }); }} disabled={retry.isPending}>
+                        <RotateCcw className="mr-1 h-3 w-3" /> আবার চেষ্টা করুন
+                      </Button>
+                    )}
+                  </div>
+                ) : message.role === "assistant" && message.content ? (
                   <div className="prose prose-sm max-w-none break-words text-[#263c30] sm:prose-base"><Streamdown>{message.content}</Streamdown></div>
                 ) : message.role === "user" ? (
                   <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>
-                ) : message.status === "failed" ? (
-                  <p className="text-sm leading-7 text-rose-700">উত্তর তৈরি করা যায়নি। সাম্প্রতিক কাজ থেকে আবার চেষ্টা করুন।</p>
                 ) : message.status === "cancelled" ? (
                   <p className="text-sm leading-7 text-[#778278]">এই অনুরোধটি বাতিল করা হয়েছে।</p>
                 ) : (
                   <p className="flex items-center gap-2 text-sm text-[#718078]"><Loader2 className="h-4 w-4 animate-spin" /> উত্তর প্রস্তুত হচ্ছে…</p>
                 )}
-                {message.role === "assistant" && (message.provider || message.model) && (
+                {message.role === "assistant" && message.status !== "completed" && (message.provider || message.model) && !message.provider && !message.model && null}
+                {message.role === "assistant" && message.status === "completed" && (message.provider || message.model) && (
                   <p className="mt-3 border-t border-[#e5ebe5] pt-2 text-[10px] text-[#839087]">
                     {[message.provider, message.model].filter(Boolean).join(" · ")}
                   </p>
@@ -817,7 +835,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
               <Mic size={22} />
             </button>
-            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#176b4b] text-white shadow-sm transition hover:bg-[#10563b]">
+            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
               <Activity size={22} />
             </button>
           </div>
@@ -847,7 +865,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <select value={language} onChange={event => setLanguage(event.target.value as "bn" | "en" | "auto")} className="min-h-10 rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-sm text-[#33463b]"><option value="bn">বাংলা</option><option value="en">English</option><option value="auto">স্বয়ংক্রিয়</option></select>
                 </label>
                 <select aria-label="AI provider" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini"; setSelectedProvider(next); setGeminiBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
-                  <option value="auto">DSAI Free route</option>{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}
+                  {canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter Key Required</option>}{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}
                 </select>
                 {selectedProvider !== "gemini" && <label className="flex min-w-0 items-center gap-2 text-xs text-[#5e7065]">মডেল
                   <select aria-label="OpenRouter Free model" value={selectedModel} disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError} onChange={event => setSelectedModel(event.target.value)} className="min-h-10 min-w-0 max-w-full rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#33463b] disabled:cursor-not-allowed disabled:bg-[#f2f4f2]">
@@ -855,7 +873,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                     {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
                   </select>
                 </label>}
-                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।</p>}
+                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">{canUseFreeRoute ? "নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।" : "নিজের OpenRouter key যুক্ত করুন — এখন কোনো free route সক্রিয় নেই, তাই নির্দেশনা পাঠানো যাবে না।"}</p>}
                 {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
@@ -894,8 +912,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">কথোপকথনের ইতিহাস</h2>
-            <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন ও উত্তরের তালিকা</p>
+            <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">ইতিহাস</h2>
+            <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন, উত্তর ও কাজের তালিকা</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
@@ -929,7 +947,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   }} className="w-full text-left">
                     <div className="flex items-center gap-2">
                       {conversation.pinnedAt && <span className="rounded-full bg-[#eaf4ee] px-2 py-0.5 text-[10px] font-semibold text-[#176b4b]">পিন</span>}
-                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}</p>
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation[conversation.id] ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">{latestTaskTitleByConversation[conversation.id]}</span> : null}</p>
                       <span className="text-[10px] text-[#839087]">{Number(conversation.messageCount ?? 0).toLocaleString("bn-BD")} বার্তা</span>
                     </div>
                     {conversation.lastMessagePreview && <p className="mt-2 line-clamp-2 break-words text-xs leading-5 text-[#718078]">{conversation.lastMessagePreview}</p>}

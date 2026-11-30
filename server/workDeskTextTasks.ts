@@ -517,7 +517,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
   `);
 
   // Reconcile transcript state after lease recovery; a crashed worker must not leave
-  // an assistant bubble showing "running" forever.
+  // an assistant bubble showing "running" forever. Failed messages are stripped of
+  // partial content so the client renders an error-only bubble.
   await db.execute(sql`
     UPDATE private.workdesk_conversation_messages AS message
     SET status = CASE task.status
@@ -527,6 +528,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           WHEN 'cancelled' THEN 'cancelled'
           ELSE 'queued'
         END,
+        content = CASE WHEN task.status = 'failed' THEN '' ELSE message.content END,
         error_code = task.error_code,
         updated_at = now()
     FROM private.workdesk_text_tasks AS task
@@ -731,9 +733,12 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       `);
       const state = (failed as unknown as any[])[0];
       if (state) {
+        // A failed assistant message must never carry partial provider output:
+        // the client renders status 'failed' as an error-only bubble.
         await db.execute(sql`
           UPDATE private.workdesk_conversation_messages
           SET status = ${messageStatusFromTaskStatus(state.status)},
+              content = '',
               error_code = ${code},
               updated_at = now()
           WHERE user_id = ${row.user_id}
