@@ -372,7 +372,7 @@ export async function connectUserConnector(
 }
 
 export async function testUserConnector(userId: number, provider: UserConnectorProvider) {
-  // Legacy paid credentials may be disconnected, but never tested or used.
+  // Connector testing is metadata-only: it validates owner-owned keys without sending a generation request.
   assertConnectorAllowedForWorkDesk(provider);
   await consumeConnectorAttempt(userId);
   const rows = await getSql()<
