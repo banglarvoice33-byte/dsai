@@ -323,7 +323,7 @@ export function isProviderAllowedInFreeOnlyMode(
   cloudflareFreeQuotaConfirmed = CLOUDFLARE_FREE_QUOTA_CONFIRMED,
   geminiFreeQuotaConfirmed = GEMINI_FREE_QUOTA_CONFIRMED,
 ): boolean {
-  if (provider === "openai" || provider === "anthropic") return false;
+  if (provider === "openai" || provider === "anthropic" || provider === "groq") return false;
   return !freeOnlyMode
     || provider === "openrouter"
     || (provider === "cloudflare" && cloudflareFreeQuotaConfirmed)
