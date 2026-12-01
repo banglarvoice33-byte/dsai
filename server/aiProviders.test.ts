@@ -161,6 +161,7 @@ describe("free-only fallback order and Gemini consent", () => {
   it("never includes platform-owned paid OpenAI or Anthropic credentials in fallback routes", () => {
     expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false })).not.toContain("openai");
     expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false })).not.toContain("anthropic");
+    expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false, preferredProvider: "groq" })).not.toContain("groq");
     expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false, preferredProvider: "openai" })).not.toContain("openai");
   });
 
