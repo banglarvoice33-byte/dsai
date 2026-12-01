@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { scanWithYara } from "./fileUploadService";
 import { shouldOpenYaraScannerCircuit } from "./yaraScanAudit";
 const userFileUploadPanel = readFileSync(new URL("../client/src/components/FileUploadPanel.tsx", import.meta.url), "utf8");
+const adminOperationsPage = readFileSync(new URL("../client/src/pages/AdminOperations.tsx", import.meta.url), "utf8");
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -206,16 +207,17 @@ describe("DSAI file security pipeline", () => {
     expect(vercelFileRoutes).toContain('app.get("/api/scheduled/cleanupFileAssets"');
   });
 
-  it("preserves YARA rule authorship, source and license from scanner to user and audit log", () => {
+  it("keeps YARA rule authorship, source and license in the admin audit only", () => {
     expect(yaraScannerServer).toContain("def rule_attribution");
     expect(yaraScannerServer).toContain("licenseUrl");
     expect(storageService).toContain("class YaraSignatureMatchError");
     expect(storageService).toContain("parseYaraAttributions");
     expect(storageService).toContain("licenseUrl");
     expect(vercelFileRoutes).toContain("matchedRules: error.attributions");
-    expect(vercelFileRoutes).toContain("attributions: error.attributions");
-    expect(fileUploadPanel).toContain("YARA signature attribution");
-    expect(fileUploadPanel).toContain("item.licenseUrl");
+    expect(vercelFileRoutes).toContain('res.status(422).json({ error: "malware-detected", requestId: scanRequestId })');
+    expect(userFileUploadPanel).not.toMatch(/YARA|attributions|scanAttributions/);
+    expect(adminOperationsPage).toContain("scan.matchedRules.join");
+    expect(adminOperationsPage).toContain("scan.scannerVersion");
   });
 
   it("keeps internal task error codes and backend exception text out of Bengali file UX", () => {
