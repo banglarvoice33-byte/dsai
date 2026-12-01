@@ -53,7 +53,7 @@ describe("user connector security", () => {
 
   it("allows credential setup only for the explicit OpenRouter free route", () => {
     expect(isConnectorAllowedByFreeOnlyPolicy("openrouter")).toBe(true);
-    for (const provider of ["gemini", "openai", "anthropic", "xai"] as const) {
+    for (const provider of ["gemini", "openai", "anthropic", "groq", "xai"] as const) {
       expect(isConnectorAllowedByFreeOnlyPolicy(provider)).toBe(false);
       expect(() => assertConnectorAllowedByFreeOnlyPolicy(provider)).toThrowError(
         expect.objectContaining({ code: "PAID_PROVIDER_BLOCKED" }),
