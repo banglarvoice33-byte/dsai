@@ -41,3 +41,7 @@ No unscanned download; correct ownership; resumable/retry semantics only if supp
 - `workDesk.tasks`, `workDesk.task` — protected document task queries.
 - `workDesk.createTask`, `workDesk.processPending`, `workDesk.cancelTask`, `workDesk.retryTask` — protected document task mutations.
 - `workDesk.createTask` requires fileAssetId, 16–128 character idempotency key and bn/en/auto language. Server rejects non-clean files and unavailable scanner.
+
+
+## File deletion
+- `DELETE /api/files/:id` — authenticated same-origin owner operation; returns `{ok: true, deleted: true}`; 400/401/403/404/500 errors. Destructive UI must require confirmation and show the resulting deletion state.
