@@ -19,6 +19,7 @@ describe("public AI Hub catalog", () => {
     expect(isAiHubConnectorSetupAvailable("gemini")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("claude")).toBe(true);
+    expect(isAiHubConnectorSetupAvailable("groq")).toBe(true);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace"');
     expect(aiHubPage).toContain("সরাসরি ব্যবহার");
     expect(aiHubPage).toContain('aria-label="১৪০টি সেবার শ্রেণিবিন্যাস"');
@@ -35,7 +36,7 @@ describe("public AI Hub catalog", () => {
     expect(aiHubPage).toContain("আবার খুঁজুন");
   });
 
-  it("classifies every directory provider as verified BYOK or directory-only, with no implicit activation", () => {
+  it("classifies every directory provider as BYOK, direct use, or directory-only, with no implicit activation", () => {
     const providers = DSAI_AI_HUB_CATEGORIES.flatMap(category => category.providers);
     const ids = new Set(providers.map(provider => provider.id));
     for (const id of Object.keys(AI_HUB_BYOK_CONNECTOR_MAP)) expect(ids.has(id)).toBe(true);
@@ -49,6 +50,7 @@ describe("public AI Hub catalog", () => {
       gemini: "gemini",
       "openai-platform": "openai",
       claude: "anthropic",
+      groq: "groq",
     });
     expect(isAiHubConnectorSetupAvailable("unknown-provider")).toBe(false);
     expect(isAiHubConnectorSetupAvailable("meta-ai")).toBe(false);
