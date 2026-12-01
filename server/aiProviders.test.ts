@@ -84,13 +84,15 @@ describe("AI provider free-only routing policy", () => {
     expect(isProviderAllowedInFreeOnlyMode("cloudflare", true, true)).toBe(true);
     expect(isProviderAllowedInFreeOnlyMode("xai", true)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("openai", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("openai", false)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("anthropic", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("anthropic", true)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, true)).toBe(true);
   });
 
   it("does not restrict providers when free-only mode is disabled", () => {
-    for (const provider of ["openrouter", "cloudflare", "xai", "openai", "anthropic", "gemini"] as const) {
+    for (const provider of ["openrouter", "cloudflare", "xai", "gemini"] as const) {
       expect(isProviderAllowedInFreeOnlyMode(provider, false)).toBe(true);
     }
   });
@@ -157,6 +159,7 @@ describe("free-only fallback order and Gemini consent", () => {
   it("never includes platform-owned paid OpenAI or Anthropic credentials in fallback routes", () => {
     expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false })).not.toContain("openai");
     expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false })).not.toContain("anthropic");
+    expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false, preferredProvider: "openai" })).not.toContain("openai");
   });
 
   it("adds Gemini only when both account Free-tier gate and per-request consent are true", () => {
