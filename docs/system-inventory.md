@@ -331,3 +331,12 @@ Current persisted Work Desk task snapshot:
 - No task events were recorded in the preceding 24-hour query window.
 
 The Vercel `processDocumentTasks` cron remains configured daily at 04:30 UTC in addition to the Supabase every-minute worker. Database leases/idempotency are intended to prevent duplicate claims; keep both schedules documented and verify lease contention under simultaneous invocation before removing either trigger.
+
+
+## 21. Security review queue (no production changes made)
+
+1. **Legacy storage proxy authorization:** `GET /manus-storage/*` has no explicit end-user authentication/ownership check in the inspected handler. It uses a server-held Forge credential to obtain a presigned GET URL. Repository code search did not identify a current frontend caller. Before exposing or retaining this route, verify upstream object-path authorization and legacy usage; otherwise restrict/remove it through a separately tested change.
+2. **Auth leaked-password protection:** Supabase advisor reports this control disabled. Owner-level Auth setting change is pending review.
+3. **Private RLS no-policy tables:** four private service-owned tables have no client policies. Keep deny-by-default; verify service-role grants and function access before adding policies.
+4. **API timeout group:** Vercel reports eight 60-second timeouts on `/api` affecting two users; exact request/procedure is unknown. Recent 30-minute error-log query was empty; Hobby retention prevented retrieval of the older individual runtime records. Add request-level duration and procedure correlation without logging prompts, credentials or PII.
+5. **Function/database region mismatch:** Vercel deployment reports `iad1`, Supabase database is `ap-south-1`. Treat as a latency investigation item, not proof of timeout causation.
