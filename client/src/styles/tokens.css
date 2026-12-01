@@ -1,0 +1,116 @@
+/* DSAI semantic design tokens. Components should consume these tokens, not raw values. */
+@theme inline {
+  --color-surface: var(--dsai-color-surface);
+  --color-surface-raised: var(--dsai-color-surface-raised);
+  --color-text-primary: var(--dsai-color-text-primary);
+  --color-text-secondary: var(--dsai-color-text-secondary);
+  --color-success: var(--dsai-color-success);
+  --color-warning: var(--dsai-color-warning);
+  --color-danger: var(--dsai-color-danger);
+  --color-border-subtle: var(--dsai-color-border);
+  --radius-full: var(--dsai-radius-full);
+  --breakpoint-mobile: var(--dsai-breakpoint-mobile);
+  --breakpoint-tablet: var(--dsai-breakpoint-tablet);
+  --breakpoint-desktop: var(--dsai-breakpoint-desktop);
+}
+
+:root {
+  color-scheme: light;
+  --dsai-color-surface: var(--card);
+  --dsai-color-surface-raised: var(--popover);
+  --dsai-color-text-primary: var(--foreground);
+  --dsai-color-text-secondary: var(--muted-foreground);
+  --dsai-color-border: var(--border);
+  --dsai-color-success: #176b4b;
+  --dsai-color-warning: #80540d;
+  --dsai-color-danger: var(--destructive);
+
+  --dsai-radius-sm: 0.25rem;
+  --dsai-radius-md: 0.5rem;
+  --dsai-radius-lg: 0.75rem;
+  --dsai-radius-full: 9999px;
+
+  --dsai-space-1: 0.25rem;
+  --dsai-space-2: 0.5rem;
+  --dsai-space-3: 0.75rem;
+  --dsai-space-4: 1rem;
+  --dsai-space-5: 1.25rem;
+  --dsai-space-6: 1.5rem;
+  --dsai-space-7: 1.75rem;
+  --dsai-space-8: 2rem;
+  --dsai-space-9: 2.25rem;
+  --dsai-space-10: 2.5rem;
+  --dsai-space-11: 2.75rem;
+  --dsai-space-12: 3rem;
+  --dsai-space-13: 3.25rem;
+  --dsai-space-14: 3.5rem;
+  --dsai-space-15: 3.75rem;
+  --dsai-space-16: 4rem;
+  --dsai-space-17: 4.25rem;
+  --dsai-space-18: 4.5rem;
+  --dsai-space-19: 4.75rem;
+  --dsai-space-20: 5rem;
+  --dsai-space-21: 5.25rem;
+  --dsai-space-22: 5.5rem;
+  --dsai-space-23: 5.75rem;
+  --dsai-space-24: 6rem;
+
+  --dsai-font-size-xs: 0.75rem;
+  --dsai-font-size-sm: 0.875rem;
+  --dsai-font-size-md: 1rem;
+  --dsai-font-size-lg: 1.125rem;
+  --dsai-font-size-xl: 1.25rem;
+  --dsai-font-size-2xl: 1.5rem;
+  --dsai-font-size-3xl: 1.875rem;
+  --dsai-font-size-4xl: 2.25rem;
+  --dsai-font-weight-regular: 400;
+  --dsai-font-weight-medium: 500;
+  --dsai-font-weight-semibold: 600;
+  --dsai-font-weight-bold: 700;
+  --dsai-line-height-tight: 1.25;
+  --dsai-line-height-normal: 1.5;
+  --dsai-line-height-relaxed: 1.7;
+
+  --dsai-shadow-level1: 0 1px 2px rgb(24 33 31 / 0.08);
+  --dsai-shadow-level2: 0 8px 24px rgb(24 33 31 / 0.12);
+  --dsai-shadow-level3: 0 20px 48px rgb(24 33 31 / 0.18);
+
+  --dsai-motion-duration-fast: 120ms;
+  --dsai-motion-duration-normal: 200ms;
+  --dsai-motion-duration-slow: 320ms;
+  --dsai-motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --dsai-breakpoint-mobile: 40rem;
+  --dsai-breakpoint-tablet: 48rem;
+  --dsai-breakpoint-desktop: 64rem;
+}
+
+/* Existing semantic Tailwind colors automatically follow this theme. */
+.dark {
+  color-scheme: dark;
+  --background: #101714;
+  --foreground: #edf4ee;
+  --card: #17211c;
+  --card-foreground: #edf4ee;
+  --popover: #1c2922;
+  --popover-foreground: #edf4ee;
+  --primary: #78cda1;
+  --primary-foreground: #10251a;
+  --secondary: #26382e;
+  --secondary-foreground: #e0ece3;
+  --muted: #202d25;
+  --muted-foreground: #b4c4b8;
+  --accent: #3a3322;
+  --accent-foreground: #fff0c9;
+  --destructive: #ff8a7f;
+  --destructive-foreground: #2b1110;
+  --border: rgb(237 244 238 / 0.16);
+  --input: rgb(237 244 238 / 0.2);
+  --ring: #8bd9ae;
+
+  --dsai-color-success: #83d9ad;
+  --dsai-color-warning: #f2c46d;
+  --dsai-shadow-level1: 0 1px 2px rgb(0 0 0 / 0.24);
+  --dsai-shadow-level2: 0 8px 24px rgb(0 0 0 / 0.3);
+  --dsai-shadow-level3: 0 20px 48px rgb(0 0 0 / 0.42);
+}
