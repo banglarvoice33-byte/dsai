@@ -335,7 +335,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
     SET status = 'queued',
         attempt_count = 0,
         provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
-        provider_consent_at = CASE WHEN requested_provider IN ('gemini', 'openai', 'anthropic') THEN now() ELSE provider_consent_at END,
+        provider_consent_at = CASE WHEN requested_provider IN ('gemini', 'openai', 'anthropic', 'groq') THEN now() ELSE provider_consent_at END,
         next_retry_at = NULL,
         lease_token = NULL,
         lease_expires_at = NULL,
