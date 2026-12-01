@@ -62,7 +62,7 @@ describe("ownership, terms, market wording, and payment safety", () => {
     expect(register).toContain("Non-public operational record");
     expect(register).toContain("No |");
     expect(register).toContain("Legal entity / trade registration");
-    expect(register).not.toMatch(/\\b\\d{10,17}\\b/);
+    expect(register).not.toMatch(/\b\d{10,17}\b/);
   });
 
   it("uses evidence-aware market language", () => {
