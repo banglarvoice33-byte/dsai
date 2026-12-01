@@ -33,3 +33,11 @@ Supabase private storage and/or Cloudflare R2 code path; YARA and MalwareBazaar 
 
 ## Acceptance criteria
 No unscanned download; correct ownership; resumable/retry semantics only if supported; safe file previews; Bangla/English extraction; accurate task status; mobile upload; keyboard accessible file controls.
+
+
+## Verified tRPC contract
+- `files.policy` — protected query; returns max bytes, retention days, upload availability and scanner status.
+- `files.list` — protected query; returns owner-scoped file metadata view.
+- `workDesk.tasks`, `workDesk.task` — protected document task queries.
+- `workDesk.createTask`, `workDesk.processPending`, `workDesk.cancelTask`, `workDesk.retryTask` — protected document task mutations.
+- `workDesk.createTask` requires fileAssetId, 16–128 character idempotency key and bn/en/auto language. Server rejects non-clean files and unavailable scanner.
