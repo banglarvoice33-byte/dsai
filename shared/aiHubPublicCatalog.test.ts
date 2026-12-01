@@ -24,8 +24,8 @@ describe("public AI Hub catalog", () => {
     expect(aiHubPage).toContain('aria-label="১৪০টি সেবার শ্রেণিবিন্যাস"');
     expect(aiHubPage).toContain("directoryStatusCounts[\"direct-use\"]");
     expect(aiHubPage).toContain("DSAI integration দাবি করা হচ্ছে না");
-    expect(aiHubPage).toContain("বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম");
-    expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform", "claude", "gemini", "openrouter"] as const;');
+    expect(aiHubPage).toContain("বাংলা ব্যবহারকারীদের জন্য স্থায়ী অগ্রাধিকার");
+    expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform"] as const;');
     expect(aiHubPage).toContain('{`${(index + 1).toLocaleString("bn-BD")} নম্বর অবস্থান`}');
     expect(aiHubPage).toContain("ChatGPT খুলুন");
     expect(aiHubPage).toContain("OpenAI API আলাদা BYOK সংযোগ");
