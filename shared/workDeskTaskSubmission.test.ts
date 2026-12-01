@@ -14,7 +14,7 @@ describe("WorkDesk BYOK task idempotency", () => {
     expect(second.providerConsent).toBe(true);
   });
 
-  it.each(["openai", "anthropic"] as const)("requires a fresh idempotency identity when %s billing consent is withdrawn", provider => {
+  it.each(["openai", "anthropic", "groq"] as const)("requires a fresh idempotency identity when %s billing consent is withdrawn", provider => {
     const first = resolveWorkDeskTaskSubmission(null, {
       prompt: "Draft a report", language: "en", provider, providerConsent: true,
     }, () => "paid-consent-request-0001");
