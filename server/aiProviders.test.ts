@@ -88,7 +88,7 @@ describe("AI provider free-only routing policy", () => {
     expect(isProviderAllowedInFreeOnlyMode("anthropic", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("anthropic", true)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("groq", true)).toBe(false);
-    expect(isProviderAllowedInFreeOnlyMode("groq", false)).toBe(true);
+    expect(isProviderAllowedInFreeOnlyMode("groq", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, true)).toBe(true);
   });
