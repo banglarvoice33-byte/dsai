@@ -258,6 +258,59 @@ describe("AI provider status exposure contract", () => {
   });
 });
 
+describe("OpenAI and Anthropic direct BYOK adapters", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sends Anthropic Messages API headers and extracts text plus provider-reported usage", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "msg_fixture",
+      model: "claude-sonnet-5-5",
+      content: [{ type: "text", text: "Claude response" }],
+      usage: { input_tokens: 12, output_tokens: 8 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "anthropic",
+      apiKeyOverride: "test-fixture-anthropic-key-not-real",
+      messages: [{ role: "system", content: "Be concise" }, { role: "user", content: "Hello" }],
+      maxTokens: 256,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.anthropic.com/v1/messages", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ "x-api-key": "test-fixture-anthropic-key-not-real", "anthropic-version": "2023-06-01" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toEqual({ model: "claude-sonnet-5-5", system: "Be concise", messages: [{ role: "user", content: "Hello" }], max_tokens: 256, stream: false });
+    expect(result.text).toBe("Claude response");
+    expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 8, totalTokens: null, providerCostUsd: null });
+    expect(JSON.stringify(result)).not.toContain("test-fixture-anthropic-key-not-real");
+  });
+
+  it("uses OpenAI's current Chat Completions token budget field with the owner's key", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "chatcmpl_fixture",
+      model: "gpt-5.6-luna",
+      choices: [{ message: { content: "GPT response" } }],
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "openai",
+      apiKeyOverride: "test-fixture-openai-key-not-real",
+      messages: [{ role: "user", content: "Hello" }],
+      maxTokens: 128,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.openai.com/v1/chat/completions", expect.objectContaining({
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-openai-key-not-real" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.model).toBe("gpt-5.6-luna");
+    expect(body.max_completion_tokens).toBe(128);
+    expect(body).not.toHaveProperty("max_tokens");
+    expect(result.text).toBe("GPT response");
+  });
+});
+
 describe("provider-reported usage normalization", () => {
   it("captures OpenRouter token counts and USD cost without estimating", () => {
     expect(normalizeProviderReportedUsage("openrouter", {
