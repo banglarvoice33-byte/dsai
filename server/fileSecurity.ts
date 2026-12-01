@@ -69,19 +69,6 @@ export async function registerQuarantinedFileAsset(input: {
   return rows[0];
 }
 
-export async function registerCleanFileAsset(input: { userId: number; originalName: string; mimeType: string; byteSize: number; sha256: string; storageKey: string }) {
-  const validated = validateUploadMetadata(input);
-  const isR2 = input.storageKey.startsWith("r2:");
-  const providerKey = isR2 ? input.storageKey.slice(3) : input.storageKey.replace(/^supabase:/, "");
-  const expectedPrefix = isR2 ? "DSAI/" + input.userId + "/" : String(input.userId) + "/";
-  if (!providerKey.startsWith(expectedPrefix)) throw new Error("Invalid DSAI owner storage namespace");
-  const db = await getDb();
-  if (!db) throw new Error("Database is not configured");
-  const retentionExpiresAt = new Date(Date.now() + FILE_RETENTION_DAYS * 86400000);
-  const [asset] = await db.insert(fileAssets).values({ userId: input.userId, storageKey: input.storageKey, originalName: validated.originalName, mimeType: validated.mimeType, byteSize: validated.byteSize, sha256: validated.sha256, scanStatus: "clean", scanProvider: "yara", scanMessage: "YARA signature scan found no matching rule", scannedAt: new Date(), retentionExpiresAt }).returning();
-  return asset;
-}
-
 export async function getUserFileAsset(userId: number, id: number): Promise<FileAsset | undefined> {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");

@@ -318,6 +318,14 @@ describe("DSAI file security pipeline", () => {
       vercelFileRoutes.indexOf("if (error instanceof YaraSignatureMatchError)"),
       vercelFileRoutes.indexOf("const clean = await markUserFileClean"),
     );
+    const nodeMatchBranch = server.slice(
+      server.indexOf("if (error instanceof YaraSignatureMatchError)"),
+      server.indexOf("const clean = await markUserFileClean"),
+    );
+    expect(nodeMatchBranch).toContain("markUserFileInfected(user.id, id)");
+    expect(nodeMatchBranch).not.toContain("deletePrivateFile");
+    expect(nodeMatchBranch).not.toContain("releaseR2StorageUsage");
+    expect(securitySource).not.toContain("registerCleanFileAsset");
     expect(matchBranch).toContain("markUserFileInfected(user.id, id)");
     expect(matchBranch).not.toContain("deletePrivateFile");
     expect(matchBranch).not.toContain("releaseR2StorageUsage");
