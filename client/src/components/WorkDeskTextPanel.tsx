@@ -113,7 +113,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [editedResult, setEditedResult] = useState("");
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
-  const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini">("auto");
+  const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini" | "openai" | "anthropic">("auto");
   const [selectedModel, setSelectedModel] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [usagePeriodDays, setUsagePeriodDays] = useState<7 | 30 | 90 | null>(30);
@@ -157,6 +157,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
+  const personalOpenAIReady = Boolean(connectorList.data?.some(item => item.id === "openai" && item.connected && item.workDeskEnabled));
+  const personalAnthropicReady = Boolean(connectorList.data?.some(item => item.id === "anthropic" && item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
     enabled: showAdvanced,
     retry: false,
@@ -174,7 +176,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     }
   }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
   const canUseFreeRoute = modelCatalog.data?.platformAvailable === true;
-  useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
+  useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini") || (!personalOpenAIReady && selectedProvider === "openai") || (!personalAnthropicReady && selectedProvider === "anthropic")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, personalOpenAIReady, personalAnthropicReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
     retry: false,
@@ -288,6 +290,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   });
 
   const allTasks = tasks.data ?? [];
+  const retryTaskWithConsent = (taskId: string) => {
+    const task = allTasks.find(item => item.id === taskId);
+    const paid = Boolean(task?.requestedProvider && task.requestedProvider !== "openrouter");
+    if (paid && !window.confirm("এই retry-তে আপনার নিজস্ব provider API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে। আপনি কি এই নতুন paid request-এ সম্মতি দিচ্ছেন?")) return;
+    retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}) });
+  };
   const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
   const completedCount = allTasks.filter(task => task.status === "completed").length;
   const failedCount = allTasks.filter(task => task.status === "failed").length;
@@ -505,7 +513,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   };
 
   const isSubmitting = create.isPending || start.isPending;
-  const canSubmit = prompt.trim().length >= 3 && prompt.trim().length <= 12000 && !documentExtractionPending && !isSubmitting && (selectedProvider === "gemini" ? geminiBillingConsent : selectedProvider === "openrouter" ? personalOpenRouterReady : canUseFreeRoute);
+  const isPaidProviderSelected = selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic";
+  const selectedProviderReady = selectedProvider === "gemini" ? personalGeminiReady : selectedProvider === "openai" ? personalOpenAIReady : selectedProvider === "anthropic" ? personalAnthropicReady : selectedProvider === "openrouter" ? personalOpenRouterReady : canUseFreeRoute;
+  const canSubmit = prompt.trim().length >= 3 && prompt.trim().length <= 12000 && !documentExtractionPending && !isSubmitting && (isPaidProviderSelected ? geminiBillingConsent && selectedProviderReady : selectedProviderReady);
   const submitPrompt = () => {
     if (isSubmitting) return;
     if (documentExtractionPending) {
@@ -522,8 +532,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       toast.error("নির্দেশনা ১২,০০০ অক্ষরের মধ্যে রাখুন।");
       return;
     }
-    if (selectedProvider === "gemini" && !geminiBillingConsent) {
-      toast.info("Gemini ব্যবহারের আগে বিলিং সম্মতি দিন।");
+    if (isPaidProviderSelected && !geminiBillingConsent) {
+      toast.info("Paid provider ব্যবহারের আগে এই request-এর billing consent দিন।");
       return;
     }
     if (selectedProvider === "auto" && !canUseFreeRoute) {
@@ -537,12 +547,13 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider === "gemini" ? { provider: "gemini" as const, providerConsent: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
+        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider !== "auto" ? { provider: selectedProvider, providerConsent: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setConversationId(submission.conversationId ?? null);
       setPendingSubmission(submission);
       create.mutate(submission);
+      if (isPaidProviderSelected) setGeminiBillingConsent(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "অনুরোধ প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।");
     }
@@ -714,7 +725,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm leading-6 text-rose-800">
                     দুঃখিত — উত্তর তৈরি করা যায়নি। সাময়িক সমস্যা হতে পারে।
                     {message.taskId && allTasks.some(task => task.id === message.taskId) && (
-                      <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { const tid = message.taskId!; retry.mutate({ taskId: tid }); }} disabled={retry.isPending}>
+                      <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { const tid = message.taskId!; retryTaskWithConsent(tid); }} disabled={retry.isPending}>
                         <RotateCcw className="mr-1 h-3 w-3" /> আবার চেষ্টা করুন
                       </Button>
                     )}
@@ -887,8 +898,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <label className="flex items-center gap-2 text-xs text-[#5e7065]">ভাষা
                   <select value={language} onChange={event => setLanguage(event.target.value as "bn" | "en" | "auto")} className="min-h-10 rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-sm text-[#33463b]"><option value="bn">বাংলা</option><option value="en">English</option><option value="auto">স্বয়ংক্রিয়</option></select>
                 </label>
-                <select aria-label="AI provider" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini"; setSelectedProvider(next); setGeminiBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
-                  {canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter Key Required</option>}{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}
+                <select aria-label="AI provider" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini" | "openai" | "anthropic"; setSelectedProvider(next); setGeminiBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
+                  {canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter Key Required</option>}{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}{personalOpenAIReady && <option value="openai">আমার OpenAI GPT (BYOK)</option>}{personalAnthropicReady && <option value="anthropic">আমার Anthropic Claude (BYOK)</option>}
                 </select>
                 {selectedProvider !== "gemini" && <label className="flex min-w-0 items-center gap-2 text-xs text-[#5e7065]">মডেল
                   <select aria-label="OpenRouter Free model" value={selectedModel} disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError} onChange={event => setSelectedModel(event.target.value)} className="min-h-10 min-w-0 max-w-full rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#33463b] disabled:cursor-not-allowed disabled:bg-[#f2f4f2]">
@@ -898,7 +909,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 </label>}
                 {selectedProvider === "auto" && !canUseFreeRoute && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">OpenRouter Key Required — DSAI Free route সক্রিয় নেই। নিজের OpenRouter API key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।</p>}{selectedProvider === "auto" && canUseFreeRoute && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">DSAI Free route সক্রিয় আছে, তবে Free model তালিকা এখন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।</p>}{selectedProvider === "openrouter" && personalOpenRouterReady && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">আপনার OpenRouter key সংযুক্ত আছে, তবে Free model তালিকা এখন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।</p>}
                 {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
-                {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
+                {isPaidProviderSelected && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি সম্মতি দিচ্ছি: এই request আমার নিজের {selectedProvider === "openai" ? "OpenAI" : selectedProvider === "anthropic" ? "Anthropic Claude" : "Google Gemini"} API key দিয়ে provider-এর কাছে পাঠানো হবে এবং provider আমার account-এ charge করতে পারে। API billing সরাসরি provider-এর সঙ্গে আমার দায়িত্ব; DSAI কোনো API usage-এর অর্থ দেবে না।</span></label>}
               </div>
             </details>
             <Button type="submit" disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "AI-তে নির্দেশনা পাঠান"} className="hidden min-h-11 rounded-full bg-[#176b4b] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#10563b] md:inline-flex">
@@ -1006,7 +1017,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 {item.task.result && <Button variant="outline" size="sm" onClick={() => { setSelectedTaskId(item.task.id); void copyText(item.task.result!); }}><Copy className="mr-1 h-3 w-3" /> কপি</Button>}
                 {item.task.status === "queued" && <Button variant="outline" size="sm" onClick={() => { setSelectedTaskId(item.task.id); start.mutate({ taskId: item.task.id }); }} disabled={start.isPending}><Send className="mr-1 h-3 w-3" /> শুরু করুন</Button>}
                 {["queued", "running", "retry_wait"].includes(item.task.status) && <Button variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: item.task.id })} disabled={cancel.isPending}><XCircle className="mr-1 h-3 w-3" /> বাতিল</Button>}
-                {item.task.status === "failed" && <Button variant="outline" size="sm" onClick={() => retry.mutate({ taskId: item.task.id })} disabled={retry.isPending}><RotateCcw className="mr-1 h-3 w-3" /> পুনরায় চেষ্টা</Button>}
+                {item.task.status === "failed" && <Button variant="outline" size="sm" onClick={() => retryTaskWithConsent(item.task.id)} disabled={retry.isPending}><RotateCcw className="mr-1 h-3 w-3" /> পুনরায় চেষ্টা</Button>}
               </div>
             </article>
           )) : (
