@@ -23,3 +23,7 @@ Webhook requires valid signature; deduplicate event IDs. Usage views are owner-s
 
 ## Acceptance criteria
 Correct duplicate handling; valid signature and timestamp checks; clear no-paid-fallback policy; accurate quota and provider attribution; no invented invoices or payment controls.
+
+
+## Environment
+The webhook secret variable is `BILLING_WEBHOOK_SECRET`; only its name is documented. Secret values must never be copied into docs, UI or logs.
