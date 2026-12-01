@@ -553,6 +553,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       setConversationId(submission.conversationId ?? null);
       setPendingSubmission(submission);
       create.mutate(submission);
+      if (isPaidProviderSelected) setGeminiBillingConsent(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "অনুরোধ প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।");
     }
