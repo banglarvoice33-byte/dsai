@@ -101,7 +101,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [prompt, setPrompt] = useState("");
   const [language, setLanguage] = useState<"bn" | "en" | "auto">("bn");
   const [filter, setFilter] = useState<"all" | "active" | "completed" | "failed">("all");
-  const [search, setSearch] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   // Conversation identity is persisted with every task; changing models does not reset context.
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -305,13 +304,25 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       (filter === "active" && ["queued", "running", "retry_wait"].includes(task.status)) ||
       (filter === "completed" && task.status === "completed") ||
       (filter === "failed" && task.status === "failed");
-    const q = search.trim().toLocaleLowerCase();
+    const q = conversationSearch.trim().toLocaleLowerCase();
     return matchesFilter && (!q || String(task.prompt ?? "").toLocaleLowerCase().includes(q));
-  }), [allTasks, filter, search]);
+  }), [allTasks, conversationSearch, filter]);
   const activeTask = allTasks.find(task => task.id === selectedTaskId) ?? null;
   const visibleConversations = conversationSearch.trim().length >= 2
     ? (conversationSearchResults.data ?? [])
     : (conversations.data ?? []);
+  const filteredConversations = visibleConversations.filter(conversation =>
+    filter === "all" || allTasks.some(task =>
+      task.conversationId === conversation.id && (
+        (filter === "active" && ["queued", "running", "retry_wait"].includes(task.status)) ||
+        (filter === "completed" && task.status === "completed") ||
+        (filter === "failed" && task.status === "failed")
+      ),
+    ),
+  );
+  const standaloneTasks = filteredTasks.filter(task =>
+    !task.conversationId || !filteredConversations.some(conversation => conversation.id === task.conversationId),
+  );
 
   useEffect(() => {
     if (followLatestTask && allTasks.length > 0 && selectedTaskId !== allTasks[0].id) {
@@ -725,9 +736,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                         )}
                       </>
                     )}
-                    {message.status === "failed" && (
-                      <Button type="button" size="sm" variant="outline" onClick={() => retry.mutate({ taskId: message.taskId })} disabled={retry.isPending}>পুনরায় চেষ্টা</Button>
-                    )}
                   </div>
                 )}
               </article>
@@ -833,10 +841,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               placeholder="Ask DSAI"
               className="max-h-40 min-h-[54px] min-w-0 flex-1 resize-y border-0 bg-white px-1 py-3 text-base leading-6 text-[#202020] outline-none placeholder:text-[#8e8e93] focus:ring-0"
             />
-            <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
+            <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
               <Mic size={22} />
             </button>
-            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
+            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
               <Activity size={22} />
             </button>
           </div>
@@ -874,7 +882,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                     {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
                   </select>
                 </label>}
-                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">{canUseFreeRoute ? "নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।" : "নিজের OpenRouter key যুক্ত করুন — এখন কোনো free route সক্রিয় নেই, তাই নির্দেশনা পাঠানো যাবে না।"}</p>}
+                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">{canUseFreeRoute ? "নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।" : personalOpenRouterReady ? "আপনার OpenRouter key সংযুক্ত আছে — route selector থেকে “আমার OpenRouter Free” নির্বাচন করুন।" : "নিজের OpenRouter key যুক্ত করুন — এখন কোনো free route সক্রিয় নেই, তাই নির্দেশনা পাঠানো যাবে না।"}</p>}
                 {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
@@ -910,28 +918,30 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </button>
       </nav>}
 
-      <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস">
+      <section id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div>
             <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">ইতিহাস</h2>
-            <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন, উত্তর ও কাজের তালিকা</p>
+            <p className="mt-1 text-xs text-[#778278]">কথোপকথন ও আলাদা কাজের একীভূত তালিকা</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
-              <span className="sr-only">কথোপকথন খুঁজুন</span>
+              <span className="sr-only">কাজ ও কথোপকথন খুঁজুন</span>
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" />
-              <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
+              <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কাজ ও কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
             </label>
             <Button type="button" size="sm" variant="outline" onClick={() => setShowArchivedConversations(value => !value)}>
               {showArchivedConversations ? "আর্কাইভ লুকান" : "আর্কাইভ দেখুন"}
             </Button>
+            <select value={filter} onChange={event => setFilter(event.target.value as "all" | "active" | "completed" | "failed")} aria-label="কাজের অবস্থা দিয়ে ফিল্টার" className="h-10 rounded-full border border-[#e1e8e1] bg-white px-3 text-xs text-[#52675b]"><option value="all">সব কাজ</option><option value="active">চলমান</option><option value="completed">সম্পন্ন</option><option value="failed">ব্যর্থ</option></select>
+            <Button type="button" size="sm" variant="outline" onClick={() => void tasks.refetch()} disabled={tasks.isFetching}><RefreshCw className={"mr-1 h-3.5 w-3.5 " + (tasks.isFetching ? "animate-spin" : "")} /> হালনাগাদ</Button>
           </div>
         </div>
         <div className="grid gap-3 p-4 sm:grid-cols-2">
           {conversations.isLoading ? <div className="col-span-full flex items-center gap-2 py-6 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> ইতিহাস লোড হচ্ছে…</div>
             : conversations.isError ? <div className="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">কথোপকথনের ইতিহাসের ডেটাবেস পরিবর্তন এখনো প্রয়োগ করা হয়নি বা সেবা অনুপলব্ধ।</div>
             : conversationSearch.trim().length >= 2 && conversationSearchResults.isLoading ? <div className="col-span-full py-6 text-sm text-[#778278]">খোঁজা হচ্ছে…</div>
-            : visibleConversations.length ? visibleConversations.map(conversation => <article key={conversation.id} className={"rounded-2xl border p-4 " + (conversationId === conversation.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white")}>
+            : filteredConversations.length ? filteredConversations.map(conversation => <article key={conversation.id} className={"rounded-2xl border p-4 " + (conversationId === conversation.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white")}>
                 {renamingConversationId === conversation.id ? (
                   <div className="flex gap-2">
                     <input autoFocus value={conversationTitleDraft} onChange={event => setConversationTitleDraft(event.target.value)} maxLength={160} aria-label="কথোপকথনের নতুন নাম" className="h-10 min-w-0 flex-1 rounded-lg border border-[#dce5dd] px-3 text-sm" />
@@ -948,7 +958,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   }} className="w-full text-left">
                     <div className="flex items-center gap-2">
                       {conversation.pinnedAt && <span className="rounded-full bg-[#eaf4ee] px-2 py-0.5 text-[10px] font-semibold text-[#176b4b]">পিন</span>}
-                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation.get(conversation.id) ?? '' ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">{latestTaskTitleByConversation.get(conversation.id) ?? ''}</span> : null}</p>
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation.get(conversation.id) ?? '' ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">সর্বশেষ কাজ: {latestTaskTitleByConversation.get(conversation.id) ?? ''}</span> : null}</p>
                       <span className="text-[10px] text-[#839087]">{Number(conversation.messageCount ?? 0).toLocaleString("bn-BD")} বার্তা</span>
                     </div>
                     {conversation.lastMessagePreview && <p className="mt-2 line-clamp-2 break-words text-xs leading-5 text-[#718078]">{conversation.lastMessagePreview}</p>}
@@ -964,25 +974,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   </div>
                 )}
               </article>)
-            : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
-        </div>
-      </section>
-
-      <section id="workdesk-history" className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
-          <div><h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">সাম্প্রতিক কাজ</h2></div>
-          <div className="flex flex-wrap gap-2">
-            <label className="relative"><span className="sr-only">কাজ খুঁজুন</span><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="কাজ খুঁজুন" className="h-11 w-40 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-52" /></label>
-            <Button type="button" variant="outline" size="sm" onClick={() => void tasks.refetch()} disabled={tasks.isFetching}><RefreshCw className={"mr-1 h-3.5 w-3.5 " + (tasks.isFetching ? "animate-spin" : "")} /> হালনাগাদ</Button>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 px-5 pt-4">
-          {([{ id: "all", label: "সব" }, { id: "active", label: "চলমান" }, { id: "completed", label: "সম্পন্ন" }, { id: "failed", label: "ব্যর্থ" }] as const).map(item => <button key={item.id} type="button" onClick={() => setFilter(item.id)} className={"rounded-full border px-3 py-1.5 text-xs transition " + (filter === item.id ? "border-[#176b4b] bg-[#176b4b] text-white" : "border-[#dfe7df] bg-white text-[#647167] hover:border-[#9bbca7]")}>{item.label}</button>)}
-        </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2">
+            : standaloneTasks.length ? null : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
           {tasks.isLoading ? <div className="col-span-full flex items-center gap-2 py-8 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কাজ লোড হচ্ছে…</div>
             : tasks.isError ? <div className="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">কাজের তালিকা পাওয়া যায়নি। <Button variant="outline" size="sm" onClick={() => void tasks.refetch()}>আবার চেষ্টা</Button></div>
-            : filteredTasks.length ? filteredTasks.map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
+            : standaloneTasks.map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
                 <button type="button" onClick={() => { setFollowLatestTask(false); setConversationId(task.conversationId); setSelectedTaskId(task.id); setShowCurrentResult(true); }} className="w-full text-left">
                   <div className="flex items-center justify-between gap-3"><span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[task.status] ?? statusTone.cancelled)}>{statusLabel[task.status] ?? "অবস্থা জানা যাচ্ছে না"}</span><span className="text-xs text-[#75847a]">{formatDate(task.createdAt)}</span></div>
                   <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-base leading-7 text-[#34473a]">{task.prompt || "নির্দেশনা"}</p>
@@ -994,9 +989,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   {["queued", "running", "retry_wait"].includes(task.status) && <Button variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: task.id })} disabled={cancel.isPending}><XCircle className="mr-1 h-3 w-3" /> বাতিল</Button>}
                   {task.status === "failed" && <Button variant="outline" size="sm" onClick={() => retry.mutate({ taskId: task.id })} disabled={retry.isPending}><RotateCcw className="mr-1 h-3 w-3" /> পুনরায় চেষ্টা</Button>}
                 </div>
-              </article>)
-            : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]"><Filter className="mx-auto mb-2 h-5 w-5" />এই ফিল্টারে কোনো কাজ পাওয়া যায়নি।</div>}
+              </article>)}
         </div>
+
       </section>
     </section>
   );

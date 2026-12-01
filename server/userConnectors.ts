@@ -88,6 +88,18 @@ function getEncryptionKey(keyId = activeEncryptionKeyId()): Buffer {
 
 export type UserConnectorAuditAction = "add" | "validate" | "rotate" | "disconnect" | "test";
 
+export function sanitizeConnectorAuditMetadata(metadata: Record<string, unknown>): Record<string, string | number | boolean> {
+  const safe: Record<string, string | number | boolean> = {};
+  if (typeof metadata.ok === "boolean") safe.ok = metadata.ok;
+  if (typeof metadata.keyVersion === "number" && Number.isInteger(metadata.keyVersion) && metadata.keyVersion >= 1 && metadata.keyVersion <= 10) {
+    safe.keyVersion = metadata.keyVersion;
+  }
+  if (typeof metadata.reason === "string" && /^[A-Z0-9_]{1,80}$/.test(metadata.reason)) {
+    safe.reason = metadata.reason;
+  }
+  return safe;
+}
+
 /**
  * Append-only audit trail for connector key lifecycle events.
  * Never receives or stores plaintext key material.
@@ -101,7 +113,7 @@ export async function logConnectorAudit(
   try {
     await getSql()`
       insert into private.user_connector_audit_log (user_id, provider, action, metadata, created_at)
-      values (${userId}, ${provider}, ${action}, ${JSON.stringify(metadata)}::jsonb, now())
+      values (${userId}, ${provider}, ${action}, ${JSON.stringify(sanitizeConnectorAuditMetadata(metadata))}::jsonb, now())
     `;
   } catch (error) {
     // Audit must never break the user flow; surface via server logs only.
@@ -320,7 +332,7 @@ export async function connectUserConnector(
   try { encrypted = encryptConnectorSecret({ apiKey }, encryptionKey, { userId, provider: input.provider }); }
   finally { encryptionKey.fill(0); }
   const hint = apiKey.slice(-4);
-  await getSql()`
+  const persisted = await getSql()< { inserted: boolean }[]>`
     insert into private.user_connector_credentials
       (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
        secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
@@ -338,8 +350,12 @@ export async function connectUserConnector(
       last_tested_at = now(),
       last_error_code = null,
       updated_at = now()
+    returning (xmax = 0) as inserted
   `;
-  await logConnectorAudit(userId, input.provider, "add", { keyVersion: encrypted.version ?? 1 });
+  await logConnectorAudit(userId, input.provider, persisted[0]?.inserted ? "add" : "rotate", {
+    keyVersion: encrypted.version ?? 1,
+    reason: persisted[0]?.inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
+  });
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
 }
 
@@ -449,7 +465,12 @@ export async function rotateUserConnectorCredentials(limit = 100) {
         where id = ${row.id}::uuid and secret_ciphertext = ${row.secret_ciphertext}
         returning id
       `;
-      if (updated.length) rotated += 1; else skipped += 1;
+      if (updated.length) {
+        rotated += 1;
+        await logConnectorAudit(row.user_id, row.provider, "rotate", { keyVersion: 2 });
+      } else {
+        skipped += 1;
+      }
     } catch {
       failed += 1;
     }
