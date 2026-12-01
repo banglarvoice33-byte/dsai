@@ -26,7 +26,7 @@ import { releaseR2StorageUsage } from "../r2Quota";
 import { sdk } from "./sdk";
 import { createRateLimit } from "../rateLimit";
 import { emitTelemetry } from "../telemetry";
-import { recordYaraScan } from "../yaraScanAudit";
+import { isYaraScannerCircuitOpen, recordYaraScan } from "../yaraScanAudit";
 
 /** Register the same authenticated private-file API on Vercel's serverless Express app. */
 export function registerFileUploadRoutes(app: Express) {
@@ -169,7 +169,10 @@ export function registerFileUploadRoutes(app: Express) {
         ? res.locals.requestId
         : crypto.randomUUID();
       let yaraResult: Awaited<ReturnType<typeof scanWithYara>>;
-      try { yaraResult = await scanWithYara(data, scanRequestId); }
+      try {
+        if (await isYaraScannerCircuitOpen()) throw new Error("YARA scanner circuit is open");
+        yaraResult = await scanWithYara(data, scanRequestId);
+      }
       catch (error) {
         if (error instanceof YaraSignatureMatchError) {
           await recordYaraScan({
@@ -183,12 +186,15 @@ export function registerFileUploadRoutes(app: Express) {
           res.status(422).json({ error: "malware-detected", requestId: scanRequestId, rulesVersion: error.rulesVersion, attributions: error.attributions });
           return;
         }
-        const failureCategory = error instanceof Error && /unavailable|busy|timeout|abort|fetch failed/i.test(error.message)
-          ? "unavailable"
-          : "error";
+        const failureCategory = error instanceof Error && /circuit is open/i.test(error.message)
+          ? "circuit_open"
+          : error instanceof Error && /unavailable|busy|timeout|abort|fetch failed/i.test(error.message)
+            ? "unavailable"
+            : "error";
         await recordYaraScan({
           userId: user.id, fileAssetId: id, sha256: asset.sha256,
-          verdict: failureCategory, requestId: scanRequestId, failureCategory,
+          verdict: failureCategory === "error" ? "error" : "unavailable",
+          requestId: scanRequestId, failureCategory,
         });
         throw error;
       }

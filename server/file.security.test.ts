@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { scanWithYara } from "./fileUploadService";
+import { shouldOpenYaraScannerCircuit } from "./yaraScanAudit";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -291,6 +292,14 @@ describe("DSAI file security pipeline", () => {
   });
 
 
+  it("opens the shared YARA circuit only after the failure threshold", () => {
+    expect(shouldOpenYaraScannerCircuit(0)).toBe(false);
+    expect(shouldOpenYaraScannerCircuit(4)).toBe(false);
+    expect(shouldOpenYaraScannerCircuit(5)).toBe(true);
+    expect(shouldOpenYaraScannerCircuit("6")).toBe(true);
+    expect(shouldOpenYaraScannerCircuit("invalid")).toBe(false);
+  });
+
   it("retries only explicitly retryable scanner-busy responses and binds the scan request ID", async () => {
     const scanId = "scan-test-12345678";
     const bytes = Buffer.from("DSAI bounded retry fixture");
@@ -390,6 +399,10 @@ describe("DSAI file security pipeline", () => {
     expect(storageService).toContain("yaraVersion");
     expect(yaraAuditSource).toContain("requestId: input.requestId");
     expect(yaraAuditSource).toContain("durationMs: Number.isFinite(input.durationMs)");
+    expect(yaraAuditSource).toContain("YARA_CIRCUIT_FAILURE_THRESHOLD = 5");
+    expect(yaraAuditSource).toContain("interval '60 seconds'");
+    expect(server).toContain("isYaraScannerCircuitOpen()");
+    expect(vercelServer).toContain("isYaraScannerCircuitOpen()");
     expect(yaraScannerServer).toContain("SCANNER_VERSION =");
     expect(yaraScannerServer).toContain('"requestId": request_id');
     expect(yaraScannerServer).toContain('"scannerVersion": SCANNER_VERSION');

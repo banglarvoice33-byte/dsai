@@ -40,3 +40,26 @@ export async function recordYaraScan(input: {
        'yara', ${JSON.stringify(metadata)}::jsonb)
   `);
 }
+
+export const YARA_CIRCUIT_FAILURE_THRESHOLD = 5;
+
+export function shouldOpenYaraScannerCircuit(failureCount: unknown): boolean {
+  const count = Number(failureCount);
+  return Number.isFinite(count) && count >= YARA_CIRCUIT_FAILURE_THRESHOLD;
+}
+
+/** Shared, database-backed circuit breaker: five non-circuit failures in sixty seconds opens it. */
+export async function isYaraScannerCircuitOpen(): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const rows = await db.execute(sql`
+    SELECT count(*)::int AS failure_count
+    FROM private.file_scan_history
+    WHERE stage = 'yara'
+      AND verdict IN ('unavailable', 'error')
+      AND created_at > now() - interval '60 seconds'
+      AND COALESCE(metadata->>'failureCategory', '') <> 'circuit_open'
+  `);
+  const row = rows[0] as Record<string, unknown> | undefined;
+  return shouldOpenYaraScannerCircuit(row?.failure_count);
+}
