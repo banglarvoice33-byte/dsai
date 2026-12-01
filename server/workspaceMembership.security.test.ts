@@ -100,9 +100,12 @@ describe.skipIf(!dockerAvailable)("workspace membership authorization migration"
         has_table_privilege('authenticated', 'public.workspace_members', 'INSERT')::text,
         has_table_privilege('authenticated', 'public.workspace_members', 'UPDATE')::text,
         has_table_privilege('authenticated', 'public.workspace_members', 'DELETE')::text,
-        has_table_privilege('anon', 'public.workspace_members', 'INSERT')::text;
+        has_table_privilege('anon', 'public.workspace_members', 'INSERT')::text,
+        has_table_privilege('service_role', 'public.workspace_members', 'INSERT')::text,
+        has_table_privilege('service_role', 'public.workspace_members', 'UPDATE')::text,
+        has_table_privilege('service_role', 'public.workspace_members', 'DELETE')::text;
     `);
-    expect(privileges).toBe("true|false|false|false|false");
+    expect(privileges).toBe("true|false|false|false|false|true|true|true");
 
     const ownRows = psql(`
       SET ROLE authenticated;
