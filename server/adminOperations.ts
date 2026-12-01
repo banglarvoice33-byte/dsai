@@ -170,3 +170,76 @@ export async function getAdminOperationsSnapshot() {
     },
   };
 }
+
+export type YaraScanAuditView = {
+  scanId: number;
+  fileAssetId: number;
+  sha256Prefix: string;
+  verdict: "clean" | "malicious" | "unavailable" | "error" | "unknown";
+  requestId: string | null;
+  scannerVersion: string | null;
+  yaraVersion: string | null;
+  rulesVersion: string | null;
+  durationMs: number | null;
+  failureCategory: string | null;
+  matchedRules: string[];
+  createdAt: string | null;
+};
+
+/** Remove user identifiers, full hashes and arbitrary JSON before exposing scan diagnostics to admins. */
+export function normalizeYaraScanAuditRows(rows: unknown[]): YaraScanAuditView[] {
+  return rows.slice(0, 50).flatMap((value): YaraScanAuditView[] => {
+    if (!value || typeof value !== "object") return [];
+    const row = value as Record<string, unknown>;
+    const verdict = ["clean", "malicious", "unavailable", "error"].includes(String(row.verdict))
+      ? row.verdict as YaraScanAuditView["verdict"]
+      : "unknown";
+    const requestId = typeof row.request_id === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(row.request_id)
+      ? row.request_id
+      : null;
+    const date = row.created_at ? new Date(row.created_at as string | Date) : null;
+    const duration = row.duration_ms === null || row.duration_ms === undefined ? null : Number(row.duration_ms);
+    const matchedRules = Array.isArray(row.matched_rules)
+      ? row.matched_rules.flatMap(item => item && typeof item === "object" &&
+          typeof (item as Record<string, unknown>).rule === "string"
+          ? [(item as Record<string, string>).rule.slice(0, 160)]
+          : []).slice(0, 10)
+      : [];
+    const text = (key: string) => typeof row[key] === "string" ? (row[key] as string).slice(0, 120) : null;
+    return [{
+      scanId: normalizeOperationsCount(row.scan_id),
+      fileAssetId: normalizeOperationsCount(row.file_asset_id),
+      sha256Prefix: typeof row.sha256 === "string" ? row.sha256.slice(0, 12) : "",
+      verdict,
+      requestId,
+      scannerVersion: text("scanner_version"),
+      yaraVersion: text("yara_version"),
+      rulesVersion: text("rules_version"),
+      durationMs: Number.isFinite(duration) && (duration ?? -1) >= 0 ? duration : null,
+      failureCategory: text("failure_category"),
+      matchedRules,
+      createdAt: date && Number.isFinite(date.getTime()) ? date.toISOString() : null,
+    }];
+  });
+}
+
+export async function listRecentYaraScanAudit(limit = 25): Promise<YaraScanAuditView[]> {
+  const db = await getDb();
+  if (!db) throw new Error("operations_database_unavailable");
+  const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 50);
+  const rows = await db.execute(sql`
+    SELECT id AS scan_id, file_asset_id, sha256, verdict, created_at,
+      metadata->>'requestId' AS request_id,
+      metadata->>'scannerVersion' AS scanner_version,
+      metadata->>'yaraVersion' AS yara_version,
+      metadata->>'rulesVersion' AS rules_version,
+      metadata->>'durationMs' AS duration_ms,
+      metadata->>'failureCategory' AS failure_category,
+      metadata->'matchedRules' AS matched_rules
+    FROM private.file_scan_history
+    WHERE stage = 'yara'
+    ORDER BY created_at DESC
+    LIMIT ${safeLimit}
+  `);
+  return normalizeYaraScanAuditRows(rows as unknown[]);
+}

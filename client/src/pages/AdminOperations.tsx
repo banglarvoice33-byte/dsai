@@ -36,6 +36,9 @@ export default function AdminOperations() {
     refetchOnWindowFocus: true,
   });
 
+  const scans = trpc.admin.operations.recentYaraScans.useQuery({ limit: 25 }, {
+    enabled, retry: 1, refetchInterval: 30_000, refetchOnWindowFocus: true,
+  });
   const data = snapshot.data;
   const panels: Panel[] = data ? [
     { number: "01", title: "অ্যাকাউন্ট ও পরিচয়", description: "ব্যবহারকারী ও প্রশাসক অ্যাকাউন্টের aggregate অবস্থা।", href: "/admin", icon: Users, stats: [
@@ -113,6 +116,33 @@ export default function AdminOperations() {
             {panel.status && <span className={`mt-3 w-fit border px-2.5 py-1 text-[10px] font-medium ${toneClass(panel.status.tone)}`}>{panel.status.label}</span>}
             <StatGrid stats={panel.stats} />
           </article>)}
+        </section>
+        <section className="mt-6 border border-[#18241f]/15 bg-white/65 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-base font-semibold">YARA scan audit</h2>
+              <p className="mt-1 text-xs text-[#18241f]/55">সাম্প্রতিক verdict, scanner/rules version ও sanitized request ID</p></div>
+            <Button variant="outline" size="sm" onClick={() => void scans.refetch()} disabled={scans.isFetching}>Refresh scans</Button>
+          </div>
+          {scans.isLoading && <p className="mt-4 text-sm" role="status">Scan audit লোড হচ্ছে…</p>}
+          {scans.isError && <p className="mt-4 text-sm text-rose-800" role="alert">Scan audit পাওয়া যায়নি। আবার চেষ্টা করুন।</p>}
+          {scans.data && scans.data.length === 0 && <p className="mt-4 text-sm text-[#18241f]/55">এখনও কোনো YARA scan record নেই।</p>}
+          {scans.data && scans.data.length > 0 && <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[850px] border-collapse text-left text-xs">
+              <thead><tr className="border-b border-[#18241f]/15 text-[#18241f]/55">
+                <th className="p-2">Verdict / file</th><th className="p-2">Request ID</th><th className="p-2">Scanner</th>
+                <th className="p-2">Rules</th><th className="p-2">Duration</th><th className="p-2">Details</th><th className="p-2">Time</th>
+              </tr></thead>
+              <tbody>{scans.data.map(scan => <tr key={scan.scanId} className="border-b border-[#18241f]/10 align-top">
+                <td className="p-2"><strong>{scan.verdict}</strong><div className="mt-1 text-[#18241f]/50">File #{scan.fileAssetId} · {scan.sha256Prefix || "hash unavailable"}</div></td>
+                <td className="p-2 font-mono">{scan.requestId ?? "—"}</td>
+                <td className="p-2">{scan.scannerVersion ?? "—"}<div className="text-[#18241f]/50">YARA {scan.yaraVersion ?? "—"}</div></td>
+                <td className="p-2 font-mono">{scan.rulesVersion ?? "—"}</td>
+                <td className="p-2 tabular-nums">{scan.durationMs === null ? "—" : `${scan.durationMs} ms`}</td>
+                <td className="p-2">{scan.failureCategory ?? scan.matchedRules.join(", ") || "—"}</td>
+                <td className="p-2 whitespace-nowrap">{scan.createdAt ? new Date(scan.createdAt).toLocaleString("bn-BD", { timeZone: "Asia/Dhaka" }) : "—"}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>}
         </section>
         <aside className="mt-5 border border-amber-800/20 bg-amber-50/80 p-4 text-xs leading-6 text-amber-950">
           <strong>নিরাপত্তা ব্যাখ্যা:</strong> Scanner credentials configured মানে scanner service live/healthy প্রমাণিত নয়। File scan clean verdict-ই আলাদা security gate। এখানে কোনো user content বা recipient ব্যক্তিগত তথ্য দেখানো হয় না।
