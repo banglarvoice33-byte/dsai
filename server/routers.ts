@@ -75,12 +75,14 @@ export const appRouter = router({
       .input(z.object({
         provider: z.enum(USER_CONNECTOR_PROVIDERS),
         apiKey: z.string().trim().min(12).max(4096),
+        ageConfirmed: z.boolean().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         try {
           return await connectUserConnector(ctx.user.id, input);
         } catch (error) {
           const code = (error as { code?: string }).code;
+          if (code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
           if (code === "PAID_PROVIDER_BLOCKED") {
             throw new TRPCError({ code: "FORBIDDEN", message: "এই API connector DSAI-এর Free-only নীতিতে অনুমোদিত নয়।" });
           }
@@ -101,6 +103,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         try { return await testUserConnector(ctx.user.id, input.provider); }
         catch (error) {
+          if ((error as { code?: string }).code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
           if ((error as { code?: string }).code === "PAID_PROVIDER_BLOCKED") {
             throw new TRPCError({ code: "FORBIDDEN", message: "এই API connector DSAI-এর Free-only নীতিতে অনুমোদিত নয়।" });
           }
@@ -428,7 +431,7 @@ export const appRouter = router({
         return { success: true as const };
       }),
     createTextTask: protectedProcedure
-      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini", "openai", "anthropic"]).optional(), providerConsent: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider && input.provider !== "openrouter" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Explicit paid provider billing consent is required." }); if (input.provider && input.provider !== "openrouter" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
+      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini", "openai", "anthropic", "groq"]).optional(), providerConsent: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider && input.provider !== "openrouter" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Explicit paid provider billing consent is required." }); if (input.provider && input.provider !== "openrouter" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
       .mutation(async ({ ctx, input }) => {
         try { return await createWorkDeskTextTask({ ...input, userId: ctx.user.id }); }
         catch (error) {
