@@ -99,7 +99,7 @@ export const appRouter = router({
         }
       }),
     test: protectedProcedure
-      .input(z.object({ provider: z.enum(USER_CONNECTOR_PROVIDERS) }))
+      .input(z.object({ provider: z.enum(USER_CONNECTOR_PROVIDERS), ageConfirmed: z.boolean().optional() }))
       .mutation(async ({ ctx, input }) => {
         try { return await testUserConnector(ctx.user.id, input.provider, input.ageConfirmed === true); }
         catch (error) {
