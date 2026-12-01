@@ -1,0 +1,5 @@
+{
+  "generated_at_utc": "2026-12-01",
+  "source": "Supabase PostgreSQL catalog; public/private schemas only",
+  "note": "Metadata only; no row data or secret values. Columns, defaults, constraints, indexes and RLS policies included."
+}
