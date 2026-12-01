@@ -81,10 +81,10 @@ export default function AIHub() {
                 <span className={"rounded-full px-2 py-1 text-[10px] font-semibold " + (connected ? "bg-[#e5f4ea] text-[#236b42]" : "bg-[#f1f3f1] text-[#5e6e63]")}>{getProviderStatusLabel(provider.id)}</span>
               </div>
               <h2 className="mt-1 text-sm font-semibold text-[#263c30]">{provider.name}</h2>
-              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT সরাসরি ব্যবহার করুন—এটি ChatGPT পণ্য, OpenAI API key integration নয়।" : provider.id === "openai-platform" ? "OpenAI API আলাদা BYOK সংযোগ; নিজের API key ও provider billing ব্যবহার করুন।" : `নিজস্ব ${provider.name} API key দিয়ে DSAI Work Desk-এ ব্যবহার করুন; provider billing আলাদা।`}</p>
+              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT অ্যাপ সরাসরি ব্যবহার করুন; এটি OpenAI-এর আলাদা developer service থেকে ভিন্ন।" : provider.id === "openai-platform" ? "OpenAI developer service আলাদা সংযোগ; provider-এর নিজস্ব billing প্রযোজ্য।" : `নিজস্ব ${provider.name} সংযোগ দিয়ে DSAI Work Desk-এ ব্যবহার করুন; provider billing আলাদা।`}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : index === 1 ? "OpenAI Platform খুলুন" : "অফিসিয়াল সাইট খুলুন"} <ArrowUpRight size={12} /></a>}
-                {index > 0 && connected && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজের API key সংযোগ <ArrowUpRight size={12} /></Link>}
+                {index > 0 && connected && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজস্ব সংযোগ সেটআপ <ArrowUpRight size={12} /></Link>}
               </div>
             </article>;
           })}
@@ -113,7 +113,7 @@ export default function AIHub() {
           })}
         </div>
       </section>
-      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>BYOK:</strong> যাচাইকৃত সংযোগ Work Desk-এ ব্যবহার করুন; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> API, SDK, অবকাঠামো বা self-hosted টুলের অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>
+      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>BYOK:</strong> যাচাইকৃত সংযোগ Work Desk-এ ব্যবহার করুন; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> developer tools, অবকাঠামো ও অন্যান্য platform-এর অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>
       <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪০টি সেবার শ্রেণিবিন্যাস">
         <span className="rounded-full bg-[#e5f4ea] px-2.5 py-1">BYOK {directoryStatusCounts.byok.toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#edf3ee] px-2.5 py-1">Direct Use {directoryStatusCounts["direct-use"].toLocaleString("bn-BD")}</span>
