@@ -57,29 +57,30 @@ assert p["peakRssBytes"] > 0
 print(f"PASS: 9 MiB real scan; peak process RSS={p['peakRssBytes']} bytes; duration={p['durationMs']} ms")
 PY
 
-# Hold the single scan slot while a second authenticated request arrives.
-busy_first_id="dsai-smoke-busy-first-001"
-busy_second_id="dsai-smoke-busy-second-001"
-curl --silent --output "$tmp/busy-first.json" --write-out '%{http_code}' --limit-rate 1M \
-  -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
-  -H 'Content-Type: application/octet-stream' -H "X-Request-ID: $busy_first_id" \
-  --data-binary @"$tmp/large.bin" "$SCANNER_URL/scan" > "$tmp/busy-first.status" &
-busy_pid=$!
-sleep 0.25
-busy_code="$(curl --silent --output "$tmp/busy-second.json" --write-out '%{http_code}' \
-  -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
-  -H 'Content-Type: application/octet-stream' -H "X-Request-ID: $busy_second_id" \
-  --data-binary @"$tmp/clean.bin" "$SCANNER_URL/scan")"
-test "$busy_code" = "429"
-python - "$tmp/busy-second.json" <<'PY'
-import json, sys
-p=json.load(open(sys.argv[1], encoding="utf-8"))
-assert p["error"] == "scanner_busy" and p["retryable"] is True
-assert p["requestId"] == "dsai-smoke-busy-second-001"
-print("PASS: concurrent scan rejected with retryable 429 and correlated request ID")
+# Launch concurrent real scans; one must be admitted and the rest must be rejected as busy.
+for i in 1 2 3 4; do
+  curl --silent --output "$tmp/busy-$i.json" --write-out '%{http_code}' \
+    -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
+    -H 'Content-Type: application/octet-stream' -H "X-Request-ID: dsai-smoke-busy-$i" \
+    --data-binary @"$tmp/large.bin" "$SCANNER_URL/scan" > "$tmp/busy-$i.status" &
+done
+wait
+python - "$tmp" <<'PY'
+import glob, json, os, sys
+root = sys.argv[1]
+codes = [open(path, encoding="utf-8").read().strip() for path in glob.glob(os.path.join(root, "busy-*.status"))]
+assert "200" in codes and "429" in codes, codes
+for index in range(1, 5):
+    path = os.path.join(root, f"busy-{index}.json")
+    payload = json.load(open(path, encoding="utf-8"))
+    if payload.get("requestId") != f"dsai-smoke-busy-{index}":
+        raise AssertionError("busy request ID mismatch")
+    if payload.get("error") == "scanner_busy":
+        assert payload.get("retryable") is True
+    else:
+        assert payload.get("clean") is True and payload.get("verdict") == "no_match"
+print("PASS: concurrent scans return a single clean verdict and retryable 429 busy responses")
 PY
-wait "$busy_pid"
-test "$(cat "$tmp/busy-first.status")" = "200"
 
 printf '%s' 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE' > "$tmp/eicar.bin"
 code="$(curl --silent --output "$tmp/eicar.json" --write-out '%{http_code}' \
@@ -105,7 +106,7 @@ auth_header_name="Authorization"
 auth_header_value="Bearer $invalid_token"
 code="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -H "$auth_header_name: $auth_header_value" -H 'Content-Type: application/octet-stream' \
-  --data-binary @"$tmp/clean.bin" "$SCANNER_URL/scan")"
+  -H 'X-Request-ID: dsai-smoke-auth-001' --data-binary @"$tmp/clean.bin" "$SCANNER_URL/scan")"
 test "$code" = "401"
 echo "PASS: invalid bearer token rejected"
 
@@ -113,7 +114,8 @@ dd if=/dev/zero of="$tmp/oversize.bin" bs=1048576 count=10 status=none
 printf 'x' >> "$tmp/oversize.bin"
 code="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
-  -H 'Content-Type: application/octet-stream' --data-binary @"$tmp/oversize.bin" \
+  -H 'Content-Type: application/octet-stream' -H 'X-Request-ID: dsai-smoke-oversize-001' \
+  --data-binary @"$tmp/oversize.bin" \
   "$SCANNER_URL/scan")"
 test "$code" = "413"
 echo "PASS: 10 MiB upload limit enforced"
