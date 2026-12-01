@@ -7,7 +7,8 @@ import { filterAIHubCategories } from "@shared/aiHubSearch";
 
 const icons = [Bot, Bot, Image, Video, Mic, Music, Globe, Globe, Code2, Search, Workflow, FileSearch, Languages, FileSearch];
 const connectorIds = new Set<string>(AI_HUB_CONNECTOR_SETUP_IDS);
-const featuredProviders = DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")?.providers.filter(provider => provider.id === "chatgpt" || provider.id === "openai-platform") ?? [];
+const featuredProviderOrder = ["chatgpt", "openai-platform", "claude", "gemini", "openrouter"] as const;
+const featuredProviders = featuredProviderOrder.flatMap(id => DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")?.providers.filter(provider => provider.id === id) ?? []);
 const isProviderByokAvailable = (providerId: string) => connectorIds.has(providerId) && Boolean(getAIHubByokConnectorProvider(providerId));
 
 export default function AIHub() {
@@ -65,14 +66,14 @@ export default function AIHub() {
             const referralUrl = buildProviderReferralUrl(provider);
             return <article key={provider.id} className="rounded-xl border border-[#e5ece6] bg-[#fbfdfb] p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#176b4b]">{index === 0 ? "১ম অবস্থান" : "২য় অবস্থান"}</span>
+                <span className="text-[11px] font-bold text-[#176b4b]">{`${(index + 1).toLocaleString("bn-BD")} নম্বর অবস্থান`}</span>
                 {connected && <span className="rounded-full bg-[#e5f4ea] px-2 py-1 text-[10px] font-semibold text-[#236b42]">BYOK সংযোগযোগ্য</span>}
               </div>
               <h2 className="mt-1 text-sm font-semibold text-[#263c30]">{provider.name}</h2>
-              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{index === 0 ? "ChatGPT সরাসরি ব্যবহার করুন—এটি ChatGPT পণ্য, OpenAI API key integration নয়।" : "OpenAI API আলাদা BYOK সংযোগ; নিজের API key ও provider billing ব্যবহার করুন।"}</p>
+              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT সরাসরি ব্যবহার করুন—এটি ChatGPT পণ্য, OpenAI API key integration নয়।" : provider.id === "openai-platform" ? "OpenAI API আলাদা BYOK সংযোগ; নিজের API key ও provider billing ব্যবহার করুন।" : `নিজস্ব ${provider.name} API key দিয়ে DSAI Work Desk-এ ব্যবহার করুন; provider billing আলাদা।`}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : "OpenAI Platform খুলুন"} <ArrowUpRight size={12} /></a>}
-                {index === 1 && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজের API key সংযোগ <ArrowUpRight size={12} /></Link>}
+                {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : index === 1 ? "OpenAI Platform খুলুন" : "অফিসিয়াল সাইট খুলুন"} <ArrowUpRight size={12} /></a>}
+                {index > 0 && connected && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজের API key সংযোগ <ArrowUpRight size={12} /></Link>}
               </div>
             </article>;
           })}
