@@ -541,7 +541,6 @@ export function buildAIProviderFallbackOrder(options: {
     "cloudflare",
     "xai",
     "gemini",
-    "openai",
   ]));
 }
 
