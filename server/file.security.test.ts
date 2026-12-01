@@ -7,6 +7,8 @@ const server = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8"
 const vercelServer = readFileSync(new URL("./_core/vercelApp.ts", import.meta.url), "utf8");
 const routers = readFileSync(new URL("./routers.ts", import.meta.url), "utf8");
 const storageService = readFileSync(new URL("./fileUploadService.ts", import.meta.url), "utf8");
+const yaraAuditSource = readFileSync(new URL("./yaraScanAudit.ts", import.meta.url), "utf8");
+const disableMalwareBazaarCronMigration = readFileSync(new URL("../supabase/migrations/20261202001000_disable_malwarebazaar_cron.sql", import.meta.url), "utf8");
 const vercelConfig = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")) as { crons?: Array<{ path: string; schedule: string }> };
 const securitySource = readFileSync(new URL("./fileSecurity.ts", import.meta.url), "utf8");
 const vercelFileRoutes = readFileSync(new URL("./_core/fileUploadRoutes.ts", import.meta.url), "utf8");
@@ -267,4 +269,17 @@ describe("DSAI file security pipeline", () => {
     expect(vercelFileRoutes).toContain("req.headers.authorization !== `Bearer ${cronSecret}`");
     expect(vercelFileRoutes).not.toContain('app.post("/api/files/upload",');
   });
+  it("uses Render-hosted YARA as the sole active malware provider and disables the legacy feed scheduler", () => {
+    expect(vercelFileRoutes).not.toContain("checkMalwareHashIntelligence");
+    expect(server).not.toContain("checkMalwareHashIntelligence");
+    expect(vercelApp).not.toContain("syncMalwareBazaar");
+    expect(vercelApp).not.toContain("/api/scheduled/syncMalwareBazaar");
+    expect(yaraAuditSource).toContain("INSERT INTO private.file_scan_history");
+    expect(yaraAuditSource).toContain('"yara"');
+    expect(securitySource).not.toContain('"hash-intel"');
+    expect(securitySource).not.toContain('"malwarebazaar"');
+    expect(disableMalwareBazaarCronMigration).toContain("cron.alter_job");
+    expect(disableMalwareBazaarCronMigration).toContain("active := false");
+  });
+
 });

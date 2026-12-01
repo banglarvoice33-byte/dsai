@@ -12,7 +12,7 @@ import { checkDatabaseReady } from "../db";
 import { cleanupExpiredFileAssets, fileUploadAvailability, getCleanFileAsset, getUserFileAsset, malwareScannerStatus, markUserFileClean, markUserFileInfected, markUserFileRejected, registerQuarantinedFileAsset, sha256Hex, validateUploadMetadata } from "../fileSecurity";
 import { createSignedPrivateDownload, createSignedPrivateUpload, deletePrivateFile, readPrivateFile, scanWithYara, YaraSignatureMatchError } from "../fileUploadService";
 import { releaseR2StorageUsage } from "../r2Quota";
-import { checkMalwareHashIntelligence, recordYaraScan } from "../malwareHashIntelligence";
+import { recordYaraScan } from "../yaraScanAudit";
 import { sdk } from "./sdk";
 import { serveStatic, setupVite } from "./vite";
 import { applySecurityHeaders } from "../securityPolicy";
@@ -202,14 +202,6 @@ const app = express();
           antivirusScanned: false,
           message: "ফাইলটি private quarantine-এ রাখা হয়েছে। Malware scanner চালু না হওয়া পর্যন্ত download বা AI processing করা যাবে না।",
         });
-        return;
-      }
-      const hashIntel = await checkMalwareHashIntelligence({ userId: user.id, fileAssetId: id, sha256: asset.sha256 });
-      if (hashIntel.blocked) {
-        await markUserFileInfected(user.id, id, hashIntel.source === "malwarebazaar" ? "malwarebazaar" : "hash-intel");
-        await deletePrivateFile(asset.storageKey);
-        if (asset.storageKey.startsWith("r2:")) await releaseR2StorageUsage(asset.byteSize);
-        res.status(422).json({ error: "known-malicious-hash" });
         return;
       }
       let yaraResult: Awaited<ReturnType<typeof scanWithYara>>;
