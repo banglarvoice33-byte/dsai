@@ -261,3 +261,32 @@ Source: `server/routers.ts` on the audit branch. The transport path is `/api/trp
 ## 16. Service completeness map
 
 Service docs now exist under `docs/services/` for Work Desk, files/documents, AI Hub/image generation, connectors/BYOK/workspaces, lead CRM, admin/governance, identity/entitlements, Creative Studio, access cases, scholarship/entitlements and contract acknowledgments. Public marketing/legal routes are documented in the route inventory above. These service documents describe known contracts and explicitly flag unsupported CRUD, export, notification, connector OAuth or agent capabilities rather than inventing them.
+
+
+## 17. Additional REST routes and environment configuration
+
+### Additional verified REST routes
+
+| Method | Path | Behavior | Permission / error handling |
+|---|---|---|---|
+| DELETE | `/api/files/:id` | Delete the authenticated user's file asset; returns `{ok:true,deleted:true}` | Same-origin + authenticated owner; 400/401/403/404/500 |
+| GET | `/api/oauth/callback` | Legacy OAuth callback only | Returns 404 when legacy OAuth config is absent; validates code/state and one-time nonce cookie; 400/403/500 otherwise |
+| GET | `/manus-storage/*` | Legacy storage proxy requests a presigned GET URL from configured storage backend and redirects 307 | Uses server-held forge credential; no separate user auth check appears in this handler; review whether upstream authorization is sufficient before exposing new UI actions |
+
+### Environment variable names observed in source (values intentionally omitted)
+
+- Runtime/auth/database: `VITE_APP_ID`, `JWT_SECRET`, `DATABASE_URL`, `POSTGRES_URL`, `OAUTH_SERVER_URL`, `OWNER_OPEN_ID`, `NODE_ENV`, `DSAI_RUNTIME_MODE`, `DSAI_PRIVATE_ALPHA`, `DSAI_PRIVATE_ALPHA_BIND`.
+- Forge/storage compatibility: `BUILT_IN_FORGE_API_URL`, `BUILT_IN_FORGE_API_KEY`.
+- CAPTCHA: `CAPTCHA_SECRET_KEY`, `VITE_CAPTCHA_SITE_KEY`, `CAPTCHA_VERIFY_URL`, `CAPTCHA_ALLOWED_HOSTNAME`, `CAPTCHA_ENABLED`.
+- File/object storage/scanning: `FILE_STORAGE_PROVIDER`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_OBJECT_PREFIX`, `MALWARE_SCANNER_URL`, `MALWARE_SCANNER_API_KEY`.
+- Cron/threat intelligence: `CRON_SECRET`, `SUPABASE_CRON_SECRET`, `MALWAREBAZAAR_AUTH_KEY`.
+- AI/BYOK: `AI_FREE_ONLY_MODE`, `AI_CLOUDFLARE_FREE_QUOTA_CONFIRMED`, `AI_GEMINI_FREE_QUOTA_CONFIRMED`, `AI_PROVIDERS_ENABLED`, `BYOK_REQUEST_MAX`, `BYOK_GEMINI_MODELS`, `BYOK_GEMINI_MODEL`, `DSAI_CONNECTOR_ACTIVE_KEY_ID`, `APP_PUBLIC_URL`.
+- Billing: `BILLING_WEBHOOK_SECRET`.
+
+This is a source-observed name list, not a claim that every variable is set in Vercel or Supabase. Do not read, copy, commit or display secret values. The Vercel project is Hobby and its function duration is capped at 60 seconds in the current config.
+
+### Integration and billing boundaries
+- User connector procedures are API-key based; provider names are validated by a server enum. OAuth callback is a legacy flow and is disabled unless legacy app/OAuth configuration exists.
+- Supabase Edge Functions are deployed separately from the Vercel API.
+- Stripe-compatible billing webhook verifies and records event receipts; complete checkout/subscription lifecycle was not verified.
+- No durable notification inbox/delivery provider was verified; see `docs/services/notifications.md`.
