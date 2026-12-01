@@ -99,7 +99,7 @@ For every mutation, UI/API contract must document input/output, auth, role/owner
 
 The live database also contains Supabase-managed `auth` and `vault` schemas and the `v_daily_cost` view. Their internal platform tables are not application-owned models.
 
-**Schema evidence:** live table inspection confirmed RLS enabled on the listed application tables. PKs, FKs, column definitions, defaults, unique constraints and indexes were queried from PostgreSQL catalog views; the full field-level dump is too large for this summary and should be regenerated as a machine-readable schema artifact in a follow-up tooling task. Do not infer absent foreign keys from ORM conventions.
+**Schema evidence:** the complete live PostgreSQL catalog snapshot is committed as `docs/database-schema-inventory.json` (61 public/private relations in this snapshot). It includes each relation's columns, data types, nullability, defaults, primary/foreign/unique/check constraints, index definitions, RLS enabled/forced flags and RLS policies. Do not infer absent foreign keys from ORM conventions. Refresh this artifact after approved schema changes.
 
 ### Relationships and constraints
 
