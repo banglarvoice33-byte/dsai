@@ -7,6 +7,8 @@ import { filterAIHubCategories } from "@shared/aiHubSearch";
 
 const icons = [Bot, Bot, Image, Video, Mic, Music, Globe, Globe, Code2, Search, Workflow, FileSearch, Languages, FileSearch];
 const connectorIds = new Set<string>(AI_HUB_CONNECTOR_SETUP_IDS);
+const featuredProviders = DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")?.providers.filter(provider => provider.id === "chatgpt" || provider.id === "openai-platform") ?? [];
+const isProviderConnected = (providerId: string) => providerId === "openai-platform" ? connectorIds.has("openai-platform") : connectorIds.has(providerId);
 
 export default function AIHub() {
   const [selected, setSelected] = useState<AIHubCategoryId | "all">(() => {
@@ -75,7 +77,7 @@ export default function AIHub() {
           })}
         </div>
       </section>
-      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>DSAI-তে চালু:</strong> নিজের সংযোগের চাবি Work Desk-এ যোগ করুন—নিজস্ব Gemini সংযোগের চাবি বা নিজস্ব OpenRouter সংযোগের চাবি। Gemini ব্যবহারের আগে সম্ভাব্য খরচে সম্মতি আবশ্যক। <strong>শুধু তালিকায়:</strong> সংশ্লিষ্ট প্রতিষ্ঠানের অফিসিয়াল সাইটে ব্যবহার করুন।</p>
+      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>DSAI-তে চালু:</strong> নিজের সংযোগের চাবি Work Desk-এ যোগ করুন—OpenAI API, Gemini বা OpenRouter। প্রতিটি paid request-এর আগে server-side billing consent আবশ্যক। <strong>শুধু তালিকায়:</strong> সংশ্লিষ্ট প্রতিষ্ঠানের অফিসিয়াল সাইটে ব্যবহার করুন।</p>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5e6e63]" aria-live="polite">
         <p><strong className="font-semibold text-[#314b3a]">{visibleCount.toLocaleString("bn-BD")}</strong>টি সেবা পাওয়া গেছে</p>
@@ -100,7 +102,7 @@ export default function AIHub() {
             </div>
             <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3">
               {category.providers.map(provider => {
-                const active = connectorIds.has(provider.id);
+                const active = isProviderConnected(provider.id);
                 const referralUrl = buildProviderReferralUrl(provider);
                 return <article key={provider.id} className="flex min-w-0 flex-col rounded-xl border border-[#e7ece7] bg-[#fcfdfc] p-3">
                   <div className="flex items-start justify-between gap-2">
