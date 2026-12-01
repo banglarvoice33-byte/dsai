@@ -33,3 +33,8 @@ No secret exposure; explicit scope consent; real connection test; server-side au
 - `capabilities.snapshot` — protected capability snapshot; configured does not mean runtime acceptance passed.
 
 The inspected user connector procedures are API-key based. OAuth route registration exists, but provider-specific OAuth route contracts remain unverified.
+
+
+## OAuth and storage compatibility routes
+- `GET /api/oauth/callback` is a legacy OAuth callback. It returns 404 when legacy OAuth server/app configuration is absent, requires code/state and verifies a one-time state nonce cookie before token exchange. Supabase is the primary login flow and does not use this callback.
+- `GET /manus-storage/*` is a legacy presigned-GET proxy using server-held forge credentials. It is not the same as user-installable connector OAuth. Verify upstream authorization before adding it to user-facing navigation.
