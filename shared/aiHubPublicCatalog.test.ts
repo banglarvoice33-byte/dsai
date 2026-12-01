@@ -21,6 +21,8 @@ describe("public AI Hub catalog", () => {
     expect(isAiHubConnectorSetupAvailable("claude")).toBe(true);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace"');
     expect(aiHubPage).toContain("সরাসরি ব্যবহার");
+    expect(aiHubPage).toContain('aria-label="১৪০টি সেবার শ্রেণিবিন্যাস"');
+    expect(aiHubPage).toContain("directoryStatusCounts[\"direct-use\"]");
     expect(aiHubPage).toContain("DSAI integration দাবি করা হচ্ছে না");
     expect(aiHubPage).toContain("বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম");
     expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform", "claude", "gemini", "openrouter"] as const;');
