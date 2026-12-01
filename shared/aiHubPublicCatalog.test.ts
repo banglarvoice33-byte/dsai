@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildProviderReferralUrl, DSAI_AI_HUB_CATEGORIES } from "./aiHubPublicCatalog";
-import { isAiHubConnectorSetupAvailable } from "./aiHubCapabilities";
+import { AI_HUB_BYOK_CONNECTOR_MAP, isAiHubConnectorSetupAvailable } from "./aiHubCapabilities";
 
 const aiHubPage = readFileSync(new URL("../client/src/pages/AIHub.tsx", import.meta.url), "utf8");
 
@@ -18,7 +18,7 @@ describe("public AI Hub catalog", () => {
     expect(isAiHubConnectorSetupAvailable("openrouter")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("gemini")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(true);
-    expect(isAiHubConnectorSetupAvailable("claude")).toBe(false);
+    expect(isAiHubConnectorSetupAvailable("claude")).toBe(true);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace"');
     expect(aiHubPage).toContain("DSAI Connector সেটআপ");
     expect(aiHubPage).toContain("DSAI integration নয়");
@@ -29,6 +29,25 @@ describe("public AI Hub catalog", () => {
     expect(aiHubPage).toContain("generation-এর আগে খরচের সম্মতি আবশ্যক");
     expect(aiHubPage).toContain("এআই সেবা খুঁজুন");
     expect(aiHubPage).toContain("আবার খুঁজুন");
+  });
+
+  it("classifies every directory provider as verified BYOK or directory-only, with no implicit activation", () => {
+    const providers = DSAI_AI_HUB_CATEGORIES.flatMap(category => category.providers);
+    const ids = new Set(providers.map(provider => provider.id));
+    for (const id of Object.keys(AI_HUB_BYOK_CONNECTOR_MAP)) expect(ids.has(id)).toBe(true);
+    for (const provider of providers) {
+      expect(isAiHubConnectorSetupAvailable(provider.id)).toBe(
+        Object.prototype.hasOwnProperty.call(AI_HUB_BYOK_CONNECTOR_MAP, provider.id),
+      );
+    }
+    expect(AI_HUB_BYOK_CONNECTOR_MAP).toEqual({
+      openrouter: "openrouter",
+      gemini: "gemini",
+      "openai-platform": "openai",
+      claude: "anthropic",
+    });
+    expect(isAiHubConnectorSetupAvailable("unknown-provider")).toBe(false);
+    expect(isAiHubConnectorSetupAvailable("meta-ai")).toBe(false);
   });
 
   it("ships only fields needed to render the public directory", () => {
