@@ -17,7 +17,8 @@ PY
 printf '%s' 'ordinary DSAI benign test content' > "$tmp/clean.bin"
 code="$(curl --silent --output "$tmp/clean.json" --write-out '%{http_code}' \
   -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
-  -H 'Content-Type: application/octet-stream' --data-binary @"$tmp/clean.bin" \
+  -H 'Content-Type: application/octet-stream' -H 'X-Request-ID: dsai-smoke-clean-001' \
+  --data-binary @"$tmp/clean.bin" \
   "$SCANNER_URL/scan")"
 test "$code" = "200"
 python - "$tmp/clean.json" <<'PY'
@@ -43,27 +44,54 @@ with open(sys.argv[1], "wb") as output:
 PY
 code="$(curl --silent --output "$tmp/large.json" --write-out '%{http_code}' \
   -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
-  -H 'Content-Type: application/octet-stream' --data-binary @"$tmp/large.bin" \
+  -H 'Content-Type: application/octet-stream' -H 'X-Request-ID: dsai-smoke-large-001' \
+  --data-binary @"$tmp/large.bin" \
   "$SCANNER_URL/scan")"
 test "$code" = "200"
 python - "$tmp/large.json" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
 assert p["clean"] is True and p["engine"] == "yara" and p["verdict"] == "no_match"
+assert p["requestId"] == "dsai-smoke-large-001"
 assert p["peakRssBytes"] > 0
 print(f"PASS: 9 MiB real scan; peak process RSS={p['peakRssBytes']} bytes; duration={p['durationMs']} ms")
 PY
 
+# Hold the single scan slot while a second authenticated request arrives.
+busy_first_id="dsai-smoke-busy-first-001"
+busy_second_id="dsai-smoke-busy-second-001"
+curl --silent --output "$tmp/busy-first.json" --write-out '%{http_code}' --limit-rate 1M \
+  -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
+  -H 'Content-Type: application/octet-stream' -H "X-Request-ID: $busy_first_id" \
+  --data-binary @"$tmp/large.bin" "$SCANNER_URL/scan" > "$tmp/busy-first.status" &
+busy_pid=$!
+sleep 0.25
+busy_code="$(curl --silent --output "$tmp/busy-second.json" --write-out '%{http_code}' \
+  -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
+  -H 'Content-Type: application/octet-stream' -H "X-Request-ID: $busy_second_id" \
+  --data-binary @"$tmp/clean.bin" "$SCANNER_URL/scan")"
+test "$busy_code" = "429"
+python - "$tmp/busy-second.json" <<'PY'
+import json, sys
+p=json.load(open(sys.argv[1], encoding="utf-8"))
+assert p["error"] == "scanner_busy" and p["retryable"] is True
+assert p["requestId"] == "dsai-smoke-busy-second-001"
+print("PASS: concurrent scan rejected with retryable 429 and correlated request ID")
+PY
+wait "$busy_pid"
+test "$(cat "$tmp/busy-first.status")" = "200"
+
 printf '%s' 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE' > "$tmp/eicar.bin"
 code="$(curl --silent --output "$tmp/eicar.json" --write-out '%{http_code}' \
   -H "Authorization: Bearer $MALWARE_SCANNER_API_KEY" \
-  -H 'Content-Type: application/octet-stream' --data-binary @"$tmp/eicar.bin" \
+  -H 'Content-Type: application/octet-stream' -H 'X-Request-ID: dsai-smoke-match-001' \
+  --data-binary @"$tmp/eicar.bin" \
   "$SCANNER_URL/scan")"
 test "$code" = "422"
 python - "$tmp/eicar.json" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
-assert p["clean"] is False and p["engine"] == "yara"
+assert p["clean"] is False and p["engine"] == "yara" and p["requestId"] == "dsai-smoke-match-001"
 match = next((rule for rule in p["rules"] if rule.get("rule") == "DSAI_EICAR_Test_Signature"), None)
 assert match is not None
 assert match["author"] == "DSAI Engineering"

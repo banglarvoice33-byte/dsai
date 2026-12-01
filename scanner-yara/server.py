@@ -12,7 +12,7 @@ import tempfile
 import re
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -223,9 +223,11 @@ class Handler(BaseHTTPRequestHandler):
             SCAN_SLOT.release()
 
 
-class Server(HTTPServer):
-    # Synchronous request handling guarantees at most one in-flight scan and avoids unbounded threads.
+class Server(ThreadingHTTPServer):
+    # Threaded request handling lets the semaphore reject concurrent scans with a bounded 429 response.
     allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 16
 
 
 if __name__ == "__main__":
