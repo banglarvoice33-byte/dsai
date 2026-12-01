@@ -14,6 +14,13 @@ const getProviderStatusLabel = (providerId: string) => {
   const status = getAIHubDirectoryStatus(providerId);
   return status === "byok" ? "BYOK সংযোগযোগ্য" : status === "direct-use" ? "সরাসরি ব্যবহার" : "Directory";
 };
+const directoryStatusCounts = DSAI_AI_HUB_CATEGORIES.flatMap(category => category.providers).reduce(
+  (counts, provider) => {
+    counts[getAIHubDirectoryStatus(provider.id)] += 1;
+    return counts;
+  },
+  { byok: 0, "direct-use": 0, directory: 0 } as Record<"byok" | "direct-use" | "directory", number>,
+);
 
 export default function AIHub() {
   const [selected, setSelected] = useState<AIHubCategoryId | "all">(() => {
@@ -107,6 +114,11 @@ export default function AIHub() {
         </div>
       </section>
       <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>BYOK:</strong> যাচাইকৃত সংযোগ Work Desk-এ ব্যবহার করুন; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> API, SDK, অবকাঠামো বা self-hosted টুলের অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>
+      <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪০টি সেবার শ্রেণিবিন্যাস">
+        <span className="rounded-full bg-[#e5f4ea] px-2.5 py-1">BYOK {directoryStatusCounts.byok.toLocaleString("bn-BD")}</span>
+        <span className="rounded-full bg-[#edf3ee] px-2.5 py-1">Direct Use {directoryStatusCounts["direct-use"].toLocaleString("bn-BD")}</span>
+        <span className="rounded-full bg-[#f1f3f1] px-2.5 py-1">Directory {directoryStatusCounts.directory.toLocaleString("bn-BD")}</span>
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5e6e63]" aria-live="polite">
         <p><strong className="font-semibold text-[#314b3a]">{visibleCount.toLocaleString("bn-BD")}</strong>টি সেবা পাওয়া গেছে</p>
