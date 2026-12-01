@@ -332,7 +332,7 @@ export async function connectUserConnector(
   try { encrypted = encryptConnectorSecret({ apiKey }, encryptionKey, { userId, provider: input.provider }); }
   finally { encryptionKey.fill(0); }
   const hint = apiKey.slice(-4);
-  const persisted = await getSql()< { inserted: boolean }[]>\x60
+  const persisted = await getSql()< { inserted: boolean }[]>`
     insert into private.user_connector_credentials
       (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
        secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
