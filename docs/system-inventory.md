@@ -211,3 +211,53 @@ No live policy/index modifications were made.
 - Browser E2E coverage per user-facing service.
 
 **Status:** partial evidence-based inventory created; not a claim that every endpoint/integration has been exhaustively discovered. Unknowns remain explicitly marked instead of fabricated.
+
+
+## 15. Verified tRPC procedure catalog
+
+Source: `server/routers.ts` on the audit branch. The transport path is `/api/trpc/<router>.<procedure>`. Queries use tRPC query semantics; mutations use mutation semantics. Exact input/output schemas are defined in the router source and are not duplicated here in full.
+
+| Router | Procedures | Middleware |
+|---|---|---|
+| `capabilities` | `snapshot` | protected |
+| `aiProviders` | `status`, `test`, `benchmark` | admin |
+| `userConnectors` | `list`, `connect`, `test`, `disconnect` | protected |
+| `aiAssistant` | `providerStatus`, `complete` | protected |
+| `auth` | `me`, `captchaConfig`, `verifyCaptcha`, `logout` | public procedures; session context may be present |
+| `waitlist` | `join` | public |
+| `lead` | `preview`, `compose`, `list`, `save`, `update`, `activities` | preview public; remaining protected |
+| `contractAcknowledgment` | `status`, `create`, `list`, `open`, `markViewed`, `confirm` | status/create/list protected; token actions public |
+| `guestDemo` | `preview` | public |
+| `traces` | `list`, `create` | protected |
+| `performance` | `list`, `record` | list protected; record admin |
+| `evaluation` | `listBenchmarks`, `recordBenchmark`, `runBengali`, `listGates`, `recordGate` | list protected; record/run admin |
+| `oauthTests` | `list`, `record` | protected |
+| `admin.operations` | `snapshot` | admin |
+| `admin.deletion` | `list`, `update` | admin |
+| `admin.changelog` | `list`, `create`, `setStatus` | admin |
+| `admin.searchAnalytics` | `list` | admin |
+| `admin.connectors` | `list`, `test`, `setEnabled` | admin |
+| `admin.imageGeneration` | `status` | admin |
+| `admin.traces` | `list` | admin |
+| `admin.scholarship` | `list`, `review` | admin |
+| `search` | `record` | public |
+| `changelog` | `published` | public |
+| `workDesk` | `openRouterFreeModels`, `textTasks`, `conversations`, `usage`, `searchConversations`, `conversationMessages`, `renameConversation`, `setConversationPinned`, `setConversationArchived`, `deleteConversation`, `createTextTask`, `startTextTask`, `saveTextTaskResult`, `retryTextTask`, `textTask`, `cancelTextTask`, `tasks`, `processPending`, `task`, `createTask`, `cancelTask`, `retryTask` | protected |
+| `files` | `policy`, `list` | protected |
+| `scholarship` | `status`, `application`, `submit`, `consume` | protected |
+| `privacy` | `requestDeletion` | public; authenticated user ID is attached when present |
+| `access` | `list`, `create` | protected |
+| `creative` | `list`, `preview`, `jobPlan`, `request` | list/jobPlan/request protected; preview public |
+| `system` | system router procedures | delegated to `systemRouter`; inspect that module for full contract |
+
+**Important contract observations**
+- `workDesk.createTextTask` requires prompt (3–12,000 chars) and idempotency key (16–128 chars); Gemini requires explicit provider billing consent; requested model is restricted to OpenRouter Free model selection.
+- `workDesk.createTask` requires a clean/ready file and idempotency key; scanner-unavailable or unsafe file is rejected.
+- `lead.save` requires a contact name and at least one email or phone; daily save limit is 20 per owner in the current handler.
+- `creative.jobPlan` passes `providerConfigured: false`; it is planning, not provider execution.
+- `userConnectors.connect` accepts an API key but stores it through the connector service; paid provider attempts are blocked by current free-only policy.
+- Public token procedures in contract acknowledgment are bearer-token capabilities; treat tokens as secrets.
+
+## 16. Service completeness map
+
+Service docs now exist under `docs/services/` for Work Desk, files/documents, AI Hub/image generation, connectors/BYOK/workspaces, lead CRM, admin/governance, identity/entitlements, Creative Studio, access cases, scholarship/entitlements and contract acknowledgments. Public marketing/legal routes are documented in the route inventory above. These service documents describe known contracts and explicitly flag unsupported CRUD, export, notification, connector OAuth or agent capabilities rather than inventing them.
