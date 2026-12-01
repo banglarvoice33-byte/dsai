@@ -55,7 +55,7 @@ describe("AI provider cancellation guard", () => {
 describe("AI provider fail-closed defaults", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare"] as const)(
+  it.each(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare", "groq"] as const)(
     "%s rejects calls while the global provider flag is disabled",
     async provider => {
       vi.stubEnv("AI_PROVIDERS_ENABLED", "false");
@@ -87,6 +87,8 @@ describe("AI provider free-only routing policy", () => {
     expect(isProviderAllowedInFreeOnlyMode("openai", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("anthropic", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("anthropic", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("groq", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("groq", false)).toBe(true);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, true)).toBe(true);
   });
@@ -261,7 +263,7 @@ describe("AI provider status exposure contract", () => {
   });
 });
 
-describe("OpenAI and Anthropic direct BYOK adapters", () => {
+describe("OpenAI, Anthropic and Groq direct BYOK adapters", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("sends Anthropic Messages API headers and extracts text plus provider-reported usage", async () => {
@@ -287,6 +289,37 @@ describe("OpenAI and Anthropic direct BYOK adapters", () => {
     expect(result.text).toBe("Claude response");
     expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 8, totalTokens: null, providerCostUsd: null });
     expect(JSON.stringify(result)).not.toContain("test-fixture-anthropic-key-not-real");
+  });
+
+
+  it("sends Groq OpenAI-compatible chat requests with the owner's key and does not estimate cost", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "chatcmpl_groq_fixture",
+      model: "llama-3.3-70b-versatile",
+      choices: [{ message: { content: "Groq response" } }],
+      usage: { prompt_tokens: 18, completion_tokens: 9, total_tokens: 27 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "groq",
+      apiKeyOverride: "test-fixture-groq-api-key-not-real",
+      messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
+      maxTokens: 256,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.groq.com/openai/v1/chat/completions", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-groq-api-key-not-real" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toEqual({
+      model: "llama-3.3-70b-versatile",
+      messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
+      max_tokens: 256,
+      stream: false,
+    });
+    expect(result.text).toBe("Groq response");
+    expect(result.usage).toEqual({ inputTokens: 18, outputTokens: 9, totalTokens: 27, providerCostUsd: null });
+    expect(JSON.stringify(result)).not.toContain("test-fixture-groq-api-key-not-real");
   });
 
   it("uses OpenAI's current Chat Completions token budget field with the owner's key", async () => {
