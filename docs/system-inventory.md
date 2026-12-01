@@ -340,3 +340,26 @@ The Vercel `processDocumentTasks` cron remains configured daily at 04:30 UTC in 
 3. **Private RLS no-policy tables:** four private service-owned tables have no client policies. Keep deny-by-default; verify service-role grants and function access before adding policies.
 4. **API timeout group:** Vercel reports eight 60-second timeouts on `/api` affecting two users; exact request/procedure is unknown. Recent 30-minute error-log query was empty; Hobby retention prevented retrieval of the older individual runtime records. Add request-level duration and procedure correlation without logging prompts, credentials or PII.
 5. **Function/database region mismatch:** Vercel deployment reports `iad1`, Supabase database is `ap-south-1`. Treat as a latency investigation item, not proof of timeout causation.
+
+
+## 22. Deployed Supabase AI Edge Function contracts
+
+| Function | Version | JWT verification | Verified purpose |
+|---|---:|---|---|
+| `smart-handler` | 5 | enabled | Groq-backed Bengali AI super API: OCR, document scan, explain, draft, chat, transcription; owner-scoped history/delete/expense report |
+| `paddle-ocr` | 8 | enabled | SiliconFlow PaddleOCR-VL proxy; imageBase64 input; extracted text response |
+| `dsai-image-generate` | 24 | enabled | Authenticated OpenRouter Recraft Free image generation, private image storage/history |
+| `dsai-health` | 14 | disabled | Health endpoint; public access is intentional only if response is non-sensitive |
+
+The `smart-handler` is a separate deployed API and was not listed in the Vercel Express REST table. Its action catalog and default quota limits are documented in `docs/services/supabase-ai-edge-services.md`. The `paddle-ocr` function returns `confidence: 0`; do not present this as calibrated confidence. Both Groq and SiliconFlow require server-side credentials; ACTIVE deployment does not prove credentials/quota/provider availability.
+
+## 23. Database extensions and triggers
+
+Installed extensions relevant to the application include `pg_cron` 1.6.4, `pg_net` 0.20.4, `vector` 0.8.2, `pgcrypto` 1.3, `pg_stat_statements` 1.11 and `supabase_vault` 0.3.1.
+
+Live public/private trigger inspection found:
+- `private.contract_acknowledgment_events`: append-only event guard.
+- `private.contract_acknowledgments`: immutable document snapshot guard.
+- `private.document_task_events`: append-only task event guard.
+
+Full columns, constraints, indexes and policies are captured in `docs/database-schema-inventory.json`.
