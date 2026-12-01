@@ -18,6 +18,8 @@ Login/signup, session loading, retry on network failure, forbidden state, member
 ## Permissions and validation
 Server-side identity verification; role must come from trusted server-controlled claims/records, not user-editable metadata. Owner predicates and RLS are required. Do not rely on route hiding.
 
+**High-priority live finding:** `workspace_members` currently grants `authenticated` INSERT/SELECT/UPDATE/DELETE and has an INSERT policy allowing a user to insert their own `user_id` with `role='owner'` without verifying ownership of the target `workspace_id`. This could allow cross-workspace owner escalation and membership-based visibility. No exploit was attempted. Do not expose workspace switching/invitations/shared workspace keys until a server-only membership mutation and negative RLS test are in place.
+
 ## Error handling
 Network error is not equivalent to logged out; retry when session lookup fails. Invalid/expired token returns unauthorized; admin denial is forbidden. Avoid redirect loops.
 
