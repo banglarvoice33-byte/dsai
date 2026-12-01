@@ -71,7 +71,7 @@ describe("AI provider fail-closed defaults", () => {
     vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
     vi.stubEnv("DATABASE_URL", "");
     await expect(runAIProvider({
-      provider: "openai",
+      provider: "openrouter",
       messages: [{ role: "user", content: "health check" }],
     })).rejects.toThrow("database is not configured");
   });
