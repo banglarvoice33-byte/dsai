@@ -39,7 +39,7 @@ export function resolveWorkDeskLeaseExpiryDisposition(input: {
 }
 
 export function resolveWorkDeskFailureDisposition(input: {
-  requestedProvider?: "openrouter" | "gemini" | null;
+  requestedProvider?: WorkDeskProvider | null;
   providerCompletionReceived: boolean;
   providerChargeStatus?: WorkDeskChargeStatus;
   /** False only when failure happened before provider I/O was invoked. */
