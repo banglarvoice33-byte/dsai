@@ -335,9 +335,10 @@ describe("DSAI file security pipeline", () => {
       }),
     ];
     for (const failure of failures) {
-      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-        failure instanceof Error ? Promise.reject(failure) : failure,
-      );
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+        if (failure instanceof Error) throw failure;
+        return failure;
+      });
       vi.stubGlobal("fetch", fetchMock);
       await expect(scanWithYara(bytes, scanId)).rejects.toThrow();
       vi.unstubAllGlobals();
