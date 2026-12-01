@@ -112,10 +112,10 @@ describe("DSAI discovery layer", () => {
     expect(workDeskTextPanel).toContain("আবার পাঠালে দ্বৈত চার্জ হতে পারে");
     expect(workDeskTextPanel).not.toContain("Provider request status");
     expect(workDeskTextPanel).not.toContain("প্রযুক্তিগত তথ্য");
-    expect(aiHub).toContain("OpenAI API, Gemini বা OpenRouter");
+    expect(aiHub).toContain("ChatGPT প্রথম, OpenAI API দ্বিতীয়");
     expect(aiHub).toContain("BYOK সংযোগযোগ্য");
-    expect(aiHub).toContain("শুধু তালিকায়");
-    expect(aiHub).toContain("এখনো যাচাইকৃত DSAI BYOK integration নেই");
+    expect(aiHub).toContain("সরাসরি ব্যবহার");
+    expect(aiHub).toContain("DSAI integration দাবি করা হচ্ছে না");
     expect(aiHub).toContain("নিজের সংযোগের চাবি");
     expect(aiHub).not.toContain("OPENAI_API_KEY");
     expect(aiHub).not.toContain("ANTHROPIC_API_KEY");
