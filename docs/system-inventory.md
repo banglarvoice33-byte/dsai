@@ -310,3 +310,8 @@ This connector flow accepts provider API keys, not Google Drive/Calendar OAuth s
 - Supabase security advisor: 4 RLS-enabled private tables have no policies (`user_connector_audit_log`, `workdesk_conversation_messages`, `workdesk_text_conversations`, `workdesk_usage_events`). These are private/service-owned tables; absence of client policies can be intentional deny-by-default. Verify service-role-only access before any policy change.
 - Supabase Auth advisor: leaked-password protection is disabled (WARN). Enablement is an account-level security setting and was not changed during this work.
 - Performance advisor: 12 unindexed foreign keys, 22 auth RLS init-plan warnings and 28 unused-index findings. Treat as workload review items, not automatic index deletion or policy rewrite instructions.
+
+### Additional tRPC and notification procedures
+- `system.health` — public query; timestamp input, returns `{ok:true}`.
+- `system.notifyOwner` — admin-only mutation; title 1–1,200 chars and content 1–20,000 chars; sends through the configured Manus Notification Service. This is an owner notification, not a user inbox.
+- `lead.preview` is deterministic dry-run planning only; `outboundSendAllowed: false`, and no external email/SMS/calendar action is executed.
