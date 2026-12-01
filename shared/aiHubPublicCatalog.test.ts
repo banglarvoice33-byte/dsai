@@ -20,15 +20,15 @@ describe("public AI Hub catalog", () => {
     expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("claude")).toBe(true);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace"');
-    expect(aiHubPage).toContain("DSAI Connector সেটআপ");
-    expect(aiHubPage).toContain("DSAI integration নয়");
+    expect(aiHubPage).toContain("সরাসরি ব্যবহার");
+    expect(aiHubPage).toContain("DSAI integration দাবি করা হচ্ছে না");
     expect(aiHubPage).toContain("বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম");
     expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform", "claude", "gemini", "openrouter"] as const;');
     expect(aiHubPage).toContain('{`${(index + 1).toLocaleString("bn-BD")} নম্বর অবস্থান`}');
     expect(aiHubPage).toContain("ChatGPT খুলুন");
     expect(aiHubPage).toContain("OpenAI API আলাদা BYOK সংযোগ");
     expect(aiHubPage).toContain("AI_HUB_CONNECTOR_SETUP_IDS");
-    expect(aiHubPage).toContain("generation-এর আগে খরচের সম্মতি আবশ্যক");
+    expect(aiHubPage).toContain("paid request-এর আগে সম্মতি আবশ্যক");
     expect(aiHubPage).toContain("এআই সেবা খুঁজুন");
     expect(aiHubPage).toContain("আবার খুঁজুন");
   });
