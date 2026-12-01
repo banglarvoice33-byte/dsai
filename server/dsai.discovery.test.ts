@@ -116,7 +116,7 @@ describe("DSAI discovery layer", () => {
     expect(aiHub).toContain("BYOK সংযোগযোগ্য");
     expect(aiHub).toContain("সরাসরি ব্যবহার");
     expect(aiHub).toContain("DSAI integration দাবি করা হচ্ছে না");
-    expect(aiHub).toContain("নিজের API key সংযোগ");
+    expect(aiHub).toContain("নিজস্ব সংযোগ সেটআপ");
     expect(aiHub).not.toContain("OPENAI_API_KEY");
     expect(aiHub).not.toContain("ANTHROPIC_API_KEY");
     expect(app).toContain('import RequireAuth from "./components/RequireAuth";');
