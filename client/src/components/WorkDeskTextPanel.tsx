@@ -290,6 +290,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   });
 
   const allTasks = tasks.data ?? [];
+  const retryTaskWithConsent = (taskId: string) => {
+    const task = allTasks.find(item => item.id === taskId);
+    const paid = Boolean(task?.requestedProvider && task.requestedProvider !== "openrouter");
+    if (paid && !window.confirm("এই retry-তে আপনার নিজস্ব provider API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে। আপনি কি এই নতুন paid request-এ সম্মতি দিচ্ছেন?")) return;
+    retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}) });
+  };
   const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
   const completedCount = allTasks.filter(task => task.status === "completed").length;
   const failedCount = allTasks.filter(task => task.status === "failed").length;
@@ -718,7 +724,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm leading-6 text-rose-800">
                     দুঃখিত — উত্তর তৈরি করা যায়নি। সাময়িক সমস্যা হতে পারে।
                     {message.taskId && allTasks.some(task => task.id === message.taskId) && (
-                      <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { const tid = message.taskId!; retry.mutate({ taskId: tid }); }} disabled={retry.isPending}>
+                      <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { const tid = message.taskId!; retryTaskWithConsent(tid); }} disabled={retry.isPending}>
                         <RotateCcw className="mr-1 h-3 w-3" /> আবার চেষ্টা করুন
                       </Button>
                     )}
@@ -1010,7 +1016,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 {item.task.result && <Button variant="outline" size="sm" onClick={() => { setSelectedTaskId(item.task.id); void copyText(item.task.result!); }}><Copy className="mr-1 h-3 w-3" /> কপি</Button>}
                 {item.task.status === "queued" && <Button variant="outline" size="sm" onClick={() => { setSelectedTaskId(item.task.id); start.mutate({ taskId: item.task.id }); }} disabled={start.isPending}><Send className="mr-1 h-3 w-3" /> শুরু করুন</Button>}
                 {["queued", "running", "retry_wait"].includes(item.task.status) && <Button variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: item.task.id })} disabled={cancel.isPending}><XCircle className="mr-1 h-3 w-3" /> বাতিল</Button>}
-                {item.task.status === "failed" && <Button variant="outline" size="sm" onClick={() => retry.mutate({ taskId: item.task.id })} disabled={retry.isPending}><RotateCcw className="mr-1 h-3 w-3" /> পুনরায় চেষ্টা</Button>}
+                {item.task.status === "failed" && <Button variant="outline" size="sm" onClick={() => retryTaskWithConsent(item.task.id)} disabled={retry.isPending}><RotateCcw className="mr-1 h-3 w-3" /> পুনরায় চেষ্টা</Button>}
               </div>
             </article>
           )) : (
