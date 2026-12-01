@@ -197,7 +197,7 @@ export function normalizeYaraScanAuditRows(rows: unknown[]): YaraScanAuditView[]
     const requestId = typeof row.request_id === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(row.request_id)
       ? row.request_id
       : null;
-    const date = row.created_at ? new Date(row.created_at as string | Date) : null;
+    const date = row.created_at ? (row.created_at instanceof Date ? row.created_at : new Date(String(row.created_at))) : null;
     const duration = row.duration_ms === null || row.duration_ms === undefined ? null : Number(row.duration_ms);
     const matchedRules = Array.isArray(row.matched_rules)
       ? row.matched_rules.flatMap(item => item && typeof item === "object" &&

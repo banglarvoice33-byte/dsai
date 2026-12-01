@@ -138,7 +138,7 @@ export default function AdminOperations() {
                 <td className="p-2">{scan.scannerVersion ?? "—"}<div className="text-[#18241f]/50">YARA {scan.yaraVersion ?? "—"}</div></td>
                 <td className="p-2 font-mono">{scan.rulesVersion ?? "—"}</td>
                 <td className="p-2 tabular-nums">{scan.durationMs === null ? "—" : `${scan.durationMs} ms`}</td>
-                <td className="p-2">{scan.failureCategory ?? scan.matchedRules.join(", ") || "—"}</td>
+                <td className="p-2">{scan.failureCategory ?? (scan.matchedRules.join(", ") || "—")}</td>
                 <td className="p-2 whitespace-nowrap">{scan.createdAt ? new Date(scan.createdAt).toLocaleString("bn-BD", { timeZone: "Asia/Dhaka" }) : "—"}</td>
               </tr>)}</tbody>
             </table>
