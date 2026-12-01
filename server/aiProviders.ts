@@ -439,7 +439,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       await consumeProviderQuota(input.provider);
     }
   }
-  // BYOK Gemini model selection is server-controlled and constrained to an explicit allowlist.
+  // BYOK Gemini model selection is server-controlled and constrained to an explicit allowlist; paid GPT/Claude model IDs are server-selected.
   const byokGeminiModels = new Set((process.env.BYOK_GEMINI_MODELS || "gemini-3.8-flash,gemini-3.5-flash-lite").split(",").map(value => value.trim()).filter(Boolean));
   const byokGeminiModel = process.env.BYOK_GEMINI_MODEL || "gemini-3.8-flash";
   const model = input.provider === "openrouter" && input.model ? input.model : personalByokProvider && input.provider === "gemini"
