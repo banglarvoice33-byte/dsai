@@ -37,3 +37,6 @@ Owner isolation, consent-aware workflows, source evidence, activity trail, accur
 - `lead.activities` — protected query; leadId and limit 1–100.
 
 No delete, bulk, import/export or explicit archive procedure appears in the inspected router. The UI must not advertise these actions until implemented server-side.
+
+## External-action safety
+`lead.preview` returns a deterministic action plan and always sets `outboundSendAllowed: false`. It does not send email/SMS or query a calendar. Treat the proposed next action as a draft only.
