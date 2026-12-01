@@ -17,3 +17,4 @@ The following service documents describe current DSAI capabilities, evidence-bac
 - [Malware Scanner and File Security](scanner-security.md)
 
 - [Complete tRPC API contract index](../api-contracts.md)
+- [Live PostgreSQL schema appendix](../database-schema.md)
