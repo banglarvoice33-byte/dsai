@@ -101,7 +101,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [prompt, setPrompt] = useState("");
   const [language, setLanguage] = useState<"bn" | "en" | "auto">("bn");
   const [filter, setFilter] = useState<"all" | "active" | "completed" | "failed">("all");
-  const [search, setSearch] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   // Conversation identity is persisted with every task; changing models does not reset context.
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -305,9 +304,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       (filter === "active" && ["queued", "running", "retry_wait"].includes(task.status)) ||
       (filter === "completed" && task.status === "completed") ||
       (filter === "failed" && task.status === "failed");
-    const q = search.trim().toLocaleLowerCase();
+    const q = conversationSearch.trim().toLocaleLowerCase();
     return matchesFilter && (!q || String(task.prompt ?? "").toLocaleLowerCase().includes(q));
-  }), [allTasks, filter, search]);
+  }), [allTasks, conversationSearch, filter]);
   const activeTask = allTasks.find(task => task.id === selectedTaskId) ?? null;
   const visibleConversations = conversationSearch.trim().length >= 2
     ? (conversationSearchResults.data ?? [])
@@ -918,13 +917,15 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
-              <span className="sr-only">কথোপকথন খুঁজুন</span>
+              <span className="sr-only">কাজ ও কথোপকথন খুঁজুন</span>
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" />
-              <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
+              <input value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="কাজ ও কথোপকথন খুঁজুন" className="h-11 w-44 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-60" />
             </label>
             <Button type="button" size="sm" variant="outline" onClick={() => setShowArchivedConversations(value => !value)}>
               {showArchivedConversations ? "আর্কাইভ লুকান" : "আর্কাইভ দেখুন"}
             </Button>
+            <select value={filter} onChange={event => setFilter(event.target.value as "all" | "active" | "completed" | "failed")} aria-label="কাজের অবস্থা দিয়ে ফিল্টার" className="h-10 rounded-full border border-[#e1e8e1] bg-white px-3 text-xs text-[#52675b]"><option value="all">সব কাজ</option><option value="active">চলমান</option><option value="completed">সম্পন্ন</option><option value="failed">ব্যর্থ</option></select>
+            <Button type="button" size="sm" variant="outline" onClick={() => void tasks.refetch()} disabled={tasks.isFetching}><RefreshCw className={"mr-1 h-3.5 w-3.5 " + (tasks.isFetching ? "animate-spin" : "")} /> হালনাগাদ</Button>
           </div>
         </div>
         <div className="grid gap-3 p-4 sm:grid-cols-2">
@@ -965,19 +966,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 )}
               </article>)
             : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
-        </div>
-        <div className="border-t border-[#edf1ed]" aria-label="কাজের ইতিহাস">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
-          <div><h3 className="text-base font-semibold text-[#263c30]">কাজের অবস্থা</h3></div>
-          <div className="flex flex-wrap gap-2">
-            <label className="relative"><span className="sr-only">কাজ খুঁজুন</span><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="কাজ খুঁজুন" className="h-11 w-40 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-52" /></label>
-            <Button type="button" variant="outline" size="sm" onClick={() => void tasks.refetch()} disabled={tasks.isFetching}><RefreshCw className={"mr-1 h-3.5 w-3.5 " + (tasks.isFetching ? "animate-spin" : "")} /> হালনাগাদ</Button>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 px-5 pt-4">
-          {([{ id: "all", label: "সব" }, { id: "active", label: "চলমান" }, { id: "completed", label: "সম্পন্ন" }, { id: "failed", label: "ব্যর্থ" }] as const).map(item => <button key={item.id} type="button" onClick={() => setFilter(item.id)} className={"rounded-full border px-3 py-1.5 text-xs transition " + (filter === item.id ? "border-[#176b4b] bg-[#176b4b] text-white" : "border-[#dfe7df] bg-white text-[#647167] hover:border-[#9bbca7]")}>{item.label}</button>)}
-        </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2">
           {tasks.isLoading ? <div className="col-span-full flex items-center gap-2 py-8 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কাজ লোড হচ্ছে…</div>
             : tasks.isError ? <div className="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">কাজের তালিকা পাওয়া যায়নি। <Button variant="outline" size="sm" onClick={() => void tasks.refetch()}>আবার চেষ্টা</Button></div>
             : filteredTasks.length ? filteredTasks.map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
@@ -995,7 +983,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               </article>)
             : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]"><Filter className="mx-auto mb-2 h-5 w-5" />এই ফিল্টারে কোনো কাজ পাওয়া যায়নি।</div>}
         </div>
-        </div>
+
       </section>
     </section>
   );
