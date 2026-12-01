@@ -23,3 +23,6 @@ Existing inference and AI usage logs are the evidence source. Candidate events: 
 
 ## Acceptance criteria
 Real provider result; truthful provider/model attribution; quota enforcement; owner-only saved output; accessible prompt controls; mobile responsive output; failure and retry semantics verified.
+
+## Deployed image function boundary
+The separate `dsai-image-generate` Edge Function has JWT verification enabled and validates bearer sessions, but explicitly allows Supabase anonymous identities (the verified-email check is skipped for them). This differs from the member-only Creative Studio route policy. Do not expose this endpoint to guest UI until owner policy and direct function access are reconciled. No Edge Function deployment was changed.
