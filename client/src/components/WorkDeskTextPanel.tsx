@@ -996,6 +996,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]"><Filter className="mx-auto mb-2 h-5 w-5" />এই ফিল্টারে কোনো কাজ পাওয়া যায়নি।</div>}
         </div>
         </div>
+      </section>
     </section>
   );
 }
