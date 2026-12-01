@@ -7,7 +7,28 @@ const migration = readFileSync(new URL("../supabase/migrations/20261202010000_re
 const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
 const containerName = `dsai-workspace-membership-${process.pid}-${randomUUID().slice(0, 8)}`;
 
+function waitForFinalPostgresStartup() {
+  const deadline = Date.now() + 30_000;
+  const initComplete = "PostgreSQL init process complete; ready for start up.";
+  const serverReady = "database system is ready to accept connections";
+
+  while (Date.now() < deadline) {
+    const logs = spawnSync("docker", ["logs", containerName], { encoding: "utf8" });
+    const output = `${logs.stdout ?? ""}\\n${logs.stderr ?? ""}`;
+    const initCompleteAt = output.lastIndexOf(initComplete);
+    const finalReadyAt = initCompleteAt < 0 ? -1 : output.indexOf(serverReady, initCompleteAt + initComplete.length);
+
+    if (finalReadyAt >= initCompleteAt && initCompleteAt >= 0) {
+      const ready = spawnSync("docker", ["exec", containerName, "pg_isready", "-U", "postgres", "-d", "dsai_workspace_test"], { stdio: "ignore" });
+      if (ready.status === 0) return;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+  }
+  throw new Error("POSTGRES_FINAL_STARTUP_TIMEOUT");
+}
+
 function psql(statement: string) {
+  waitForFinalPostgresStartup();
   return execFileSync("docker", [
     "exec", "-i", containerName,
     "psql", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
@@ -24,17 +45,7 @@ describe.skipIf(!dockerAvailable)("workspace membership authorization migration"
       "postgres:17.6-alpine",
     ], { stdio: "ignore" });
 
-    let ready = false;
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      try {
-        execFileSync("docker", ["exec", containerName, "pg_isready", "-U", "postgres", "-d", "dsai_workspace_test"], { stdio: "ignore" });
-        ready = true;
-        break;
-      } catch {
-        await new Promise(resolve => setTimeout(resolve, 500));
-      }
-    }
-    if (!ready) throw new Error("ISOLATED_POSTGRES_NOT_READY");
+    waitForFinalPostgresStartup();
 
     psql(`
       CREATE ROLE anon NOLOGIN;
