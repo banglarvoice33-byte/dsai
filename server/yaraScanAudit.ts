@@ -6,7 +6,12 @@ export async function recordYaraScan(input: {
   userId: number;
   fileAssetId: number;
   sha256: string;
-  verdict: "clean" | "malicious";
+  verdict: "clean" | "malicious" | "unavailable" | "error";
+  requestId?: string;
+  scannerVersion?: string;
+  yaraVersion?: string;
+  durationMs?: number;
+  failureCategory?: string;
   rulesVersion?: string;
   matchedRules?: YaraRuleAttribution[];
 }) {
@@ -16,8 +21,15 @@ export async function recordYaraScan(input: {
   if (!db) throw new Error("Database is not configured");
   const metadata = {
     engine: "yara",
+    requestId: input.requestId && /^[A-Za-z0-9_-]{8,128}$/.test(input.requestId) ? input.requestId : null,
+    scannerVersion: input.scannerVersion ?? null,
+    yaraVersion: input.yaraVersion ?? null,
+    durationMs: Number.isFinite(input.durationMs) ? input.durationMs : null,
+    failureCategory: input.failureCategory ?? null,
     rulesVersion: input.rulesVersion ?? null,
-    interpretation: input.verdict === "clean" ? "no_matching_rule" : "signature_match",
+    interpretation: input.verdict === "clean" ? "no_matching_rule"
+      : input.verdict === "malicious" ? "signature_match"
+      : input.failureCategory ?? input.verdict,
     matchedRules: input.matchedRules?.slice(0, 50) ?? [],
   };
   await db.execute(sql`

@@ -282,4 +282,28 @@ describe("DSAI file security pipeline", () => {
     expect(disableMalwareBazaarCronMigration).toContain("active := false");
   });
 
+
+  it("retains YARA matches in private quarantine and records bounded scan diagnostics", () => {
+    const matchBranch = vercelFileRoutes.slice(
+      vercelFileRoutes.indexOf("if (error instanceof YaraSignatureMatchError)"),
+      vercelFileRoutes.indexOf("const clean = await markUserFileClean"),
+    );
+    expect(matchBranch).toContain("markUserFileInfected(user.id, id)");
+    expect(matchBranch).not.toContain("deletePrivateFile");
+    expect(matchBranch).not.toContain("releaseR2StorageUsage");
+    expect(matchBranch).toContain("requestId: scanRequestId");
+    expect(matchBranch).toContain("durationMs: error.durationMs");
+    expect(securitySource).toContain('eq(fileAssets.scanStatus, "clean")');
+    expect(securitySource).not.toContain('eq(fileAssets.scanStatus, "infected")');
+    expect(storageService).toContain('"X-Request-ID": scanId');
+    expect(storageService).toContain("attempt <= 2");
+    expect(storageService).toContain("busy.retryable !== true");
+    expect(storageService).toContain("scannerVersion");
+    expect(storageService).toContain("yaraVersion");
+    expect(yaraAuditSource).toContain("requestId: input.requestId");
+    expect(yaraAuditSource).toContain("durationMs: Number.isFinite(input.durationMs)");
+    expect(yaraScannerServer).toContain("SCANNER_VERSION =");
+    expect(yaraScannerServer).toContain('"requestId": request_id');
+    expect(yaraScannerServer).toContain('"scannerVersion": SCANNER_VERSION');
+  });
 });

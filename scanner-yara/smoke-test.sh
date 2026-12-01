@@ -5,11 +5,11 @@ set -Eeuo pipefail
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-curl --fail --silent --show-error "$SCANNER_URL/healthz" > "$tmp/health.json"
+curl --fail --silent --show-error "$SCANNER_URL/readyz" > "$tmp/health.json"
 python - "$tmp/health.json" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
-assert p["ready"] is True and p["engine"] == "yara"
+assert p["ready"] is True and p["engine"] == "yara" and p["scannerVersion"] == "dsai-yara/1"
 assert p["rulesCount"] >= 100
 print("PASS: YARA readiness and compiled rule manifest")
 PY
@@ -23,7 +23,7 @@ test "$code" = "200"
 python - "$tmp/clean.json" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
-assert p["clean"] is True and p["engine"] == "yara" and p["verdict"] == "no_match"
+assert p["clean"] is True and p["engine"] == "yara" and p["verdict"] == "no_match" and p["scannerVersion"] == "dsai-yara/1" and p["requestId"] == "dsai-smoke-clean-001"
 assert len(p["sha256"]) == 64
 assert p["peakRssBytes"] > 0
 print("PASS: no-match verdict, SHA-256 and peak RSS measurement")
