@@ -4,6 +4,7 @@ import {
   encryptConnectorSecret,
   USER_CONNECTOR_CATALOG,
   verifyConnectorCredential,
+  sanitizeConnectorAuditMetadata,
   assertConnectorAllowedByFreeOnlyPolicy,
   isConnectorAllowedByFreeOnlyPolicy,
   isConnectorAllowedForWorkDesk,
@@ -12,6 +13,18 @@ import {
 const testKey = Buffer.alloc(32, 7);
 
 describe("user connector security", () => {
+  it("whitelists connector audit metadata and drops credential-like fields", () => {
+    expect(sanitizeConnectorAuditMetadata({
+      ok: true,
+      keyVersion: 2,
+      reason: "CREDENTIAL_REJECTED",
+      apiKey: "must-never-be-persisted",
+      token: "must-never-be-persisted",
+      password: "must-never-be-persisted",
+    })).toEqual({ ok: true, keyVersion: 2, reason: "CREDENTIAL_REJECTED" });
+    expect(sanitizeConnectorAuditMetadata({ reason: "key leaked", keyVersion: 99 })).toEqual({});
+  });
+
   it("encrypts credentials with authenticated AES-256-GCM and decrypts them", () => {
     const encrypted = encryptConnectorSecret({ apiKey: "test-fixture-api-key-not-real" }, testKey);
     expect(encrypted.ciphertext).not.toContain("test-fixture-api-key-not-real");
