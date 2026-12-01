@@ -88,6 +88,18 @@ function getEncryptionKey(keyId = activeEncryptionKeyId()): Buffer {
 
 export type UserConnectorAuditAction = "add" | "validate" | "rotate" | "disconnect" | "test";
 
+export function sanitizeConnectorAuditMetadata(metadata: Record<string, unknown>): Record<string, string | number | boolean> {
+  const safe: Record<string, string | number | boolean> = {};
+  if (typeof metadata.ok === "boolean") safe.ok = metadata.ok;
+  if (typeof metadata.keyVersion === "number" && Number.isInteger(metadata.keyVersion) && metadata.keyVersion >= 1 && metadata.keyVersion <= 10) {
+    safe.keyVersion = metadata.keyVersion;
+  }
+  if (typeof metadata.reason === "string" && /^[A-Z0-9_]{1,80}$/.test(metadata.reason)) {
+    safe.reason = metadata.reason;
+  }
+  return safe;
+}
+
 /**
  * Append-only audit trail for connector key lifecycle events.
  * Never receives or stores plaintext key material.
@@ -101,7 +113,7 @@ export async function logConnectorAudit(
   try {
     await getSql()`
       insert into private.user_connector_audit_log (user_id, provider, action, metadata, created_at)
-      values (${userId}, ${provider}, ${action}, ${JSON.stringify(metadata)}::jsonb, now())
+      values (${userId}, ${provider}, ${action}, ${JSON.stringify(sanitizeConnectorAuditMetadata(metadata))}::jsonb, now())
     `;
   } catch (error) {
     // Audit must never break the user flow; surface via server logs only.
