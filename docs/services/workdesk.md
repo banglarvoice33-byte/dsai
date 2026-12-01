@@ -35,3 +35,17 @@ Provider/model routing and BYOK support exist in migrations/data model. Actual p
 
 ## Acceptance criteria
 Owner isolation; correct daily cap (20 default per owner configuration); truthful pending/running/completed counts; retry/cancel persistence; result editing persistence; clear provider and billing attribution; mobile composer; keyboard and screen-reader access.
+
+
+## Verified tRPC contract
+All procedures below use `/api/trpc/workDesk.<name>` and are protected:
+- Queries: `openRouterFreeModels`, `textTasks`, `conversations`, `usage`, `searchConversations`, `conversationMessages`, `textTask`, `tasks`, `task`.
+- Mutations: `renameConversation`, `setConversationPinned`, `setConversationArchived`, `deleteConversation`, `createTextTask`, `startTextTask`, `saveTextTaskResult`, `retryTextTask`, `cancelTextTask`, `processPending`, `createTask`, `cancelTask`, `retryTask`.
+
+Key contracts:
+- Text task prompt: 3–12,000 chars; idempotency key: 16–128 chars; language: bn/en/auto.
+- Gemini selection requires `providerConsent: true`; model selection is only available for OpenRouter Free.
+- Conversation ID/task ID are UUIDs. Edited result: 1–250,000 chars.
+- Document task creation requires a positive file asset ID and idempotency key; the file must be ready/clean and scanner available.
+- Conversation search: 2–120 chars; message page size up to 200.
+- Worker endpoint remains cron-authenticated; user `processPending` is a separate protected operation.
