@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
 
-export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "xai"] as const;
+export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "xai"] as const;
 export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number];
 
 type ConnectorSecret = { apiKey: string };
@@ -41,7 +41,16 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     docsUrl: "https://platform.openai.com/docs",
     freeTier: "paid",
     freeTierNote: "API usage billable হতে পারে; ChatGPT consumer plan API credit নয়",
-    workDeskEnabled: false,
+    workDeskEnabled: true,
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic Claude API",
+    description: "নিজের Anthropic API key সংযুক্ত করুন",
+    docsUrl: "https://docs.anthropic.com",
+    freeTier: "paid",
+    freeTierNote: "API usage আপনার Anthropic account-এ billable হতে পারে; DSAI কোনো API খরচ বহন করে না",
+    workDeskEnabled: true,
   },
   {
     id: "xai",
@@ -198,6 +207,7 @@ function connectorEndpoint(provider: UserConnectorProvider) {
     case "openrouter": return "https://openrouter.ai/api/v1/key";
     case "gemini": return "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
     case "openai": return "https://api.openai.com/v1/models";
+    case "anthropic": return "https://api.anthropic.com/v1/models";
     case "xai": return "https://api.x.ai/v1/models";
   }
 }
@@ -219,7 +229,9 @@ export async function verifyConnectorCredential(
       method: "GET",
       headers: provider === "gemini"
         ? { "x-goog-api-key": key, accept: "application/json" }
-        : { authorization: `Bearer ${key}`, accept: "application/json" },
+        : provider === "anthropic"
+          ? { "x-api-key": key, "anthropic-version": "2023-06-01", accept: "application/json" }
+          : { authorization: `Bearer ${key}`, accept: "application/json" },
       signal: controller.signal,
       redirect: "error",
       cache: "no-store",
@@ -289,7 +301,7 @@ export function isConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvid
 }
 
 export function isConnectorAllowedForWorkDesk(provider: UserConnectorProvider): boolean {
-  return provider === "openrouter" || provider === "gemini";
+  return provider === "openrouter" || provider === "gemini" || provider === "openai" || provider === "anthropic";
 }
 
 export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvider): void {
@@ -477,9 +489,9 @@ export async function rotateUserConnectorCredentials(limit = 100) {
   }
   return { scanned: rows.length, rotated, skipped, failed, activeKeyId };
 }
-/** Returns an owner-scoped personal OpenRouter or Gemini credential; never a platform secret. */
-export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini"): Promise<string> {
-  if (provider !== "openrouter" && provider !== "gemini") {
+/** Returns an owner-scoped personal connector credential; never a platform secret. */
+export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic"): Promise<string> {
+  if (!["openrouter", "gemini", "openai", "anthropic"].includes(provider)) {
     throw Object.assign(new Error("connector_not_allowed_for_workdesk"), {
       code: "PAID_PROVIDER_BLOCKED",
     });
