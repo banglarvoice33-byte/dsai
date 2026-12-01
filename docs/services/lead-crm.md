@@ -26,3 +26,14 @@ Use lead activities and usage logs. Candidate events: lead created/updated/archi
 
 ## Acceptance criteria
 Owner isolation, consent-aware workflows, source evidence, activity trail, accurate follow-up status, keyboard-operable table/cards and mobile detail drawer.
+
+
+## Verified tRPC contract
+- `lead.preview` — public mutation using the lead intake schema.
+- `lead.compose` — protected mutation; multilingual lead schema plus UUID requestId.
+- `lead.list` — protected query; limit 1–100 (default 50).
+- `lead.save` — protected mutation; requires title, contactName and email or phone; optional source/evidence/contact fields; 20 saves/day limit and duplicate detection.
+- `lead.update` — protected mutation; owner ID is injected server-side; status, notes and follow-up time can be updated.
+- `lead.activities` — protected query; leadId and limit 1–100.
+
+No delete, bulk, import/export or explicit archive procedure appears in the inspected router. The UI must not advertise these actions until implemented server-side.
