@@ -290,3 +290,23 @@ This is a source-observed name list, not a claim that every variable is set in V
 - Supabase Edge Functions are deployed separately from the Vercel API.
 - Stripe-compatible billing webhook verifies and records event receipts; complete checkout/subscription lifecycle was not verified.
 - No durable notification inbox/delivery provider was verified; see `docs/services/notifications.md`.
+
+
+## 18. Verified user connector provider matrix
+
+The source constant `USER_CONNECTOR_PROVIDERS` currently contains:
+- `openrouter`: `openrouter/free` route; model availability/provider rate limits may change; Work Desk enabled.
+- `gemini`: account-dependent Google AI Studio quota/billing; Work Desk enabled; explicit user billing consent is required for execution.
+- `openai`: paid API; Work Desk execution disabled under the Free-only policy.
+- `xai`: paid API; Work Desk execution disabled under the Free-only policy.
+
+This connector flow accepts provider API keys, not Google Drive/Calendar OAuth scopes. The catalog must not imply a Drive or Calendar data connector. Connector encryption uses AES-256-GCM and an active key ID; source reads `DSAI_CONNECTOR_ACTIVE_KEY_ID`, `DSAI_CONNECTOR_ENCRYPTION_KEY` or `DSAI_CONNECTOR_ENCRYPTION_KEY_<ID>`. Document only variable names; never key values.
+
+## 19. Updated production and database observations (2026-12-01)
+
+- Vercel production deployment: READY, target `production`, branch `main`, commit `6147357a1f3633388897cb968c5f2852f2c41a80`. Project framework is Vite; function region reported as `iad1`.
+- Last 24-hour Vercel runtime error summary: one timeout group, 8 occurrences, 2 users, route `/api`, last occurrence 2026-11-30 22:07 UTC. The grouped error is `Task timed out after 60 seconds`. Root request/procedure is not identified by the aggregate.
+- A recent 30-minute production error-log query returned no matching logs. The one-hour query failed because the Hobby runtime log retention window had elapsed. This does not disprove the 24-hour error group.
+- Supabase security advisor: 4 RLS-enabled private tables have no policies (`user_connector_audit_log`, `workdesk_conversation_messages`, `workdesk_text_conversations`, `workdesk_usage_events`). These are private/service-owned tables; absence of client policies can be intentional deny-by-default. Verify service-role-only access before any policy change.
+- Supabase Auth advisor: leaked-password protection is disabled (WARN). Enablement is an account-level security setting and was not changed during this work.
+- Performance advisor: 12 unindexed foreign keys, 22 auth RLS init-plan warnings and 28 unused-index findings. Treat as workload review items, not automatic index deletion or policy rewrite instructions.
