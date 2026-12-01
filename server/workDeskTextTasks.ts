@@ -172,7 +172,7 @@ export async function createWorkDeskTextTask(input: {
   if (["gemini", "openai", "anthropic"].includes(input.provider ?? "") && input.providerConsent !== true) {
     throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   }
-  if (requestedModel && input.provider !== "openrouter") {
+  if (requestedModel && input.provider && input.provider !== "openrouter") {
     throw Object.assign(new Error("model_selection_requires_openrouter"), { code: "MODEL_NOT_ALLOWED" });
   }
   if (requestedModel && !(await isOpenRouterFreeModelAllowed(requestedModel))) {
