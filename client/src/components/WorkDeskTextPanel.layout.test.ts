@@ -117,7 +117,8 @@ describe("Work Desk responsive information order", () => {
     expect(submitBody).toContain("catch (error)");
     expect(submitBody).toContain("toast.error");
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
-    expect(panel).toContain("selectedProvider === \"gemini\" ? geminiBillingConsent : selectedProvider === \"openrouter\" ? personalOpenRouterReady : canUseFreeRoute");
+    expect(panel).toContain("isPaidProviderSelected ? geminiBillingConsent && selectedProviderReady : selectedProviderReady");
+    expect(panel).toContain("selectedProvider === \"openai\" ? personalOpenAIReady : selectedProvider === \"anthropic\" ? personalAnthropicReady");
     expect(panel).toContain('{canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter Key Required</option>}');
     expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
     expect(panel).toContain("নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
