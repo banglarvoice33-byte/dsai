@@ -92,8 +92,13 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("Not connected");
     expect(component).not.toContain("Free-only policy");
   });
-  it("exposes only the Free-policy-approved OpenRouter connector for credential setup", () => {
-    expect(component).toContain('const canConnect = row.id === "openrouter"');
+  it("exposes verified personal BYOK connectors with provider-specific safeguards", () => {
+    expect(component).toContain("const canConnect = true");
+    expect(component).toContain('id: "openai"');
+    expect(component).toContain('id: "anthropic"');
+    expect(component).toContain('id: "groq"');
+    expect(component).toContain("ageConfirmed: groqAgeConfirmed");
+    expect(component).toContain("আমার বয়স কমপক্ষে ১৮ বছর");
     expect(component).toContain("যাচাই করে সংযোগ দিন");
     expect(component).toContain("সংযোগ পরীক্ষা");
     expect(component).toContain("সংযোগ বিচ্ছিন্ন");
