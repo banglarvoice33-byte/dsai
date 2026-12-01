@@ -247,7 +247,7 @@ describe("DSAI file security pipeline", () => {
     expect(storageService).toContain("/storage/v1/object/sign/");
     expect(storageService).toContain('downloadUrl.searchParams.set("download", safeName)');
     expect(server).not.toContain("res.status(200).send(data)");
-    expect(server).toContain("scanWithYara(data)");
+    expect(server).toContain("scanWithYara(data, scanRequestId)");
     expect(vercelFileRoutes).not.toContain("markUserFileValidated(user.id, id)");
     expect(server).toContain('mime === "application/zip"');
     expect(server).toContain("app.post(\"/api/files/:id/finalize\"");
