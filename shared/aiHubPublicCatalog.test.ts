@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { buildProviderReferralUrl, DSAI_AI_HUB_CATEGORIES } from "./aiHubPublicCatalog";
-import { AI_HUB_BYOK_CONNECTOR_MAP, isAiHubConnectorSetupAvailable } from "./aiHubCapabilities";
+import { AI_HUB_BYOK_CONNECTOR_MAP, AI_HUB_DIRECT_USE_IDS, getAIHubDirectoryStatus, isAiHubConnectorSetupAvailable } from "./aiHubCapabilities";
 
 const aiHubPage = readFileSync(new URL("../client/src/pages/AIHub.tsx", import.meta.url), "utf8");
 
@@ -50,6 +50,19 @@ describe("public AI Hub catalog", () => {
     });
     expect(isAiHubConnectorSetupAvailable("unknown-provider")).toBe(false);
     expect(isAiHubConnectorSetupAvailable("meta-ai")).toBe(false);
+  });
+
+  it("classifies all 140 entries as BYOK, direct use, or directory without dropping any catalog item", () => {
+    const providers = DSAI_AI_HUB_CATEGORIES.flatMap(category => category.providers);
+    const statuses = providers.map(provider => getAIHubDirectoryStatus(provider.id));
+    expect(statuses).toHaveLength(140);
+    expect(statuses.every(status => ["byok", "direct-use", "directory"].includes(status))).toBe(true);
+    expect(getAIHubDirectoryStatus("chatgpt")).toBe("direct-use");
+    expect(getAIHubDirectoryStatus("openai-platform")).toBe("byok");
+    expect(getAIHubDirectoryStatus("claude")).toBe("byok");
+    expect(getAIHubDirectoryStatus("perplexity")).toBe("direct-use");
+    expect(getAIHubDirectoryStatus("langgraph")).toBe("directory");
+    expect(AI_HUB_DIRECT_USE_IDS.has("chatgpt")).toBe(true);
   });
 
   it("ships only fields needed to render the public directory", () => {
