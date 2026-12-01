@@ -315,3 +315,19 @@ This connector flow accepts provider API keys, not Google Drive/Calendar OAuth s
 - `system.health` — public query; timestamp input, returns `{ok:true}`.
 - `system.notifyOwner` — admin-only mutation; title 1–1,200 chars and content 1–20,000 chars; sends through the configured Manus Notification Service. This is an owner notification, not a user inbox.
 - `lead.preview` is deterministic dry-run planning only; `outboundSendAllowed: false`, and no external email/SMS/calendar action is executed.
+
+
+## 20. Live scheduler and queue snapshot (2026-12-01)
+
+Live Supabase `cron.job` contains:
+- Job 1: active every minute; HMAC-signed HTTP GET to `/api/scheduled/processDocumentTasks`, with 55-second pg_net timeout.
+- Job 4: active daily at 03:15; HMAC-signed HTTP GET to `/api/scheduled/syncMalwareBazaar`, with 25-second pg_net timeout.
+
+Within the last 24 hours, `cron.job_run_details` showed 1,440 succeeded invocations for job 1 and 1 succeeded invocation for job 4. The latest job 1 invocation was 2026-12-01 17:40 UTC. The `net._http_response` retention query returned 360 responses over the available recent window, all HTTP 200, not timed out; `net.http_request_queue` had 0 queued requests. A successful scheduler HTTP response proves endpoint acceptance, not that a user task completed.
+
+Current persisted Work Desk task snapshot:
+- `private.workdesk_text_tasks`: 9 total; 8 completed and 1 failed; newest task created 2026-11-29 19:49 UTC; no queued/running task found.
+- `private.document_tasks`: 0 total.
+- No task events were recorded in the preceding 24-hour query window.
+
+The Vercel `processDocumentTasks` cron remains configured daily at 04:30 UTC in addition to the Supabase every-minute worker. Database leases/idempotency are intended to prevent duplicate claims; keep both schedules documented and verify lease contention under simultaneous invocation before removing either trigger.
