@@ -9,7 +9,9 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
     expect(panel).toContain('placeholder="কাজ ও কথোপকথন খুঁজুন"');
     expect(panel).toContain("visibleConversations.map");
-    expect(panel).toContain("filteredTasks.filter(task => !task.conversationId || !visibleConversations.some(conversation => conversation.id === task.conversationId)).map(task =>");
+    expect(panel).toContain("const filteredConversations = visibleConversations.filter(conversation =>");
+    expect(panel).toContain("const standaloneTasks = filteredTasks.filter(task =>");
+    expect(panel).toContain("standaloneTasks.map(task =>");
     expect(panel).toContain("সর্বশেষ কাজ:");
     expect(panel).toContain("কথোপকথন ও আলাদা কাজের একীভূত তালিকা");
     expect(panel).toContain('aria-label="কাজের অবস্থা দিয়ে ফিল্টার"');
