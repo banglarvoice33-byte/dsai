@@ -1,5 +1,20 @@
 export const FREE_IMAGE_MODEL_RETIREMENT_DATE = "2026-11-28";
 
+export type ImageAuthUser = {
+  is_anonymous?: boolean;
+  email?: string | null;
+  email_confirmed_at?: string | null;
+};
+
+/** Image history, generation and downloads are member-only; anonymous Auth users are not members. */
+export function isVerifiedImageMember(user: ImageAuthUser): boolean {
+  return user.is_anonymous !== true
+    && typeof user.email === "string"
+    && user.email.length > 0
+    && typeof user.email_confirmed_at === "string"
+    && user.email_confirmed_at.length > 0;
+}
+
 export function assertFreeImageModelAvailable(model: string, now = new Date()): void {
   if (!model.endsWith(":free")) {
     throw new Error("free_image_model_required");
