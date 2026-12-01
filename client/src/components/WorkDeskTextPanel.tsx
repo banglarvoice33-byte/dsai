@@ -913,7 +913,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div>
             <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">ইতিহাস</h2>
-            <p className="mt-1 text-xs text-[#778278]">সংরক্ষিত প্রশ্ন, উত্তর ও কাজের তালিকা</p>
+            <p className="mt-1 text-xs text-[#778278]">কথোপকথন ও আলাদা কাজের একীভূত তালিকা</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
@@ -968,7 +968,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
           {tasks.isLoading ? <div className="col-span-full flex items-center gap-2 py-8 text-sm text-[#778278]"><Loader2 className="h-4 w-4 animate-spin" /> কাজ লোড হচ্ছে…</div>
             : tasks.isError ? <div className="col-span-full rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">কাজের তালিকা পাওয়া যায়নি। <Button variant="outline" size="sm" onClick={() => void tasks.refetch()}>আবার চেষ্টা</Button></div>
-            : filteredTasks.length ? filteredTasks.map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
+            : filteredTasks.filter(task => !task.conversationId || !visibleConversations.some(conversation => conversation.id === task.conversationId)).map(task => <article key={task.id} className={"rounded-2xl border p-4 transition " + (selectedTaskId === task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
                 <button type="button" onClick={() => { setFollowLatestTask(false); setConversationId(task.conversationId); setSelectedTaskId(task.id); setShowCurrentResult(true); }} className="w-full text-left">
                   <div className="flex items-center justify-between gap-3"><span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[task.status] ?? statusTone.cancelled)}>{statusLabel[task.status] ?? "অবস্থা জানা যাচ্ছে না"}</span><span className="text-xs text-[#75847a]">{formatDate(task.createdAt)}</span></div>
                   <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-base leading-7 text-[#34473a]">{task.prompt || "নির্দেশনা"}</p>
@@ -980,8 +980,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   {["queued", "running", "retry_wait"].includes(task.status) && <Button variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: task.id })} disabled={cancel.isPending}><XCircle className="mr-1 h-3 w-3" /> বাতিল</Button>}
                   {task.status === "failed" && <Button variant="outline" size="sm" onClick={() => retry.mutate({ taskId: task.id })} disabled={retry.isPending}><RotateCcw className="mr-1 h-3 w-3" /> পুনরায় চেষ্টা</Button>}
                 </div>
-              </article>)
-            : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]"><Filter className="mx-auto mb-2 h-5 w-5" />এই ফিল্টারে কোনো কাজ পাওয়া যায়নি।</div>}
+              </article>)}
         </div>
 
       </section>
