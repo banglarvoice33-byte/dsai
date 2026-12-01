@@ -50,3 +50,11 @@
 
 ## 4. `smart-handler` and `paddle-ocr` provider costs
 Groq and SiliconFlow credentials are server-side. The deployed function being ACTIVE does not prove that the API key is configured, the account is on a free quota, or every model is available. Verify provider health and quota before surfacing the capability as available. No silent paid fallback.
+
+## 5. Anonymous-session policy review
+The deployed `dsai-image-generate` function accepts a valid Supabase anonymous session: it records `is_anonymous`, skips the verified-email check for that identity, creates/uses an app user row and continues to list/download/generate actions. This is a potential mismatch with the repository's member-only Creative Studio route and owner policy `ALLOW_GUEST_CREATIVE_STUDIO = false`. Repository search did not find a client callsite for this function, so current reachability through the UI is unverified. The deployed function remains unchanged; reconcile direct Edge Function access in a separately tested security change before exposing it.
+
+The deployed `smart-handler` authenticates a Supabase bearer token through `auth.getUser` but does not show an explicit `is_anonymous` rejection in the inspected authentication path. Its direct anonymous-session access also needs policy verification before it is surfaced to anonymous users.
+
+## 6. Public health endpoint
+`dsai-health` is ACTIVE, version 14, with JWT verification disabled. It accepts GET/OPTIONS only and returns service/database reachable/degraded status from a server-side `dsai_healthcheck` RPC. It does not return credentials or table data. CORS is wildcard and response cache is disabled.
