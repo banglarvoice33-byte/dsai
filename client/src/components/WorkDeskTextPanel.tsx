@@ -831,7 +831,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <div className="flex flex-wrap justify-center gap-2">
                 {["queued", "running", "retry_wait"].includes(activeTask.status) && <Button type="button" variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: activeTask.id })} disabled={cancel.isPending}>কাজ বাতিল</Button>}
                 {activeTask.status === "queued" && <Button type="button" variant="outline" size="sm" onClick={() => start.mutate({ taskId: activeTask.id })} disabled={start.isPending}>আবার শুরু</Button>}
-                 {activeTask.status === "failed" && <Button type="button" variant="outline" size="sm" onClick={() => { const provider = activeTask.requestedProvider; const gemini = provider === "gemini"; if (provider && !window.confirm(gemini ? "এই Gemini request আবার পাঠালে Google আপনার project-এ নতুন charge করতে পারে। আপনি কি নতুন করে সম্মতি দিচ্ছেন?" : "এই OpenRouter request আবার পাঠালে আপনার OpenRouter account-এ নতুন charge হতে পারে। আপনি কি আবার পাঠাতে চান?")) return; retry.mutate({ taskId: activeTask.id, ...(gemini ? { providerConsent: true } : {}) }); }} disabled={retry.isPending}><RotateCcw className="mr-1 h-3.5 w-3.5" /> পুনরায় চেষ্টা</Button>}
+                 {activeTask.status === "failed" && <Button type="button" variant="outline" size="sm" onClick={() => retryTaskWithConsent(activeTask.id)} disabled={retry.isPending}><RotateCcw className="mr-1 h-3.5 w-3.5" /> পুনরায় চেষ্টা</Button>}
               </div>
             </div>
           )}
