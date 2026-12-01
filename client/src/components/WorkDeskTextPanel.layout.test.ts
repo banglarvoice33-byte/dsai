@@ -90,7 +90,7 @@ describe("Work Desk responsive information order", () => {
 
   it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
     expect(panel).toContain("OpenRouter Key Required");
-    expect(panel).toContain("OpenRouter Key Required — নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
+    expect(panel).toContain("OpenRouter Key Required — DSAI Free route সক্রিয় নেই। নিজের OpenRouter API key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।");
     expect(panel).toContain('onClick={() => startSpeechInput(true)}');
     expect(panel).toContain('border border-[#e1e8e1] bg-white transition');
     expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
