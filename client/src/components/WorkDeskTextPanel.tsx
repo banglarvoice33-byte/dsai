@@ -549,7 +549,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider !== "auto" ? { provider: selectedProvider, providerConsent: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
+        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider !== "auto" ? { provider: selectedProvider, providerConsent: geminiBillingConsent } : {}), ...(selectedProvider === "groq" ? { ageConfirmed: geminiBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setConversationId(submission.conversationId ?? null);
