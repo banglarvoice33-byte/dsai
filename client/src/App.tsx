@@ -53,6 +53,7 @@ const TryFirst = lazy(() => import("@/pages/TryFirst"));
 const LeadComposer = lazy(() => import("@/pages/LeadComposer"));
 const ConfirmAcknowledgment = lazy(() => import("@/pages/ConfirmAcknowledgment"));
 const Terms = lazy(() => import("@/pages/Terms"));
+const Safety = lazy(() => import("@/pages/Safety"));
 const About = lazy(() => import("@/pages/About"));
 const Contact = lazy(() => import("@/pages/Contact"));
 
@@ -124,6 +125,10 @@ const PUBLIC_PAGE_METADATA: Record<string, { title: string; description: string 
   "/changelog": {
     title: "পরিবর্তনের ইতিহাস | DSAI",
     description: "DSAI প্ল্যাটফর্মে প্রকাশিত পরিবর্তন, উন্নয়ন ও সংশোধনের ইতিহাস দেখুন।",
+  },
+  "/safety": {
+    title: "নিরাপত্তা সতর্কতা | DSAI",
+    description: "ব্যক্তিগত তথ্য, AI ফলাফল, ফাইল, বাইরের সেবা ও API ব্যবহারে প্রয়োজনীয় সতর্কতা জানুন।",
   },
   "/terms": {
     title: "ব্যবহারের শর্তাবলি | DSAI",
@@ -234,6 +239,7 @@ function Router() {
       <Route path="/confirm/:token" component={ConfirmAcknowledgment} />
       <Route path="/evidence" component={Evidence} />
       <Route path="/terms" component={Terms} />
+      <Route path="/safety" component={Safety} />
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
       <Route path="/privacy" component={Privacy} />
