@@ -26,3 +26,18 @@ Existing lifecycle, release and agent trace records are evidence. Record actor, 
 
 ## Acceptance criteria
 Non-admin cannot invoke admin APIs directly; all privileged actions audited; destructive action confirmed; privacy-safe exports; mobile readable tables; accurate stale/partial status.
+
+
+## Verified admin tRPC contract
+- `admin.operations.snapshot`
+- `admin.deletion.list`, `admin.deletion.update`
+- `admin.changelog.list`, `admin.changelog.create`, `admin.changelog.setStatus`
+- `admin.searchAnalytics.list`
+- `admin.connectors.list`, `admin.connectors.test`, `admin.connectors.setEnabled`
+- `admin.imageGeneration.status`
+- `admin.traces.list`
+- `admin.scholarship.list`, `admin.scholarship.review`
+- `aiProviders.status`, `aiProviders.test`, `aiProviders.benchmark` are admin-only.
+- `performance.record`, `evaluation.recordBenchmark`, `evaluation.runBengali`, `evaluation.recordGate` are admin-only.
+
+Other diagnostic procedures `traces.*`, `performance.list`, `evaluation.listBenchmarks`, `evaluation.listGates` and `oauthTests.*` use protected middleware, not admin middleware, in the inspected router. Their data exposure and intended audience need a separate least-privilege review before UI expansion.
