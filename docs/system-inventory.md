@@ -122,12 +122,12 @@ Live Supabase project discovered: `wleytsrflhboyevhigiu`, region `ap-south-1`, P
 - `user_connector_credentials`, `user_connector_rate_limits`, `user_connector_audit_log`.
 - `workdesk_conversation_messages`, `workdesk_text_conversations`, `workdesk_text_tasks`, `workdesk_text_task_events`, `workdesk_usage_events`.
 
-The live catalog query verified column names/types/nullability/defaults and RLS flags; the complete field-by-field schema, foreign keys, unique/check constraints, index definitions, triggers, grants and policy expressions are not yet attached to this inventory. Migration files and the live migration ledger both need reconciliation: the repository tree currently has 67 migration files, while the live migration ledger has a later set of entries. Treat migration drift as a release blocker; do not apply migrations as part of discovery.
+The live catalog reports 40 public tables plus one view, 20 private tables and 566 application columns (363 public, 203 private). All 60 base tables have RLS enabled; 2 public and 18 private tables have FORCE RLS. The live catalog reports 74 policies (57 public, 17 private), 151 indexes (87 public, 64 private), 60 primary keys, 25 unique constraints, 50 foreign keys and 516 check constraints. Exact per-table field, FK, unique/check constraint, index and policy expressions remain to be exported as a complete appendix; table domains are listed above. The repository tree currently has 67 migration files, while the live Supabase ledger reports 75 applied migrations (latest version `20261201045409`), an 8-entry discrepancy. Treat this as migration-history drift; do not apply migrations as part of discovery.
 
 ## 5. Background jobs, queues and events
 
 - Vercel Cron in `vercel.json`: file-asset cleanup daily; document task processor daily. Hobby limit is respected by the two configured entries.
-- Supabase migrations include Work Desk queue/worker schedule and MalwareBazaar sync scheduling. Current effective `cron.job` rows, target functions, secrets, run history and overlap/lease behavior require live job catalog and log inspection.
+- Live Supabase Cron currently has `dsai-workdesk-document-worker` active every minute; the latest 20 recorded executions all returned `succeeded` / `1 row`. `dsai-malwarebazaar-daily-sync` is present but disabled. Command text and credentials were not retrieved. Vercel has two daily jobs (cleanup and document task processor); verify actual recent invocations and overlap behavior separately.
 - Work Desk document and text tasks have durable tables, task-event history, attempt counters, retry timestamps, leases/idempotency-related fields and status transitions in migrations/source.
 - File upload is a control-plane flow: signed private upload, owner-scoped quarantine row, checksum/signature validation, scanner verdict and short-lived download URL.
 - Billing webhook: `POST /api/billing/webhook`; signature verification, provider-specific idempotency and reconciliation need explicit tests.
@@ -164,6 +164,10 @@ For each OAuth integration, provider-specific scopes, refresh-token handling, re
 - Security controls found: request IDs, security headers, request telemetry, rate limits, Turnstile, auth gates, explicit private-schema RLS, connector key encryption and audit records.
 - Data lifecycle/deletion requests exist. Retention periods for every table, log, export, connector secret, conversation and backup need a single verified retention matrix.
 - Never log secrets, full uploaded content, access tokens, plaintext API keys or unnecessary personal data.
+
+### High-priority authorization finding — Workspace membership
+
+The live policy catalog shows `public.workspace_members` has a permissive `INSERT` policy `insert_own_memberships` with check `user_id = auth.uid() AND role = 'owner'`, without checking that the target workspace was created by the caller or that the caller was already authorized to invite members. The `authenticated` database role has `INSERT`, `SELECT`, `UPDATE` and `DELETE` table grants on this table. `public.workspaces` is readable by its creator or a member, and `public.api_keys` has a membership-based read policy. This is a confirmed policy/grant design weakness and a potential cross-workspace owner escalation; no exploit attempt or data mutation was performed. Keep workspace invitations, switching and shared-key features disabled until an isolated migration removes direct self-promotion and a negative RLS integration test proves cross-workspace membership insertion is denied. Do not fix by adding a policy subquery that recursively invokes the `workspaces`/`workspace_members` policies; use a reviewed server-only membership creation path.
 
 ## 9. AI/agent capabilities and operational controls
 
