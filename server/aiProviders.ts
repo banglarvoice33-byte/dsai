@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 
-export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare";
+export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare" | "groq";
 
 // Free-only mode must never fall back to a paid provider or model.
 const FREE_ONLY_MODE = process.env.AI_FREE_ONLY_MODE === "true";
@@ -18,6 +18,7 @@ const SECRET_NAMES: Record<AIProvider, string> = {
   anthropic: "ANTHROPIC_API_KEY",
   gemini: "GEMINI_API_KEY",
   cloudflare: "CLOUDFLARE_API_TOKEN",
+  groq: "GROQ_API_KEY",
 };
 const DEFAULT_MODELS: Record<AIProvider, string> = {
   openrouter: "openrouter/free",
@@ -28,6 +29,7 @@ const DEFAULT_MODELS: Record<AIProvider, string> = {
   gemini: "gemini-3.8-flash",
   // Exact allowlist only. A generic @cf/* prefix is not a sufficient no-billing guarantee.
   cloudflare: "@cf/zai-org/glm-4.7-flash",
+  groq: "llama-3.3-70b-versatile",
 };
 let sqlClient: ReturnType<typeof postgres> | undefined;
 function getSql() {
@@ -276,6 +278,7 @@ function endpoint(provider: AIProvider) {
   if (provider === "xai") return "https://api.x.ai/v1/chat/completions";
   if (provider === "openai") return "https://api.openai.com/v1/chat/completions";
   if (provider === "anthropic") return "https://api.anthropic.com/v1/messages";
+  if (provider === "groq") return "https://api.groq.com/openai/v1/chat/completions";
   return "";
 }
 export function resolveProviderModel(provider: AIProvider, requestedModel: string, responseModel: unknown): string {
@@ -422,7 +425,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   if (input.model && !(await isOpenRouterFreeModelAllowed(input.model))) {
     throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED", status: 400 });
   }
-  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic"].includes(input.provider));
+  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic", "groq"].includes(input.provider));
   if (input.apiKeyOverride && input.provider !== "openrouter" && !personalByokProvider) throw Object.assign(new Error("personal_connector_provider_not_allowed"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   if (!personalByokProvider && !isProviderAllowedInFreeOnlyMode(input.provider)) throw Object.assign(new Error("paid_provider_blocked_in_free_only_mode"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   const key = input.apiKeyOverride !== undefined ? input.apiKeyOverride.trim() : await readVaultSecret(SECRET_NAMES[input.provider]);
