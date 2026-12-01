@@ -15,3 +15,5 @@ The following service documents describe current DSAI capabilities, evidence-bac
 - [Billing and Usage](billing-usage.md)
 - [Privacy, Governance and Public Content](privacy-governance-content.md)
 - [Malware Scanner and File Security](scanner-security.md)
+
+- [Complete tRPC API contract index](../api-contracts.md)
