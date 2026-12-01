@@ -5,6 +5,8 @@ import {
   encryptConnectorSecret,
   USER_CONNECTOR_CATALOG,
   verifyConnectorCredential,
+  connectUserConnector,
+  testUserConnector,
   sanitizeConnectorAuditMetadata,
   assertConnectorAllowedByFreeOnlyPolicy,
   isConnectorAllowedByFreeOnlyPolicy,
@@ -45,6 +47,7 @@ describe("user connector security", () => {
     expect(openai?.freeTier).toBe("paid");
     expect(openai?.workDeskEnabled).toBe(true);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "anthropic")?.workDeskEnabled).toBe(true);
+    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "groq")?.workDeskEnabled).toBe(true);
   });
 
 
@@ -82,6 +85,7 @@ describe("user connector security", () => {
     expect(isConnectorAllowedForWorkDesk("openrouter")).toBe(true);
     expect(isConnectorAllowedForWorkDesk("openai")).toBe(true);
     expect(isConnectorAllowedForWorkDesk("anthropic")).toBe(true);
+    expect(isConnectorAllowedForWorkDesk("groq")).toBe(true);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "gemini")?.workDeskEnabled).toBe(true);
   });
   it("verifies Anthropic credentials with the Messages API key headers on a metadata-only endpoint", async () => {
@@ -92,9 +96,28 @@ describe("user connector security", () => {
   });
 
   it("extends database allowlists and requires persisted consent for paid BYOK tasks", () => {
-    expect(byokMigration).toContain("'openai', 'anthropic'");
+    expect(byokMigration).toContain("'openai', 'anthropic', 'groq'");
     expect(byokMigration).toContain("provider_consent_at IS NOT NULL");
     expect(byokMigration).toContain("provider_consent_at IS NULL");
+  });
+
+
+  it("verifies Groq credentials with a metadata-only models endpoint and bearer auth", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ object: "list", data: [] }), { status: 200 }));
+    expect(await verifyConnectorCredential("groq", "test-fixture-groq-api-key-not-real")).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.groq.com/openai/v1/models", expect.objectContaining({
+      method: "GET",
+      redirect: "error",
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-groq-api-key-not-real" }),
+    }));
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
+  });
+
+  it("requires an 18+ attestation before Groq credential verification or API access", async () => {
+    await expect(connectUserConnector(42, { provider: "groq", apiKey: "test-fixture-groq-api-key-not-real" }))
+      .rejects.toMatchObject({ code: "AGE_CONFIRMATION_REQUIRED" });
+    await expect(testUserConnector(42, "groq"))
+      .rejects.toMatchObject({ code: "AGE_CONFIRMATION_REQUIRED" });
   });
 
   it("validates key format before contacting provider", async () => {
