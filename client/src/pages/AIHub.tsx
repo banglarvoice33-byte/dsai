@@ -54,6 +54,30 @@ export default function AIHub() {
     </header>
 
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
+      <section className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 sm:p-5" aria-labelledby="featured-ai-heading">
+        <div className="mb-3">
+          <h1 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম</h1>
+          <p className="mt-1 text-xs leading-5 text-[#64746a]">এই অগ্রাধিকার স্থায়ী; অন্য সেবার সংখ্যা বা BYOK সংযোগ বাড়লেও ক্রম বদলাবে না।</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {featuredProviders.map((provider, index) => {
+            const connected = isProviderConnected(provider.id);
+            const referralUrl = buildProviderReferralUrl(provider);
+            return <article key={provider.id} className="rounded-xl border border-[#e5ece6] bg-[#fbfdfb] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#176b4b]">{index === 0 ? "১ম অবস্থান" : "২য় অবস্থান"}</span>
+                {connected && <span className="rounded-full bg-[#e5f4ea] px-2 py-1 text-[10px] font-semibold text-[#236b42]">DSAI BYOK চালু</span>}
+              </div>
+              <h2 className="mt-1 text-sm font-semibold text-[#263c30]">{provider.name}</h2>
+              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{index === 0 ? "ChatGPT সরাসরি ব্যবহার করুন—এটি ChatGPT পণ্য, OpenAI API key integration নয়।" : "OpenAI API আলাদা BYOK সংযোগ; নিজের API key ও provider billing ব্যবহার করুন।"}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : "OpenAI Platform খুলুন"} <ArrowUpRight size={12} /></a>}
+                {index === 1 && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজের API key সংযোগ <ArrowUpRight size={12} /></Link>}
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
       <section className="rounded-2xl border border-[#e1e8e1] bg-white p-3 shadow-sm sm:p-4" aria-label="AI সেবা খুঁজুন">
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="relative block min-w-0 flex-1">
