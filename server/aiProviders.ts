@@ -444,9 +444,11 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   const byokGeminiModel = process.env.BYOK_GEMINI_MODEL || "gemini-3.8-flash";
   const model = input.provider === "openrouter" && input.model ? input.model : personalByokProvider && input.provider === "gemini"
     ? byokGeminiModel
-    : input.apiKeyOverride && input.provider === "openrouter"
-      ? "openrouter/free"
-      : FREE_ONLY_MODE
+    : personalByokProvider
+      ? DEFAULT_MODELS[input.provider]
+      : input.apiKeyOverride && input.provider === "openrouter"
+        ? "openrouter/free"
+        : FREE_ONLY_MODE
         ? DEFAULT_MODELS[input.provider]
         : (process.env[`AI_MODEL_${input.provider.toUpperCase()}`] || DEFAULT_MODELS[input.provider]);
   if (personalByokProvider && input.provider === "gemini" && !byokGeminiModels.has(model)) {
