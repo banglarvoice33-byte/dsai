@@ -162,13 +162,14 @@ async function syncTaskMessages(db: NonNullable<Awaited<ReturnType<typeof getDb>
  * The daily cron remains a recovery backstop for abandoned queued work.
  */
 export async function createWorkDeskTextTask(input: {
-  userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: WorkDeskProvider; providerConsent?: boolean; requestedModel?: string; conversationId?: string;
+  userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: WorkDeskProvider; providerConsent?: boolean; ageConfirmed?: boolean; requestedModel?: string; conversationId?: string;
 }) {
   const prompt = input.prompt.normalize("NFC").trim();
   const requestedModel = input.requestedModel?.trim() || null;
   if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
     throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
   }
+  if (input.provider === "groq" && input.ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
   if (["gemini", "openai", "anthropic", "groq"].includes(input.provider ?? "") && input.providerConsent !== true) {
     throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   }
@@ -207,9 +208,9 @@ export async function createWorkDeskTextTask(input: {
 
   const inserted = await db.execute(sql`
     INSERT INTO private.workdesk_text_tasks
-      (user_id, conversation_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_charge_status, status, max_attempts)
+      (user_id, conversation_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_age_confirmed_at, provider_charge_status, status, max_attempts)
     VALUES
-      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider && input.provider !== "openrouter" ? new Date() : null}, ${input.provider ? "not_submitted" : "not_applicable"}, 'queued', 3)
+      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider && input.provider !== "openrouter" ? new Date() : null}, ${input.provider === "groq" && input.ageConfirmed === true ? new Date() : null}, ${input.provider ? "not_submitted" : "not_applicable"}, 'queued', 3)
     ON CONFLICT (user_id, idempotency_key) DO NOTHING
     RETURNING *
   `);
@@ -221,7 +222,7 @@ export async function createWorkDeskTextTask(input: {
       LIMIT 1
     `);
     row = (prior as unknown as any[])[0];
-    if (!row || row.conversation_id !== conversationId || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (row.requested_model ?? null) !== requestedModel || (input.provider && input.provider !== "openrouter" && !row.provider_consent_at)) {
+    if (!row || row.conversation_id !== conversationId || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (row.requested_model ?? null) !== requestedModel || (input.provider && input.provider !== "openrouter" && !row.provider_consent_at) || (input.provider === "groq" && !row.provider_age_confirmed_at)) {
       throw Object.assign(new Error("idempotency_conflict"), { code: "CONFLICT" });
     }
     // Idempotent retries also repair a transcript row if an earlier write was interrupted.
@@ -317,7 +318,7 @@ export async function cancelWorkDeskTextTask(userId: number, taskId: string) {
   return getWorkDeskTextTask(userId, taskId);
 }
 
-export async function retryWorkDeskTextTask(userId: number, taskId: string, providerConsent = false) {
+export async function retryWorkDeskTextTask(userId: number, taskId: string, providerConsent = false, ageConfirmed = false) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const existing = await getWorkDeskTextTask(userId, taskId);
@@ -329,6 +330,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
       { code: "PROVIDER_OUTCOME_RECONCILIATION_REQUIRED" },
     );
   }
+  if (existing?.requestedProvider === "groq" && ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
   if (existing?.requestedProvider && existing.requestedProvider !== "openrouter" && providerConsent !== true) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   const rows = await db.execute(sql`
     UPDATE private.workdesk_text_tasks
@@ -336,6 +338,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
         attempt_count = 0,
         provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
         provider_consent_at = CASE WHEN requested_provider IN ('gemini', 'openai', 'anthropic', 'groq') THEN now() ELSE provider_consent_at END,
+        provider_age_confirmed_at = CASE WHEN requested_provider = 'groq' THEN now() ELSE provider_age_confirmed_at END,
         next_retry_at = NULL,
         lease_token = NULL,
         lease_expires_at = NULL,
