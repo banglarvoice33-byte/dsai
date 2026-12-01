@@ -294,8 +294,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const retryTaskWithConsent = (taskId: string) => {
     const task = allTasks.find(item => item.id === taskId);
     const paid = Boolean(task?.requestedProvider && task.requestedProvider !== "openrouter");
-    const groqAgeNote = task?.requestedProvider === "groq" ? " আপনি ১৮ বছর বা তার বেশি বয়সী—এটিও নিশ্চিত করুন।" : "";
-    if (paid && !window.confirm("এই retry-তে আপনার নিজস্ব provider API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে।" + groqAgeNote + " আপনি কি এই নতুন paid request-এ সম্মতি দিচ্ছেন?")) return;
+    const providerName = task?.requestedProvider === "openai" ? "OpenAI" : task?.requestedProvider === "anthropic" ? "Anthropic" : task?.requestedProvider === "groq" ? "Groq" : task?.requestedProvider === "gemini" ? "Google Gemini" : "OpenRouter";
+    const groqAgeNote = task?.requestedProvider === "groq" ? " আপনি নিশ্চিত করুন যে আপনার বয়স কমপক্ষে ১৮ বছর।" : "";
+    if (paid && !window.confirm(`এই retry-তে আপনার ${providerName} API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে।${groqAgeNote} আপনি কি নতুন paid request-এ সম্মতি দিচ্ছেন?`)) return;
     retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}), ...(task?.requestedProvider === "groq" ? { ageConfirmed: true } : {}) });
   };
   const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
@@ -795,11 +796,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <details className="group rounded-xl border border-[#e5ebe5] bg-[#f8faf8] px-3 py-2 text-xs text-[#637268]">
                   <summary className="cursor-pointer font-medium">সেবার বিবরণ</summary>
                   <div className="mt-2 space-y-1 border-t border-[#e5ebe5] pt-2">
-                    <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Gemini API · Google-এর বিলিং প্রযোজ্য" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
+                    <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Google Gemini API" : activeTask.requestedProvider === "openai" ? "আপনার OpenAI API" : activeTask.requestedProvider === "anthropic" ? "আপনার Anthropic API" : activeTask.requestedProvider === "groq" ? "আপনার Groq API" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
                     {activeTask.provider && <p>AI সেবা: {activeTask.provider}</p>}
                     {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
                     {activeTask.requestedProvider && (
-                      <p>{activeTask.requestedProvider === "gemini" ? "Google" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                      <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
                     )}
                   </div>
                 </details>
@@ -829,7 +830,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               {["queued", "running", "retry_wait"].includes(activeTask.status) ? <Loader2 className="h-7 w-7 animate-spin text-[#27805b]" /> : <Activity className="h-7 w-7 text-amber-600" />}
               <p className="text-sm font-semibold text-[#2c4235]">{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</p>
               <p className="max-w-lg text-sm leading-6 text-[#718078]">{activeTask.errorMessage || "ফলাফল প্রস্তুত হলে এখানে দেখা যাবে।"}</p>
-               {activeTask.requestedProvider && activeTask.providerChargeStatus === "unknown" && <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{activeTask.requestedProvider === "gemini" ? "Google AI Studio" : "OpenRouter"} অনুরোধ গ্রহণ বা বিল করেছে কি না নিশ্চিত হওয়া যায়নি। provider-এর usage history পরীক্ষা না করে আবার চালাবেন না। পুনরায় চেষ্টা করলে নতুন provider charge হতে পারে।</p>}
+               {activeTask.requestedProvider && activeTask.providerChargeStatus === "unknown" && <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} অনুরোধ গ্রহণ বা বিল করেছে কি না নিশ্চিত হওয়া যায়নি। provider-এর usage history পরীক্ষা না করে আবার চালাবেন না। পুনরায় চেষ্টা করলে নতুন provider charge হতে পারে।</p>}
               <div className="flex flex-wrap justify-center gap-2">
                 {["queued", "running", "retry_wait"].includes(activeTask.status) && <Button type="button" variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: activeTask.id })} disabled={cancel.isPending}>কাজ বাতিল</Button>}
                 {activeTask.status === "queued" && <Button type="button" variant="outline" size="sm" onClick={() => start.mutate({ taskId: activeTask.id })} disabled={start.isPending}>আবার শুরু</Button>}
@@ -929,7 +930,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {start.isPending ? "AI-তে পাঠানো হচ্ছে…" : "পাঠানো হচ্ছে…"}</> : <><Send className="mr-2 h-4 w-4" /> পাঠান</>}
         </Button>
         <p className="mt-1 text-center text-[11px] text-[#718078]" role="status" aria-live="polite">
-          {documentExtractionPending ? "নথি প্রক্রিয়া শেষ হলে পাঠাতে পারবেন।" : selectedProvider === "gemini" && !geminiBillingConsent ? "Gemini ব্যবহারের আগে বিলিং সম্মতি দিন।" : prompt.trim().length < 3 ? "কমপক্ষে ৩টি অক্ষর লিখুন।" : create.isError ? (create.error?.message || "অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।") : isSubmitting ? "আপনার অনুরোধ AI-তে পাঠানো হচ্ছে…" : "নির্দেশনা পাঠাতে চাপুন।"}
+          {documentExtractionPending ? "নথি প্রক্রিয়া শেষ হলে পাঠাতে পারবেন।" : isPaidProviderSelected && !geminiBillingConsent ? "Paid AI provider ব্যবহারের আগে বিলিং সম্মতি দিন।" : prompt.trim().length < 3 ? "কমপক্ষে ৩টি অক্ষর লিখুন।" : create.isError ? (create.error?.message || "অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।") : isSubmitting ? "আপনার অনুরোধ AI-তে পাঠানো হচ্ছে…" : "নির্দেশনা পাঠাতে চাপুন।"}
         </p>
       </div>
 
