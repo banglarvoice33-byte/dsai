@@ -18,6 +18,7 @@ const routers = readFileSync(new URL("./routers.ts", import.meta.url), "utf8");
 const storageService = readFileSync(new URL("./fileUploadService.ts", import.meta.url), "utf8");
 const yaraAuditSource = readFileSync(new URL("./yaraScanAudit.ts", import.meta.url), "utf8");
 const disableMalwareBazaarCronMigration = readFileSync(new URL("../supabase/migrations/20261202001000_disable_malwarebazaar_cron.sql", import.meta.url), "utf8");
+const yaraCircuitBreakerMigration = readFileSync(new URL("../supabase/migrations/20261202002000_yara_circuit_breaker_index.sql", import.meta.url), "utf8");
 const vercelConfig = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")) as { crons?: Array<{ path: string; schedule: string }> };
 const securitySource = readFileSync(new URL("./fileSecurity.ts", import.meta.url), "utf8");
 const vercelFileRoutes = readFileSync(new URL("./_core/fileUploadRoutes.ts", import.meta.url), "utf8");
@@ -401,6 +402,8 @@ describe("DSAI file security pipeline", () => {
     expect(yaraAuditSource).toContain("durationMs: Number.isFinite(input.durationMs)");
     expect(yaraAuditSource).toContain("YARA_CIRCUIT_FAILURE_THRESHOLD = 5");
     expect(yaraAuditSource).toContain("interval '60 seconds'");
+    expect(yaraCircuitBreakerMigration).toContain("CREATE INDEX IF NOT EXISTS file_scan_history_yara_failure_window_idx");
+    expect(yaraCircuitBreakerMigration).toContain("stage = 'yara'");
     expect(server).toContain("isYaraScannerCircuitOpen()");
     expect(vercelServer).toContain("isYaraScannerCircuitOpen()");
     expect(yaraScannerServer).toContain("SCANNER_VERSION =");
