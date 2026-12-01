@@ -66,7 +66,7 @@ export const appRouter = router({
   }),
   aiProviders: router({
     status: adminProcedure.query(() => getAIProviderStatus()),
-    test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
+    test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
     benchmark: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare"]) })).mutation(({ input }) => runBengaliProviderSmokeBenchmark(input.provider)),
   }),
   userConnectors: router({
