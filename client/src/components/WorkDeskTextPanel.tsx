@@ -505,7 +505,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   };
 
   const isSubmitting = create.isPending || start.isPending;
-  const canSubmit = prompt.trim().length >= 3 && prompt.trim().length <= 12000 && !documentExtractionPending && !isSubmitting && (selectedProvider !== "gemini" || geminiBillingConsent);
+  const canSubmit = prompt.trim().length >= 3 && prompt.trim().length <= 12000 && !documentExtractionPending && !isSubmitting && (selectedProvider === "gemini" ? geminiBillingConsent : personalOpenRouterReady);
   const submitPrompt = () => {
     if (isSubmitting) return;
     if (documentExtractionPending) {
@@ -524,6 +524,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     }
     if (selectedProvider === "gemini" && !geminiBillingConsent) {
       toast.info("Gemini ব্যবহারের আগে বিলিং সম্মতি দিন।");
+      return;
+    }
+    if (selectedProvider !== "gemini" && !personalOpenRouterReady) {
+      toast.info("নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
       return;
     }
     try {
