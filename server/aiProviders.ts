@@ -320,6 +320,7 @@ export function isProviderAllowedInFreeOnlyMode(
   cloudflareFreeQuotaConfirmed = CLOUDFLARE_FREE_QUOTA_CONFIRMED,
   geminiFreeQuotaConfirmed = GEMINI_FREE_QUOTA_CONFIRMED,
 ): boolean {
+  if (provider === "openai" || provider === "anthropic") return false;
   return !freeOnlyMode
     || provider === "openrouter"
     || (provider === "cloudflare" && cloudflareFreeQuotaConfirmed)
@@ -537,8 +538,11 @@ export function buildAIProviderFallbackOrder(options: {
       ...(options.cloudflareFreeQuotaConfirmed ? ["cloudflare" as const] : []),
     ];
   }
+  const preferredProvider = options.preferredProvider && options.preferredProvider !== "openai" && options.preferredProvider !== "anthropic"
+    ? options.preferredProvider
+    : "openrouter";
   return Array.from(new Set<AIProvider>([
-    options.preferredProvider ?? "openrouter",
+    preferredProvider,
     "openrouter",
     "cloudflare",
     "xai",
