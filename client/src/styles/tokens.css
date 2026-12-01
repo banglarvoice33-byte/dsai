@@ -5,6 +5,7 @@
   --color-text-primary: var(--dsai-color-text-primary);
   --color-text-secondary: var(--dsai-color-text-secondary);
   --color-success: var(--dsai-color-success);
+  --color-success-foreground: var(--dsai-color-success-foreground);
   --color-warning: var(--dsai-color-warning);
   --color-danger: var(--dsai-color-danger);
   --color-border-subtle: var(--dsai-color-border);
@@ -22,6 +23,7 @@
   --dsai-color-text-secondary: var(--muted-foreground);
   --dsai-color-border: var(--border);
   --dsai-color-success: #176b4b;
+  --dsai-color-success-foreground: #ffffff;
   --dsai-color-warning: #80540d;
   --dsai-color-danger: var(--destructive);
 
@@ -109,6 +111,7 @@
   --ring: #8bd9ae;
 
   --dsai-color-success: #83d9ad;
+  --dsai-color-success-foreground: #10251a;
   --dsai-color-warning: #f2c46d;
   --dsai-shadow-level1: 0 1px 2px rgb(0 0 0 / 0.24);
   --dsai-shadow-level2: 0 8px 24px rgb(0 0 0 / 0.3);
