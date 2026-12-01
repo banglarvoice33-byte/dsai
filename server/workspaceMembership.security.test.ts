@@ -31,7 +31,7 @@ function psql(statement: string) {
   waitForFinalPostgresStartup();
   return execFileSync("docker", [
     "exec", "-i", containerName,
-    "psql", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
+    "psql", "-q", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
     "-U", "postgres", "-d", "dsai_workspace_test",
   ], { input: statement, encoding: "utf8", maxBuffer: 1024 * 1024 }).trim();
 }
