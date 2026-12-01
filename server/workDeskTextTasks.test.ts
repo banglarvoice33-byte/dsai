@@ -59,6 +59,8 @@ describe("WorkDesk owner editing and UI integration", () => {
 
   it("requires per-request billing consent and never auto-retries user-funded Gemini tasks", () => {
     expect(service).toContain("providerConsent !== true");
+    expect(service).toContain('if (requestedModel && input.provider && input.provider !== "openrouter")');
+    expect(panel).toContain('selectedProvider === "auto" || selectedProvider === "openrouter"');
     expect(service).toContain('existing?.requestedProvider && existing.requestedProvider !== "openrouter"');
 
     expect(service).toContain("provider_charge_status");
