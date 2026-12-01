@@ -543,7 +543,7 @@ export function buildAIProviderFallbackOrder(options: {
       ...(options.cloudflareFreeQuotaConfirmed ? ["cloudflare" as const] : []),
     ];
   }
-  const preferredProvider = options.preferredProvider && options.preferredProvider !== "openai" && options.preferredProvider !== "anthropic"
+  const preferredProvider = options.preferredProvider && options.preferredProvider !== "openai" && options.preferredProvider !== "anthropic" && options.preferredProvider !== "groq"
     ? options.preferredProvider
     : "openrouter";
   return Array.from(new Set<AIProvider>([
