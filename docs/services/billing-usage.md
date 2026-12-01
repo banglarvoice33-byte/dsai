@@ -27,3 +27,7 @@ Correct duplicate handling; valid signature and timestamp checks; clear no-paid-
 
 ## Environment
 The webhook secret variable is `BILLING_WEBHOOK_SECRET`; only its name is documented. Secret values must never be copied into docs, UI or logs.
+
+
+## Provider billing policy
+OpenRouter Free route is the intended no-paid-fallback path. Gemini is account-dependent and requires explicit consent before a task is executed. OpenAI and xAI connectors are classified as paid and disabled for Work Desk execution. UI must clearly state that a user's provider API key may incur charges on the provider account.
