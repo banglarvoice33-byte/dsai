@@ -183,7 +183,7 @@ export function registerFileUploadRoutes(app: Express) {
           // Keep matched bytes in the private quarantine namespace for the retention policy.
           // The infected state is never eligible for download or processing.
           await markUserFileInfected(user.id, id);
-          res.status(422).json({ error: "malware-detected", requestId: scanRequestId, rulesVersion: error.rulesVersion, attributions: error.attributions });
+          res.status(422).json({ error: "malware-detected", requestId: scanRequestId });
           return;
         }
         const failureCategory = error instanceof Error && /circuit is open/i.test(error.message)

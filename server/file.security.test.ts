@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { scanWithYara } from "./fileUploadService";
 import { shouldOpenYaraScannerCircuit } from "./yaraScanAudit";
+const userFileUploadPanel = readFileSync(new URL("../client/src/components/FileUploadPanel.tsx", import.meta.url), "utf8");
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -390,6 +391,10 @@ describe("DSAI file security pipeline", () => {
     expect(matchBranch).not.toContain("deletePrivateFile");
     expect(matchBranch).not.toContain("releaseR2StorageUsage");
     expect(matchBranch).toContain("requestId: scanRequestId");
+    expect(matchBranch).toContain('res.status(422).json({ error: "malware-detected", requestId: scanRequestId })');
+    expect(matchBranch).not.toContain("attributions:");
+    expect(userFileUploadPanel).not.toMatch(/YARA|scanAttributions|attributions/);
+    expect(userFileUploadPanel).toContain("নিরাপত্তা যাচাই সম্পন্ন");
     expect(matchBranch).toContain("durationMs: error.durationMs");
     expect(securitySource).toContain('eq(fileAssets.scanStatus, "clean")');
     expect(securitySource).not.toContain('eq(fileAssets.scanStatus, "infected")');
