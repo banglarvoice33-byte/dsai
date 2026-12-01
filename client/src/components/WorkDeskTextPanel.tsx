@@ -736,9 +736,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                         )}
                       </>
                     )}
-                    {message.status === "failed" && (
-                      <Button type="button" size="sm" variant="outline" onClick={() => retry.mutate({ taskId: message.taskId })} disabled={retry.isPending}>পুনরায় চেষ্টা</Button>
-                    )}
                   </div>
                 )}
               </article>
