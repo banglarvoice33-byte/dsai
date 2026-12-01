@@ -1,6 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { scanWithYara } from "./fileUploadService";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 import { readFileSync } from "node:fs";
 import { FILE_MAX_BYTES, FILE_RETENTION_DAYS, fileUploadAvailability, isFileAssetAvailableForUse, malwareScannerStatus, normalizeUploadName, quarantineStorageKey, toUserFileAssetView, validateUploadMetadata } from "./fileSecurity";
 import { DSAI_R2_LIMITS } from "./r2Quota";
@@ -309,8 +315,51 @@ describe("DSAI file security pipeline", () => {
       clean: true, sha256, scannerVersion: "dsai-yara/1", yaraVersion: "4.5.4",
       durationMs: 4, requestId: scanId,
     });
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
+  });
+
+  it("fails closed on scanner outage, timeout, malformed JSON and hash mismatch", async () => {
+    const scanId = "scan-failure-12345678";
+    const bytes = Buffer.from("DSAI failure-path fixture");
+    vi.stubEnv("MALWARE_SCANNER_URL", "https://scanner.example/scan");
+    vi.stubEnv("MALWARE_SCANNER_API_KEY", "x".repeat(48));
+    const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), {
+      status, headers: { "content-type": "application/json" },
+    });
+    const failures: Array<Response | Error> = [
+      json({ error: "scan_timeout", retryable: true, requestId: scanId }, 503),
+      new Response("not-json", { status: 200, headers: { "content-type": "application/json" } }),
+      json({
+        clean: true, engine: "yara", verdict: "no_match", sha256: "0".repeat(64),
+        rulesVersion: "rules-test-1", scannerVersion: "dsai-yara/1",
+        yaraVersion: "4.5.4", durationMs: 1, requestId: scanId,
+      }),
+    ];
+    for (const failure of failures) {
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+        failure instanceof Error ? Promise.reject(failure) : failure,
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(scanWithYara(bytes, scanId)).rejects.toThrow();
+      vi.unstubAllGlobals();
+    }
+    const timeoutFetch = vi.fn<typeof fetch>().mockRejectedValue(
+      Object.assign(new Error("The operation timed out"), { name: "TimeoutError" }),
+    );
+    vi.stubGlobal("fetch", timeoutFetch);
+    await expect(scanWithYara(bytes, scanId)).rejects.toThrow(/timed out/i);
+  });
+
+  it("stops after the configured maximum number of busy responses", async () => {
+    const scanId = "scan-busy-12345678";
+    vi.stubEnv("MALWARE_SCANNER_URL", "https://scanner.example/scan");
+    vi.stubEnv("MALWARE_SCANNER_API_KEY", "x".repeat(48));
+    const busy = () => new Response(JSON.stringify({
+      error: "scanner_busy", retryable: true, requestId: scanId,
+    }), { status: 429, headers: { "content-type": "application/json" } });
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => busy());
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(scanWithYara(Buffer.from("busy fixture"), scanId)).rejects.toThrow(/bounded retries/i);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("retains YARA matches in private quarantine and records bounded scan diagnostics", () => {
