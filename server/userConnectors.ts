@@ -449,7 +449,12 @@ export async function rotateUserConnectorCredentials(limit = 100) {
         where id = ${row.id}::uuid and secret_ciphertext = ${row.secret_ciphertext}
         returning id
       `;
-      if (updated.length) rotated += 1; else skipped += 1;
+      if (updated.length) {
+        rotated += 1;
+        await logConnectorAudit(row.user_id, row.provider, "rotate", { keyVersion: 2 });
+      } else {
+        skipped += 1;
+      }
     } catch {
       failed += 1;
     }
