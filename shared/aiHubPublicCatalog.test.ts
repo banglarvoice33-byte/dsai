@@ -17,11 +17,15 @@ describe("public AI Hub catalog", () => {
   it("distinguishes DSAI Work Desk connectors from external directory entries", () => {
     expect(isAiHubConnectorSetupAvailable("openrouter")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("gemini")).toBe(true);
-    expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(false);
+    expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("claude")).toBe(false);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace"');
     expect(aiHubPage).toContain("DSAI Connector সেটআপ");
     expect(aiHubPage).toContain("DSAI integration নয়");
+    expect(aiHubPage).toContain("বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম");
+    expect(aiHubPage).toContain("ChatGPT খুলুন");
+    expect(aiHubPage).toContain("OpenAI API আলাদা BYOK সংযোগ");
+    expect(aiHubPage).toContain("AI_HUB_CONNECTOR_SETUP_IDS");
     expect(aiHubPage).toContain("generation-এর আগে খরচের সম্মতি আবশ্যক");
     expect(aiHubPage).toContain("এআই সেবা খুঁজুন");
     expect(aiHubPage).toContain("আবার খুঁজুন");
