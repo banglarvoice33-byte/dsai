@@ -4,10 +4,13 @@ import { readFileSync } from "node:fs";
 const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 
 describe("Work Desk responsive information order", () => {
-  it("keeps the conversation archive, task execution history, composer, and response as distinct surfaces", () => {
+  it("keeps conversations and tasks in one unified history list with composer and response surfaces", () => {
     expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0');
-    expect(panel).toContain('order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস"');
-    expect(panel).toContain('order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা"');
+    expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
+    expect(panel).toContain('placeholder="কাজ ও কথোপকথন খুঁজুন"');
+    expect(panel).toContain("visibleConversations.map");
+    expect(panel).toContain("filteredTasks.map");
+    expect(panel).toContain('aria-label="কাজের অবস্থা দিয়ে ফিল্টার"');
     expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
     expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
     expect(panel).toContain('aria-label="নতুন কাজের নির্দেশনা"');
@@ -30,8 +33,10 @@ describe("Work Desk responsive information order", () => {
   });
 
   it("keeps the conversation archive accurately named and its search, filter, and actions connected", () => {
-    expect(panel).toContain('aria-label="কথোপকথনের ইতিহাস"');
-    expect(panel).toContain('placeholder="কথোপকথন খুঁজুন"');
+    expect(panel).toContain('aria-label="ইতিহাস"');
+    expect(panel).toContain('placeholder="কাজ ও কথোপকথন খুঁজুন"');
+    expect(panel).toContain("setFilter");
+    expect(panel).toContain("tasks.refetch");
     expect(panel).toContain('setShowArchivedConversations');
     expect(panel).toContain('trpc.workDesk.renameConversation.useMutation');
     expect(panel).toContain('trpc.workDesk.setConversationPinned.useMutation');
@@ -125,6 +130,6 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("আজ কী করতে চান?");
     expect(panel).toContain("আপনার প্রশ্ন");
     expect(panel).toContain('{activeTask.prompt || "নির্দেশনা দেওয়া হয়নি"}');
-    expect(panel).toContain('id="workdesk-history" className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6"');
+    expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
     expect(panel).not.toContain('min-h-[20vh] flex-1 md:hidden');
   });
