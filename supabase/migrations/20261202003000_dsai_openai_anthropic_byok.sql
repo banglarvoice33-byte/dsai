@@ -20,14 +20,11 @@ ALTER TABLE private.workdesk_text_tasks
 ALTER TABLE private.workdesk_text_tasks
   ADD CONSTRAINT workdesk_text_tasks_provider_consent_check
   CHECK (
-    (
-      requested_provider IN ('gemini', 'openai', 'anthropic')
-      AND provider_consent_at IS NOT NULL
-    )
-    OR (
-      (requested_provider IS NULL OR requested_provider NOT IN ('gemini', 'openai', 'anthropic'))
-      AND provider_consent_at IS NULL
-    )
+    CASE
+      WHEN requested_provider IN ('gemini', 'openai', 'anthropic')
+        THEN provider_consent_at IS NOT NULL
+      ELSE provider_consent_at IS NULL
+    END
   );
 
 COMMENT ON COLUMN private.workdesk_text_tasks.provider_consent_at IS
