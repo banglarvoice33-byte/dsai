@@ -59,12 +59,13 @@ describe("public AI Hub catalog", () => {
     const statuses = providers.map(provider => getAIHubDirectoryStatus(provider.id));
     expect(statuses).toHaveLength(140);
     expect(statuses.every(status => ["byok", "direct-use", "directory"].includes(status))).toBe(true);
-    expect(statuses.filter(status => status === "byok")).toHaveLength(4);
+    expect(statuses.filter(status => status === "byok")).toHaveLength(5);
     expect(statuses.filter(status => status === "direct-use")).toHaveLength(45);
-    expect(statuses.filter(status => status === "directory")).toHaveLength(91);
+    expect(statuses.filter(status => status === "directory")).toHaveLength(90);
     expect(getAIHubDirectoryStatus("chatgpt")).toBe("direct-use");
     expect(getAIHubDirectoryStatus("openai-platform")).toBe("byok");
     expect(getAIHubDirectoryStatus("claude")).toBe("byok");
+    expect(getAIHubDirectoryStatus("groq")).toBe("byok");
     expect(getAIHubDirectoryStatus("perplexity")).toBe("direct-use");
     expect(getAIHubDirectoryStatus("langgraph")).toBe("directory");
     expect(AI_HUB_DIRECT_USE_IDS.has("chatgpt")).toBe(true);
