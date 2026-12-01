@@ -405,7 +405,7 @@ describe("DSAI file security pipeline", () => {
     expect(yaraCircuitBreakerMigration).toContain("CREATE INDEX IF NOT EXISTS file_scan_history_yara_failure_window_idx");
     expect(yaraCircuitBreakerMigration).toContain("stage = 'yara'");
     expect(server).toContain("isYaraScannerCircuitOpen()");
-    expect(vercelServer).toContain("isYaraScannerCircuitOpen()");
+    expect(vercelFileRoutes).toContain("isYaraScannerCircuitOpen()");
     expect(yaraScannerServer).toContain("SCANNER_VERSION =");
     expect(yaraScannerServer).toContain('"requestId": request_id');
     expect(yaraScannerServer).toContain('"scannerVersion": SCANNER_VERSION');
