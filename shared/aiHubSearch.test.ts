@@ -20,7 +20,13 @@ describe("AI Hub keyword search", () => {
     expect(providers.some(provider => provider.id === expectedId)).toBe(true);
   });
 
-  it("keeps ChatGPT first and OpenAI API second in the primary conversational category", () => {\n    const primary = DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")!;\n    expect(primary.providers[0].id).toBe("chatgpt");\n    expect(primary.providers[1].id).toBe("openai-platform");\n  });\n\n  it("combines category and keyword filters without mutating the source catalog", () => {
+  it("keeps ChatGPT first and OpenAI API second in the primary conversational category", () => {
+    const primary = DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")!;
+    expect(primary.providers[0].id).toBe("chatgpt");
+    expect(primary.providers[1].id).toBe("openai-platform");
+  });
+
+  it("combines category and keyword filters without mutating the source catalog", () => {
     const before = JSON.stringify(DSAI_AI_HUB_CATEGORIES);
     const results = filterAIHubCategories(DSAI_AI_HUB_CATEGORIES, "gemini", "llm-chat");
     expect(results.flatMap(category => category.providers).map(provider => provider.id)).toContain("gemini");
