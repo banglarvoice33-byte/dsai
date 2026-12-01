@@ -28,7 +28,9 @@ describe("ownership, terms, market wording, and payment safety", () => {
     expect(auth).toContain("TurnstileWidget");
     expect(authClient).toContain("captcha_token");
     expect(authSdk).toContain("isAnonymous");
-    expect(imageFunction).toContain("const isAnonymous");
+    expect(imageFunction).toContain("isVerifiedImageMember(authData.user)");
+    expect(imagePolicy).toContain("user.is_anonymous !== true");
+    expect(imagePolicy).toContain('typeof user.email_confirmed_at === "string"');
     // The OpenRouter key name is allowed only in the server Edge Function's
     // Vault lookup; never read it from a public environment variable.
     expect(imageFunction).toContain('secret(admin, "OPENROUTER_API_KEY")');
@@ -60,7 +62,7 @@ describe("ownership, terms, market wording, and payment safety", () => {
     expect(register).toContain("Non-public operational record");
     expect(register).toContain("No |");
     expect(register).toContain("Legal entity / trade registration");
-    expect(register).not.toMatch(/\b\d{10,17}\b/);
+    expect(register).not.toMatch(/\\b\\d{10,17}\\b/);
   });
 
   it("uses evidence-aware market language", () => {
