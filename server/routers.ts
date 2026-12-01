@@ -101,7 +101,7 @@ export const appRouter = router({
     test: protectedProcedure
       .input(z.object({ provider: z.enum(USER_CONNECTOR_PROVIDERS) }))
       .mutation(async ({ ctx, input }) => {
-        try { return await testUserConnector(ctx.user.id, input.provider); }
+        try { return await testUserConnector(ctx.user.id, input.provider, input.ageConfirmed === true); }
         catch (error) {
           if ((error as { code?: string }).code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
           if ((error as { code?: string }).code === "PAID_PROVIDER_BLOCKED") {
