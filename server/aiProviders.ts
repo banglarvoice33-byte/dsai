@@ -448,10 +448,10 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       : FREE_ONLY_MODE
         ? DEFAULT_MODELS[input.provider]
         : (process.env[`AI_MODEL_${input.provider.toUpperCase()}`] || DEFAULT_MODELS[input.provider]);
-  if (personalGemini && !byokGeminiModels.has(model)) {
+  if (personalByokProvider && input.provider === "gemini" && !byokGeminiModels.has(model)) {
     throw Object.assign(new Error("gemini_model_not_on_byok_allowlist"), { code: "MODEL_NOT_ALLOWED", status: 400 });
   }
-  if (!personalGemini && input.provider === "gemini" && !isGeminiModelAllowedInFreeOnlyMode(model)) {
+  if (!personalByokProvider && input.provider === "gemini" && !isGeminiModelAllowedInFreeOnlyMode(model)) {
     throw Object.assign(new Error("gemini_model_not_on_free_only_allowlist"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   }
   if (input.provider === "cloudflare" && !isCloudflareModelAllowedInFreeOnlyMode(model)) {
