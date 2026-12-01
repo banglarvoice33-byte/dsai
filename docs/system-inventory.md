@@ -182,10 +182,12 @@ For each OAuth integration, provider-specific scopes, refresh-token handling, re
 
 ## 11. Release and deployment state
 
-- Vercel project `dsai` reports framework `vite`, domains include `dsai-hub.vercel.app` and `dsai-one.vercel.app`, and its latest deployment record is marked READY/production in project metadata. This alone does not verify current user journeys.
-- The repository has an open security PR #219 (`fix/yara-only-release-20261202`) against the audited main base; it is separate from this documentation branch.
+- Vercel project `dsai` reports framework `vite`; latest Production deployment is `READY` on `main` commit `6147357a1f3633388897cb968c5f2852f2c41a80` (deployment `dpl_9DZ4KB6VYy4y8hMj34mX8si9GJCL`). The production domain list includes `dsai-hub.vercel.app` and `dsai-one.vercel.app`. READY is deployment state, not end-to-end acceptance.
+- Render workspace was discovered read-only. `dsai-yara-free` is a Free web service on `main`, configured with `/readyz` health-check path and auto-deploy after checks pass; its latest deploy of main `6147357a` is `live` and its build/deploy events succeeded. `dsai-yara-scanner` is a second Free service on `main` with no health-check path configured; its latest deploy of the same commit is also `live`. These duplicate scanner services are a configuration/ownership ambiguity; do not delete either without the security PR's reviewed decision.
+- A separate Free service `dsai-yara-pr219-acceptance` is configured on `fix/yara-only-release-20261202`, with auto-deploy disabled and no health-check path; its latest deployment is live on commit `180348e8`. This is a non-production acceptance service candidate, but its exact source SHA does not match the current PR #219 head `db82f5a6` based on the PR snapshot, so it is not yet proven to be the exact tested PR artifact.
+- Render request/app logs for `dsai-yara-free` returned no records in the queried window `2026-12-01T19:30:00Z` through the tool's current end time. No live `/readyz` response was obtained in this audit; therefore scanner runtime health is **UNVERIFIED**, despite the Render deploy being live.
+- PR #219 (`fix/yara-only-release-20261202`) remains open and separate from this documentation branch. Its description states production scanner URL/key configuration; secret values were not retrieved or exposed in this inventory.
 - No production deployment, database migration, secret change, provider activation, payment action or infrastructure change was performed for this inventory.
-- Render account read was not completed because the selected account has no workspace selected. The tool requires the user to choose a workspace before account resource access; no workspace was guessed.
 
 ## 12. Assumption register and reversible delivery plan
 
@@ -200,7 +202,7 @@ For each OAuth integration, provider-specific scopes, refresh-token handling, re
 | A7 | admin is server-authorized | adminProcedure + DB policy | cross-user/role tests | deny on auth ambiguity |
 | A8 | analytics must minimize data | event metadata only | schema/privacy review | disable event capture without affecting core workflow |
 | A9 | notifications/global search/command palette may be incomplete | do not fabricate data/actions | API and page inspection | expose only supported actions |
-| A10 | Render scanner environment is separate | no account/workspace guessing | user selects workspace, inspect service | document as unverified until selected |
+| A10 | Render scanner environment is separate | no account/workspace guessing | inspect selected Render workspace and service deployment | keep runtime/secret validation unverified until health and config metadata are proven |
 
 ## 13. Next discovery gates
 
@@ -208,8 +210,9 @@ For each OAuth integration, provider-specific scopes, refresh-token handling, re
 2. Export table columns, FK/unique/check constraints, indexes, RLS policies and grants from live catalog; review views and functions separately.
 3. Reconcile all repository migrations with Supabase migration ledger; do not apply anything.
 4. Inspect effective Supabase Cron jobs and run history.
-5. Inspect Vercel/Render configuration by names/status only; never print secret values.
-6. Verify storage bucket policies, scanner health, provider scopes, webhook signatures and rate-limit behavior.
-7. Build service-specific API/UI/error/permission/analytics acceptance matrices; then implement one service at a time.
+5. Verify the exact non-production scanner service commit, health endpoint, runtime logs and secret presence without revealing secret values.
+6. Export Render/Vercel environment variable names and configuration metadata without reading secret values.
+7. Verify storage bucket policies, provider scopes, webhook signatures and rate-limit behavior.
+8. Build service-specific API/UI/error/permission/analytics acceptance matrices; then implement one service at a time.
 
 **Evidence rule:** a source file, migration, configuration flag or dashboard status proves that code/configuration exists; it does not by itself prove successful production execution.
