@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { scanWithYara } from "./fileUploadService";
 import { readFileSync } from "node:fs";
 import { FILE_MAX_BYTES, FILE_RETENTION_DAYS, fileUploadAvailability, isFileAssetAvailableForUse, malwareScannerStatus, normalizeUploadName, quarantineStorageKey, toUserFileAssetView, validateUploadMetadata } from "./fileSecurity";
 import { DSAI_R2_LIMITS } from "./r2Quota";
@@ -188,7 +190,7 @@ describe("DSAI file security pipeline", () => {
       expect(runtime).toContain("registerQuarantinedFileAsset");
       expect(runtime).toContain("getCleanFileAsset(user.id, id)");
       expect(runtime).toContain("isSameOriginFileRequest");
-      expect(runtime).toContain("scanWithYara(data)");
+      expect(runtime).toContain("scanWithYara(data, scanRequestId)");
     }
     expect(vercelServer).not.toContain('app.post("/api/files/upload",');
     expect(vercelFileRoutes).toContain('app.use("/api/files", createRateLimit');
@@ -282,6 +284,34 @@ describe("DSAI file security pipeline", () => {
     expect(disableMalwareBazaarCronMigration).toContain("active := false");
   });
 
+
+  it("retries only explicitly retryable scanner-busy responses and binds the scan request ID", async () => {
+    const scanId = "scan-test-12345678";
+    const bytes = Buffer.from("DSAI bounded retry fixture");
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    vi.stubEnv("MALWARE_SCANNER_URL", "https://scanner.example/scan");
+    vi.stubEnv("MALWARE_SCANNER_API_KEY", "x".repeat(48));
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: "scanner_busy", retryable: true, requestId: scanId,
+      }), { status: 429, headers: { "content-type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        clean: true, engine: "yara", verdict: "no_match", sha256,
+        rulesVersion: "rules-test-1", scannerVersion: "dsai-yara/1",
+        yaraVersion: "4.5.4", durationMs: 4, requestId: scanId,
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await scanWithYara(bytes, scanId);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ "X-Request-ID": scanId });
+    expect(result).toMatchObject({
+      clean: true, sha256, scannerVersion: "dsai-yara/1", yaraVersion: "4.5.4",
+      durationMs: 4, requestId: scanId,
+    });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
 
   it("retains YARA matches in private quarantine and records bounded scan diagnostics", () => {
     const matchBranch = vercelFileRoutes.slice(
