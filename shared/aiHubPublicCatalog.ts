@@ -29,8 +29,8 @@ export const DSAI_AI_HUB_CATEGORIES: AIHubPublicCategory[] = [
       },
       {
         "id": "openai-platform",
-        "name": "OpenAI Platform",
-        "purpose": "নিজের কাজে উন্নত কৃত্রিম বুদ্ধিমত্তার মডেল ব্যবহার",
+        "name": "OpenAI API",
+        "purpose": "নিজের API key দিয়ে DSAI Work Desk-এ OpenAI মডেল ব্যবহার; API billing ChatGPT subscription থেকে আলাদা",
         "officialUrl": "https://platform.openai.com/"
       },
       {
