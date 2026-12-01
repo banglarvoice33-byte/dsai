@@ -49,3 +49,7 @@ Key contracts:
 - Document task creation requires a positive file asset ID and idempotency key; the file must be ready/clean and scanner available.
 - Conversation search: 2–120 chars; message page size up to 200.
 - Worker endpoint remains cron-authenticated; user `processPending` is a separate protected operation.
+
+
+## Live operational snapshot (2026-12-01)
+Supabase currently has 9 text tasks total (8 completed, 1 failed), no queued/running tasks, and 0 document tasks. The Supabase pg_cron worker is active every minute and its latest inspected HTTP responses were 200; this does not imply task activity when the queue is empty. UI counters must be derived from persisted task state, not scheduler invocation count.
