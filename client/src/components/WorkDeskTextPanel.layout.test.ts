@@ -9,7 +9,9 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
     expect(panel).toContain('placeholder="কাজ ও কথোপকথন খুঁজুন"');
     expect(panel).toContain("visibleConversations.map");
-    expect(panel).toContain("filteredTasks.map");
+    expect(panel).toContain("filteredTasks.filter(task => !task.conversationId || !visibleConversations.some(conversation => conversation.id === task.conversationId)).map(task =>");
+    expect(panel).toContain("সর্বশেষ কাজ:");
+    expect(panel).toContain("কথোপকথন ও আলাদা কাজের একীভূত তালিকা");
     expect(panel).toContain('aria-label="কাজের অবস্থা দিয়ে ফিল্টার"');
     expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
     expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
@@ -80,6 +82,15 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("modelCatalog.data?.models");
     expect(panel).toContain("requestedModel: selectedModel");
     expect(panel).toContain("disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError}");
+  });
+
+  it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
+    expect(panel).toContain("OpenRouter Key Required");
+    expect(panel).toContain("নিজের OpenRouter key যুক্ত করুন");
+    expect(panel).toContain('onClick={() => startSpeechInput(true)}');
+    expect(panel).toContain('border border-[#e1e8e1] bg-white transition');
+    expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
+    expect(panel).toContain("দুঃখিত — উত্তর তৈরি করা যায়নি।");
   });
 
   it("creates Android-compatible idempotency keys without requiring crypto.randomUUID", () => {
