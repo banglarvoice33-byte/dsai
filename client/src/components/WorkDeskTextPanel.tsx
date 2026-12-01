@@ -833,10 +833,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               placeholder="Ask DSAI"
               className="max-h-40 min-h-[54px] min-w-0 flex-1 resize-y border-0 bg-white px-1 py-3 text-base leading-6 text-[#202020] outline-none placeholder:text-[#8e8e93] focus:ring-0"
             />
-            <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
+            <button type="button" onClick={() => startSpeechInput(false)} aria-label="Speech to text" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
               <Mic size={22} />
             </button>
-            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${isListening ? "bg-[#eaf4ee] text-[#176b4b]" : "text-[#8e8e93] hover:bg-[#f4f5f6]"}`}>
+            <button type="button" onClick={() => startSpeechInput(true)} aria-label="Voice input" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
               <Activity size={22} />
             </button>
           </div>
@@ -874,7 +874,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                     {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
                   </select>
                 </label>}
-                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">{canUseFreeRoute ? "নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।" : "নিজের OpenRouter key যুক্ত করুন — এখন কোনো free route সক্রিয় নেই, তাই নির্দেশনা পাঠানো যাবে না।"}</p>}
+                {selectedProvider !== "gemini" && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">{canUseFreeRoute ? "নির্দিষ্ট Free model বেছে নিতে DSAI Free route সক্রিয় থাকতে হবে, অথবা নিজের OpenRouter সংযোগ নির্বাচন করতে হবে।" : personalOpenRouterReady ? "আপনার OpenRouter key সংযুক্ত আছে — route selector থেকে “আমার OpenRouter Free” নির্বাচন করুন।" : "নিজের OpenRouter key যুক্ত করুন — এখন কোনো free route সক্রিয় নেই, তাই নির্দেশনা পাঠানো যাবে না।"}</p>}
                 {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
                 {selectedProvider === "gemini" && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={geminiBillingConsent} onChange={event => setGeminiBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>আমি বুঝেছি: এই অনুরোধটি আমার Google Gemini API key দিয়ে পাঠানো হবে। Google-এর Free quota শেষ হলে আমার Google project-এ খরচ হতে পারে। এই অনুরোধে DSAI Free Credit কাটা হবে না।</span></label>}
               </div>
@@ -910,7 +910,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </button>
       </nav>}
 
-      <section className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="কথোপকথনের ইতিহাস">
+      <section id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div>
             <h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">ইতিহাস</h2>
@@ -948,7 +948,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   }} className="w-full text-left">
                     <div className="flex items-center gap-2">
                       {conversation.pinnedAt && <span className="rounded-full bg-[#eaf4ee] px-2 py-0.5 text-[10px] font-semibold text-[#176b4b]">পিন</span>}
-                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation.get(conversation.id) ?? '' ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">{latestTaskTitleByConversation.get(conversation.id) ?? ''}</span> : null}</p>
+                      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#2c4235]">{conversation.title}{latestTaskTitleByConversation.get(conversation.id) ?? '' ? <span className="ml-2 rounded-full bg-[#f0f4f0] px-2 py-0.5 text-[10px] font-normal text-[#647167]">সর্বশেষ কাজ: {latestTaskTitleByConversation.get(conversation.id) ?? ''}</span> : null}</p>
                       <span className="text-[10px] text-[#839087]">{Number(conversation.messageCount ?? 0).toLocaleString("bn-BD")} বার্তা</span>
                     </div>
                     {conversation.lastMessagePreview && <p className="mt-2 line-clamp-2 break-words text-xs leading-5 text-[#718078]">{conversation.lastMessagePreview}</p>}
@@ -966,11 +966,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               </article>)
             : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]">{conversationSearch.trim().length >= 2 ? "কোনো কথোপকথন পাওয়া যায়নি।" : "এখনো কোনো কথোপকথন সংরক্ষিত নেই। নতুন কাজ শুরু করুন।"}</div>}
         </div>
-      </section>
-
-      <section id="workdesk-history" className="order-6 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-6" aria-label="সাম্প্রতিক কাজের তালিকা">
+        <div className="border-t border-[#edf1ed]" aria-label="কাজের ইতিহাস">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
-          <div><h2 className="text-lg font-semibold text-[#263c30] sm:text-xl">সাম্প্রতিক কাজ</h2></div>
+          <div><h3 className="text-base font-semibold text-[#263c30]">কাজের অবস্থা</h3></div>
           <div className="flex flex-wrap gap-2">
             <label className="relative"><span className="sr-only">কাজ খুঁজুন</span><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8b968c]" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="কাজ খুঁজুন" className="h-11 w-40 rounded-full border border-[#e1e8e1] bg-[#fbfdfb] pl-9 pr-3 text-sm outline-none focus:border-[#27805b] sm:w-52" /></label>
             <Button type="button" variant="outline" size="sm" onClick={() => void tasks.refetch()} disabled={tasks.isFetching}><RefreshCw className={"mr-1 h-3.5 w-3.5 " + (tasks.isFetching ? "animate-spin" : "")} /> হালনাগাদ</Button>
@@ -997,7 +995,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               </article>)
             : <div className="col-span-full py-8 text-center text-sm text-[#7b877d]"><Filter className="mx-auto mb-2 h-5 w-5" />এই ফিল্টারে কোনো কাজ পাওয়া যায়নি।</div>}
         </div>
-      </section>
+        </div>
     </section>
   );
 }
