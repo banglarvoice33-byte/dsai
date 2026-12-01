@@ -296,7 +296,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     const paid = Boolean(task?.requestedProvider && task.requestedProvider !== "openrouter");
     const groqAgeNote = task?.requestedProvider === "groq" ? " আপনি ১৮ বছর বা তার বেশি বয়সী—এটিও নিশ্চিত করুন।" : "";
     if (paid && !window.confirm("এই retry-তে আপনার নিজস্ব provider API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে।" + groqAgeNote + " আপনি কি এই নতুন paid request-এ সম্মতি দিচ্ছেন?")) return;
-    retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}) });
+    retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}), ...(task?.requestedProvider === "groq" ? { ageConfirmed: true } : {}) });
   };
   const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
   const completedCount = allTasks.filter(task => task.status === "completed").length;
