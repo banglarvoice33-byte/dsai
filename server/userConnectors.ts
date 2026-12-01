@@ -503,8 +503,8 @@ export async function rotateUserConnectorCredentials(limit = 100) {
   return { scanned: rows.length, rotated, skipped, failed, activeKeyId };
 }
 /** Returns an owner-scoped personal connector credential; never a platform secret. */
-export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic"): Promise<string> {
-  if (!["openrouter", "gemini", "openai", "anthropic"].includes(provider)) {
+export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq"): Promise<string> {
+  if (!["openrouter", "gemini", "openai", "anthropic", "groq"].includes(provider)) {
     throw Object.assign(new Error("connector_not_allowed_for_workdesk"), {
       code: "PAID_PROVIDER_BLOCKED",
     });
