@@ -467,7 +467,7 @@ export const appRouter = router({
         if (!task) throw new TRPCError({ code: "NOT_FOUND", message: "কাজটি পাওয়া যায়নি।" });
         return task;
       } catch (error) {
-        if ((error as { code?: string }).code === "BILLING_CONSENT_REQUIRED") throw new TRPCError({ code: "BAD_REQUEST", message: "Gemini পুনরায় চালাতে আপনার provider billing consent প্রয়োজন।" });
+        if ((error as { code?: string }).code === "BILLING_CONSENT_REQUIRED") throw new TRPCError({ code: "BAD_REQUEST", message: "Paid provider পুনরায় চালাতে স্পষ্ট billing consent প্রয়োজন।" });
         throw error;
       }
     }),
