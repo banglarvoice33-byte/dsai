@@ -23,6 +23,8 @@ describe("public AI Hub catalog", () => {
     expect(aiHubPage).toContain("DSAI Connector সেটআপ");
     expect(aiHubPage).toContain("DSAI integration নয়");
     expect(aiHubPage).toContain("বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম");
+    expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform", "claude", "gemini", "openrouter"] as const;');
+    expect(aiHubPage).toContain('{`${(index + 1).toLocaleString("bn-BD")} নম্বর অবস্থান`}');
     expect(aiHubPage).toContain("ChatGPT খুলুন");
     expect(aiHubPage).toContain("OpenAI API আলাদা BYOK সংযোগ");
     expect(aiHubPage).toContain("AI_HUB_CONNECTOR_SETUP_IDS");
