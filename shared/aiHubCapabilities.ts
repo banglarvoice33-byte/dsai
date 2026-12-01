@@ -23,3 +23,26 @@ export function getAIHubByokConnectorProvider(providerId: string): string | unde
 export function isAiHubConnectorSetupAvailable(providerId: string): boolean {
   return getAIHubByokConnectorProvider(providerId) !== undefined;
 }
+
+/**
+ * Consumer-facing products that users can open and use directly on the provider's
+ * own site/app. This is intentionally separate from API/BYOK eligibility.
+ * Developer APIs, SDKs, infrastructure and self-hosted frameworks remain Directory.
+ */
+export const AI_HUB_DIRECT_USE_IDS = new Set<string>([
+  "chatgpt", "kimi", "deepseek", "meta-ai", "qwen-chat", "agnes-ai", "doubao",
+  "genspark", "manus", "canva", "adobe-firefly", "microsoft-designer",
+  "gemini-image", "ideogram", "recraft", "leonardo", "veo", "runway", "kling",
+  "luma", "pika", "hailuo", "pixverse", "magichour", "google-vids",
+  "elevenlabs", "fish-audio", "suno", "udio", "mureka", "bolt-new", "lovable",
+  "replit", "v0", "copilot", "cursor", "windsurf", "notebooklm", "gamma",
+  "felo", "perplexity", "you", "duckduckgo", "zapier", "make",
+]);
+
+export type AIHubDirectoryStatus = "byok" | "direct-use" | "directory";
+
+export function getAIHubDirectoryStatus(providerId: string): AIHubDirectoryStatus {
+  if (isAiHubConnectorSetupAvailable(providerId)) return "byok";
+  if (AI_HUB_DIRECT_USE_IDS.has(providerId)) return "direct-use";
+  return "directory";
+}
