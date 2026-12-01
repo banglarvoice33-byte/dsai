@@ -332,7 +332,7 @@ export async function connectUserConnector(
   try { encrypted = encryptConnectorSecret({ apiKey }, encryptionKey, { userId, provider: input.provider }); }
   finally { encryptionKey.fill(0); }
   const hint = apiKey.slice(-4);
-  await getSql()`
+  const persisted = await getSql()< { inserted: boolean }[]>\x60
     insert into private.user_connector_credentials
       (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
        secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
@@ -350,8 +350,12 @@ export async function connectUserConnector(
       last_tested_at = now(),
       last_error_code = null,
       updated_at = now()
+    returning (xmax = 0) as inserted
   `;
-  await logConnectorAudit(userId, input.provider, "add", { keyVersion: encrypted.version ?? 1 });
+  await logConnectorAudit(userId, input.provider, persisted[0]?.inserted ? "add" : "rotate", {
+    keyVersion: encrypted.version ?? 1,
+    reason: persisted[0]?.inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
+  });
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
 }
 
