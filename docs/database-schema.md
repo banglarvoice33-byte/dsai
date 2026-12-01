@@ -2,7 +2,7 @@
 
 **Source:** live Supabase PostgreSQL catalog, project `wleytsrflhboyevhigiu`, inspected 2026-12-02. Read-only catalog metadata only; no row data or secrets retrieved. The repository has 67 migration files while the live ledger reports 75 applied migrations; this appendix describes the current live catalog and does not reconcile migration history.
 
-**Coverage:** 61 relations with columns; 227 constraints; 151 indexes; 74 RLS policies. Relations include public/private tables and the `public.v_daily_cost` view.
+**Coverage:** 61 relations with columns; 227 constraints (92 CHECK, 50 FOREIGN KEY, 60 PRIMARY KEY, 25 UNIQUE); 151 indexes; 74 RLS policies. Relations include public/private tables and the `public.v_daily_cost` view.
 
 ## Relation inventory
 
