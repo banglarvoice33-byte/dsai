@@ -7,7 +7,7 @@ import { filterAIHubCategories } from "@shared/aiHubSearch";
 
 const icons = [Bot, Bot, Image, Video, Mic, Music, Globe, Globe, Code2, Search, Workflow, FileSearch, Languages, FileSearch];
 const connectorIds = new Set<string>(AI_HUB_CONNECTOR_SETUP_IDS);
-const featuredProviderOrder = ["chatgpt", "openai-platform", "claude", "gemini", "openrouter"] as const;
+const featuredProviderOrder = ["chatgpt", "openai-platform"] as const;
 const featuredProviders = featuredProviderOrder.flatMap(id => DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")?.providers.filter(provider => provider.id === id) ?? []);
 const isProviderByokAvailable = (providerId: string) => connectorIds.has(providerId) && Boolean(getAIHubByokConnectorProvider(providerId));
 const getProviderStatusLabel = (providerId: string) => {
@@ -68,8 +68,8 @@ export default function AIHub() {
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
       <section className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 sm:p-5" aria-labelledby="featured-ai-heading">
         <div className="mb-3">
-          <h1 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">বাংলা ব্যবহারকারীদের জন্য শীর্ষ AI প্ল্যাটফর্ম</h1>
-          <p className="mt-1 text-xs leading-5 text-[#64746a]">এই অগ্রাধিকার স্থায়ী; অন্য সেবার সংখ্যা বা BYOK সংযোগ বাড়লেও ক্রম বদলাবে না।</p>
+          <h1 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">বাংলা ব্যবহারকারীদের জন্য স্থায়ী অগ্রাধিকার</h1>
+          <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT প্রথম, OpenAI API দ্বিতীয়। নিচে ১৪টি বিভাগে সব ১৪০টি AI সেবা রাখা হয়েছে; অন্য সেবাগুলো সক্ষমতা অনুযায়ী শ্রেণিবদ্ধ।</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {featuredProviders.map((provider, index) => {
