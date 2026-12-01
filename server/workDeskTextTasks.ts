@@ -11,7 +11,7 @@ const MAX_BATCH_SIZE = 3;
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
-type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic";
+type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
 
 /** A replay is safe only when durable state proves no provider request was started. */
 export function canRetryWorkDeskTaskProviderOutcome(status: string | null | undefined): boolean {
@@ -65,7 +65,7 @@ export function resolveWorkDeskFailureDisposition(input: {
   // was accepted; unknown outcomes are deliberately never replayed.
   const retry = !input.providerCompletionReceived
     && (input.providerRequestStarted === false || chargeStatus === "not_submitted")
-    && !["gemini", "openai", "anthropic"].includes(input.requestedProvider ?? "")
+    && !["gemini", "openai", "anthropic", "groq"].includes(input.requestedProvider ?? "")
     && !input.permanent
     && input.attemptCount < input.maxAttempts;
   return { chargeStatus, retry };
@@ -169,7 +169,7 @@ export async function createWorkDeskTextTask(input: {
   if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
     throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
   }
-  if (["gemini", "openai", "anthropic"].includes(input.provider ?? "") && input.providerConsent !== true) {
+  if (["gemini", "openai", "anthropic", "groq"].includes(input.provider ?? "") && input.providerConsent !== true) {
     throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   }
   if (requestedModel && input.provider && input.provider !== "openrouter") {
@@ -584,8 +584,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       // Resolve BYOK credentials before marking provider I/O as started. A missing,
       // revoked, or unreadable connector key is a local preflight failure and is
       // therefore safe to retry without risking a duplicate upstream charge.
-      if (["gemini", "openai", "anthropic"].includes(row.requested_provider ?? "") && !row.provider_consent_at) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
-      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic"].includes(row.requested_provider ?? "")
+      if (["gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "") && !row.provider_consent_at) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
+      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "")
         ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider as WorkDeskProvider)
         : undefined;
       providerRequestStarted = true;
@@ -612,6 +612,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           : row.requested_provider === "gemini"
             || row.requested_provider === "openai"
             || row.requested_provider === "anthropic"
+            || row.requested_provider === "groq"
             ? runAIProvider({
                 provider: row.requested_provider,
                 messages,
