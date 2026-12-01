@@ -41,13 +41,14 @@ describe("user connector security", () => {
     const openai = USER_CONNECTOR_CATALOG.find(item => item.id === "openai");
     expect(openrouter?.workDeskEnabled).toBe(true);
     expect(openai?.freeTier).toBe("paid");
-    expect(openai?.workDeskEnabled).toBe(false);
+    expect(openai?.workDeskEnabled).toBe(true);
+    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "anthropic")?.workDeskEnabled).toBe(true);
   });
 
 
   it("allows credential setup only for the explicit OpenRouter free route", () => {
     expect(isConnectorAllowedByFreeOnlyPolicy("openrouter")).toBe(true);
-    for (const provider of ["gemini", "openai", "xai"] as const) {
+    for (const provider of ["gemini", "openai", "anthropic", "xai"] as const) {
       expect(isConnectorAllowedByFreeOnlyPolicy(provider)).toBe(false);
       expect(() => assertConnectorAllowedByFreeOnlyPolicy(provider)).toThrowError(
         expect.objectContaining({ code: "PAID_PROVIDER_BLOCKED" }),
@@ -77,9 +78,17 @@ describe("user connector security", () => {
     expect(isConnectorAllowedByFreeOnlyPolicy("gemini")).toBe(false);
     expect(isConnectorAllowedForWorkDesk("gemini")).toBe(true);
     expect(isConnectorAllowedForWorkDesk("openrouter")).toBe(true);
-    expect(isConnectorAllowedForWorkDesk("openai")).toBe(false);
+    expect(isConnectorAllowedForWorkDesk("openai")).toBe(true);
+    expect(isConnectorAllowedForWorkDesk("anthropic")).toBe(true);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "gemini")?.workDeskEnabled).toBe(true);
   });
+  it("verifies Anthropic credentials with the Messages API key headers on a metadata-only endpoint", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    expect(await verifyConnectorCredential("anthropic", "test-fixture-anthropic-key-not-real")).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.anthropic.com/v1/models", expect.objectContaining({ method: "GET", headers: expect.objectContaining({ "x-api-key": "test-fixture-anthropic-key-not-real", "anthropic-version": "2023-06-01" }) }));
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
+  });
+
   it("validates key format before contacting provider", async () => {
     const result = await verifyConnectorCredential("openrouter", "short");
     expect(result).toMatchObject({ ok: false, code: "INVALID_KEY_FORMAT" });
