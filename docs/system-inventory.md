@@ -363,3 +363,11 @@ Live public/private trigger inspection found:
 - `private.document_task_events`: append-only task event guard.
 
 Full columns, constraints, indexes and policies are captured in `docs/database-schema-inventory.json`.
+
+### Edge Function environment names and access notes
+- Groq Super API: `GROQ_API_KEY`, `GROQ_MODEL_VISION`, `GROQ_MODEL_TEXT`, `GROQ_MODEL_STT`, `GROQ_REASONING_EFFORT`, `GROQ_TIMEOUT_MS`, `GLOBAL_DAILY_TOKENS`, `GLOBAL_DAILY_AUDIO_SEC`, `FREE_DAILY_TOKENS`, `FREE_DAILY_AUDIO_SEC`, `FREE_PER_MIN`, `FREE_MAX_IMAGES`, `PRO_DAILY_TOKENS`, `PRO_DAILY_AUDIO_SEC`, `PRO_PER_MIN`, `PRO_MAX_IMAGES`, `MAX_SAVED_ITEMS`, `ALLOWED_IMAGE_HOSTS`.
+- Paddle OCR: `SILICONFLOW_API_KEY`.
+- Image generation: `OPENROUTER_API_KEY` is read from Vault; `DSAI_ALLOWED_ORIGIN` is configured as an Edge Function secret; Supabase URL/service key are provided by the runtime.
+- Public health: `SUPABASE_SECRET_KEYS` or legacy `SUPABASE_SERVICE_ROLE_KEY`, plus `SUPABASE_URL`.
+
+The deployed image-generation function accepts anonymous Supabase identities, despite the member-only Creative Studio route policy. The Groq Super API also does not explicitly reject anonymous identities in its inspected auth path. Client callsites were not found in the repository search. This is a policy mismatch/reachability review item; no deployed function was modified.
