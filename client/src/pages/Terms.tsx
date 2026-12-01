@@ -1,5 +1,4 @@
 import { CONTACT_EMAIL } from "@shared/contact";
-import { CONTACT_EMAIL } from "@shared/contact";
 import { Link } from "wouter";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 
