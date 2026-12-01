@@ -69,6 +69,7 @@ describe.skipIf(!dockerAvailable)("workspace membership authorization migration"
       );
       ALTER TABLE public.workspace_members ENABLE ROW LEVEL SECURITY;
       GRANT SELECT, INSERT, UPDATE, DELETE ON public.workspace_members TO authenticated;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON public.workspace_members TO service_role;
       CREATE POLICY insert_own_memberships ON public.workspace_members
         FOR INSERT TO authenticated
         WITH CHECK (user_id = auth.uid() AND role = 'owner');
