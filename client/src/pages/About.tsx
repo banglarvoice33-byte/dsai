@@ -59,6 +59,10 @@ export default function About() {
           </section>
         </div>
       </section>
+      <section className="policy-sections mt-8">
+        <h2>নীতিমালা ও নিরাপত্তা</h2>
+        <p><Link href="/terms">ব্যবহারের শর্তাবলি</Link> · <Link href="/governance">ব্যবহারবিধি</Link> · <Link href="/safety">নিরাপত্তা সতর্কতা</Link> · <Link href="/privacy">গোপনীয়তা নীতি</Link></p>
+      </section>
       <footer className="policy-footer"><Link href="/">DSAI</Link><Link href="/contact">যোগাযোগ</Link><Link href="/privacy">গোপনীয়তা</Link></footer>
     </main>
   );
