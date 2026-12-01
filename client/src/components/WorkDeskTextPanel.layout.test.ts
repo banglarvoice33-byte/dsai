@@ -8,7 +8,9 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0');
     expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
     expect(panel).toContain('placeholder="কাজ ও কথোপকথন খুঁজুন"');
-    expect(panel).toContain("filteredConversations.map");
+    expect(panel).toContain("const historyItems = [");
+    expect(panel).toContain("historyItems.map(item => item.kind === \"conversation\"");
+    expect(panel).toContain("new Date(b.date).getTime() - new Date(a.date).getTime()");
     expect(panel).toContain("const filteredConversations = visibleConversations.filter(conversation =>");
     expect(panel).toContain("const standaloneTasks = filteredTasks.filter(task =>");
     expect(panel).toContain("standaloneTasks.map(task =>");
@@ -88,7 +90,7 @@ describe("Work Desk responsive information order", () => {
 
   it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
     expect(panel).toContain("OpenRouter Key Required");
-    expect(panel).toContain("নিজের OpenRouter key যুক্ত করুন");
+    expect(panel).toContain("OpenRouter Key Required — নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
     expect(panel).toContain('onClick={() => startSpeechInput(true)}');
     expect(panel).toContain('border border-[#e1e8e1] bg-white transition');
     expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
@@ -115,6 +117,8 @@ describe("Work Desk responsive information order", () => {
     expect(submitBody).toContain("catch (error)");
     expect(submitBody).toContain("toast.error");
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
+    expect(panel).toContain("selectedProvider === \"gemini\" ? geminiBillingConsent : personalOpenRouterReady");
+    expect(panel).toContain("নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
     expect(panel).toContain("পাঠানোর আগে কমপক্ষে ৩টি অক্ষর লিখুন।");
   });
 
