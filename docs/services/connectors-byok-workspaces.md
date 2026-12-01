@@ -23,3 +23,13 @@ Use key and connector audit tables. Candidate events: connection started/complet
 
 ## Acceptance criteria
 No secret exposure; explicit scope consent; real connection test; server-side authorization; accurate status; idempotent connect/disconnect; accessible mobile connector cards.
+
+
+## Verified tRPC contract
+- `userConnectors.list`, `connect`, `test`, `disconnect` — protected.
+- `connect` accepts provider enum and API key (12–4,096 chars); service maps paid provider, verification, rate-limit and encryption-configuration failures to explicit errors.
+- `admin.connectors.list`, `test`, `setEnabled` — admin-only platform connector catalogue controls.
+- `oauthTests.list`, `record` — protected diagnostic test records.
+- `capabilities.snapshot` — protected capability snapshot; configured does not mean runtime acceptance passed.
+
+The inspected user connector procedures are API-key based. OAuth route registration exists, but provider-specific OAuth route contracts remain unverified.
