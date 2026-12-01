@@ -8,7 +8,7 @@
 export type WorkDeskTaskSubmissionDraft = {
   prompt: string;
   language: "bn" | "en" | "auto";
-  provider?: "openrouter" | "gemini";
+  provider?: "openrouter" | "gemini" | "openai" | "anthropic";
   providerConsent?: boolean;
   requestedModel?: string;
   conversationId?: string;
