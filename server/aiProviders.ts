@@ -22,8 +22,8 @@ const SECRET_NAMES: Record<AIProvider, string> = {
 const DEFAULT_MODELS: Record<AIProvider, string> = {
   openrouter: "openrouter/free",
   xai: "grok-3-mini",
-  openai: "gpt-4o-mini",
-  anthropic: "claude-sonnet-4-5",
+  openai: "gpt-5.6-luna",
+  anthropic: "claude-sonnet-5-5",
   // Gemini 3.8 Flash is listed in Google's Free tier; account and per-request privacy gates still apply.
   gemini: "gemini-3.8-flash",
   // Exact allowlist only. A generic @cf/* prefix is not a sufficient no-billing guarantee.
@@ -475,7 +475,9 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       ? { contents: input.messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), systemInstruction: input.messages.find(m => m.role === "system") ? { parts: [{ text: input.messages.find(m => m.role === "system")!.content }] } : undefined, generationConfig: { maxOutputTokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { responseMimeType: "application/json" } : {}) } }
       : input.provider === "cloudflare"
         ? buildCloudflareRequestBody(input.messages, input.maxTokens)
-        : input.provider === "anthropic"
+        : input.provider === "openai"
+          ? { model, messages: input.messages, max_completion_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { response_format: input.responseFormat } : {}), stream: false }
+          : input.provider === "anthropic"
           ? { model, system: input.messages.find(message => message.role === "system")?.content, messages: input.messages.filter(message => message.role !== "system").map(message => ({ role: message.role, content: message.content })), max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), stream: false }
           : {
               model,
