@@ -212,8 +212,8 @@ export async function listWorkDeskConversationMessages(
     // Defense in depth: legacy rows may still hold partial output on failed
     // messages; strip it before the content ever reaches the client.
     .map(message =>
-      message.status === "failed" && message.content
-        ? { ...message, content: "" }
+      message.role === "assistant" && message.status === "failed"
+        ? { ...message, status: "failed" as const, content: "" }
         : message,
     );
   const hasMore = descending.length > limit;
