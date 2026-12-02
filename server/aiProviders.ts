@@ -29,7 +29,7 @@ const DEFAULT_MODELS: Record<AIProvider, string> = {
   gemini: "gemini-3.8-flash",
   // Exact allowlist only. A generic @cf/* prefix is not a sufficient no-billing guarantee.
   cloudflare: "@cf/zai-org/glm-4.7-flash",
-  groq: "llama-3.3-70b-versatile",
+  groq: "openai/gpt-oss-120b",
 };
 let sqlClient: ReturnType<typeof postgres> | undefined;
 function getSql() {
