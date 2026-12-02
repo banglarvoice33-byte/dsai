@@ -93,7 +93,7 @@ describe("DSAI discovery layer", () => {
     expect(app).toContain('path="/contact" component={Contact}');
     expect(app).toContain('"/about": {');
     expect(app).toContain('"/contact": {');
-    expect(app).toContain('"/ai-hub": {');
+    expect(accessOf("/ai-hub")).toBe("member");
     expect(app).toContain('"/platform": {');
     expect(app).toContain('"/privacy": {');
     expect(app).toContain('"/terms": {');
@@ -176,7 +176,8 @@ describe("DSAI discovery layer", () => {
     expect(sitemap).toContain("https://dsai-hub.vercel.app/privacy");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/changelog");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/platform");
-    expect(sitemap).toContain("https://dsai-hub.vercel.app/ai-hub");
+    expect(sitemap).not.toContain("https://dsai-hub.vercel.app/ai-hub");
+    expect(robots).toContain("Disallow: /ai-hub");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/try-first");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/capabilities");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/governance");
