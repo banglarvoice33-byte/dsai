@@ -297,7 +297,7 @@ describe("OpenAI, Anthropic and Groq direct BYOK adapters", () => {
     vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
       id: "chatcmpl_groq_fixture",
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       choices: [{ message: { content: "Groq response" } }],
       usage: { prompt_tokens: 18, completion_tokens: 9, total_tokens: 27 },
     }), { status: 200, headers: { "content-type": "application/json" } }));
@@ -313,7 +313,7 @@ describe("OpenAI, Anthropic and Groq direct BYOK adapters", () => {
     }));
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
     expect(body).toEqual({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
       max_tokens: 256,
       stream: false,
