@@ -27,12 +27,12 @@ function waitForFinalPostgresStartup() {
   throw new Error("POSTGRES_FINAL_STARTUP_TIMEOUT");
 }
 
-function psql(statement: string) {
+function psql(statement: string, database = "dsai_workspace_test") {
   waitForFinalPostgresStartup();
   return execFileSync("docker", [
     "exec", "-i", containerName,
     "psql", "-q", "-v", "ON_ERROR_STOP=1", "-A", "-t", "-F", "|",
-    "-U", "postgres", "-d", "dsai_workspace_test",
+    "-U", "postgres", "-d", database,
   ], { input: statement, encoding: "utf8", maxBuffer: 1024 * 1024 }).trim();
 }
 
@@ -83,7 +83,9 @@ describe.skipIf(!dockerAvailable)("workspace membership authorization migration"
         ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111', 'owner'),
         ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'owner');
     `);
+    psql("CREATE DATABASE dsai_workspace_missing;");
     psql(migration);
+    psql(migration, "dsai_workspace_missing");
   }, 90_000);
 
   afterAll(() => {
@@ -125,6 +127,15 @@ describe.skipIf(!dockerAvailable)("workspace membership authorization migration"
       VALUES ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
               '11111111-1111-4111-8111-111111111111', 'owner');
     `)).toThrow();
+  });
+
+  it("is safe on a clean install before workspace_members exists", () => {
+    const missing = psql(
+      "SELECT (to_regclass('public.workspace_members') IS NULL)::text;",
+      "dsai_workspace_missing",
+    );
+    expect(missing).toBe("true");
+    expect(migration).toContain("to_regclass('public.workspace_members')");
   });
 
   it("removes the vulnerable owner-self-insert policy", () => {
