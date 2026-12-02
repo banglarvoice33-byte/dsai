@@ -112,9 +112,7 @@ overrides:
   zod@<4.6.6: '>=4.6.6'
 
 patchedDependencies:
-  wouter@3.7.1:
-    hash: 4e16e6ff3fde7d6c1024d3e0c8605dc9eb6afb690d0d49958c2f449091813072
-    path: patches/wouter@3.7.1.patch
+  wouter@3.7.1: 4e16e6ff3fde7d6c1024d3e0c8605dc9eb6afb690d0d49958c2f449091813072
 
 importers:
 
@@ -230,7 +228,7 @@ importers:
         version: 24.7.0
       axios:
         specifier: 1.21.1
-        version: 1.21.1
+        version: 1.21.1(debug@4.4.3)
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -274,7 +272,7 @@ importers:
         specifier: 1.13.0
         version: 1.13.0
       nanoid:
-        specifier: '>=5.1.16'
+        specifier: '>=5.1.11'
         version: 6.0.2
       next-themes:
         specifier: 0.4.6
@@ -336,13 +334,16 @@ importers:
     devDependencies:
       '@builder.io/vite-plugin-jsx-loc':
         specifier: 0.1.1
-        version: 0.1.1(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))
+        version: 0.1.1(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))
+      '@eslint/js':
+        specifier: 10.0.1
+        version: 10.0.1
       '@tailwindcss/typography':
         specifier: 0.5.15
         version: 0.5.15(tailwindcss@4.1.14)
       '@tailwindcss/vite':
         specifier: 4.1.3
-        version: 4.1.3(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))
+        version: 4.1.3(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))
       '@types/google.maps':
         specifier: 3.58.1
         version: 3.58.1
@@ -354,7 +355,7 @@ importers:
         version: 19.2.1(@types/react@19.2.1)
       '@vitejs/plugin-react':
         specifier: 5.0.4
-        version: 5.0.4(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))
+        version: 5.0.4(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))
       add:
         specifier: 2.0.6
         version: 2.0.6
@@ -387,13 +388,13 @@ importers:
         version: 5.9.3
       vite:
         specifier: 7.3.8
-        version: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)
+        version: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)
       vite-plugin-manus-runtime:
         specifier: 0.0.59
         version: 0.0.59
       vitest:
         specifier: 4.1.12
-        version: 4.1.12(@types/node@24.7.0)(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))
+        version: 4.1.12(@types/node@24.7.0)(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))
 
 packages:
 
@@ -582,7 +583,7 @@ packages:
   '@builder.io/vite-plugin-jsx-loc@0.1.1':
     resolution: {integrity: sha512-iAHFkaLBDJBC+EkGO1hF7hnIW2+oKKYVOl8NFAQH//3xeNEzvGdS9tOALRPR+JjR/M5NLyj+FG0VV7WFb1aJmw==}
     peerDependencies:
-      vite: '>=5.4.21'
+      vite: '>=6.4.2'
 
   '@chevrotain/cst-dts-gen@13.2.0':
     resolution: {integrity: sha512-bA9dvWlhAUcHkNwU+8w9yiUxJPlj/Lm3VqS7MD+NbIR/7LmpNLuK/AWNFdCo/T3SK5ND0/UHf3IJvl/Jn/i6yg==}
@@ -1079,6 +1080,15 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@eslint/js@10.0.1':
+    resolution: {integrity: sha512-zeR9k5pd4gxjZ0abRoIaxdc7I3nDktoXZk2qOv9gCNWx3mVwEn32VRhyLaRsDiJjTs0xq/T8mfPtyuXu7GWBcA==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+    peerDependencies:
+      eslint: ^10.0.0
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 
   '@floating-ui/core@1.7.3':
     resolution: {integrity: sha512-sGnvb5dmrJaKEZ+LDIpguvdX3bDlEllmv4/ClQ9awcmCZrlx5jQyyMWFM5kBI+EyNOCDDiKk8il0zeuX3Zlg/w==}
@@ -2089,7 +2099,7 @@ packages:
   '@tailwindcss/vite@4.1.3':
     resolution: {integrity: sha512-lUI/QaDxLtlV52Lho6pu07CG9pSnRYLOPmKGIQjyHdTBagemc6HmgZxyjGAQ/5HMPrNeWBfTVIpQl0/jLXvWHQ==}
     peerDependencies:
-      vite: '>=5.4.21'
+      vite: '>=6.4.2'
 
   '@tanstack/query-core@5.90.2':
     resolution: {integrity: sha512-k/TcR3YalnzibscALLwxeiLUub6jN5EDLwKDiO7q5f4ICEoptJ+n9+7vcEFy5/x/i6Q+Lb/tXrsKCggf5uQJXQ==}
@@ -2347,7 +2357,7 @@ packages:
     resolution: {integrity: sha512-La0KD0vGkVkSk6K+piWDKRUyg8Rl5iAIKRMH0vMJI0Eg47bq1eOxmoObAaQG37WMW9MSyk7Cs8EIWwJC1PtzKA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
-      vite: '>=5.4.21'
+      vite: '>=6.4.2'
 
   '@vitest/expect@4.1.12':
     resolution: {integrity: sha512-vFlTt+YEu9WBpNjdGayNmlMVzrWPi1+sv853/7t2FU7hpO5gAFBKHzQmkCq5Xjpr+evegF2994LQT3hF3mRlqQ==}
@@ -2356,7 +2366,7 @@ packages:
     resolution: {integrity: sha512-fKShNpKZzupWZuY0z7egydvL0sqW4INEZBEExMBMAa6izlENEVHwoXgdaTCaBZ5fwlr4xf2o1wXC83n9RpO+NA==}
     peerDependencies:
       msw: ^2.4.9
-      vite: '>=6.4.4'
+      vite: '>=6.4.2'
     peerDependenciesMeta:
       msw:
         optional: true
@@ -2420,7 +2430,7 @@ packages:
     engines: {node: ^10 || ^12 || >=14}
     hasBin: true
     peerDependencies:
-      postcss: '>=8.5.23'
+      postcss: '>=8.5.10'
 
   axios@1.21.1:
     resolution: {integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==}
@@ -2827,7 +2837,7 @@ packages:
       gel: '>=2'
       knex: '*'
       kysely: '*'
-      mysql2: '>=3.23.1'
+      mysql2: '>=3.22.0'
       pg: '>=8'
       postgres: '>=3'
       prisma: '*'
@@ -3311,20 +3321,8 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  lightningcss-darwin-arm64@1.30.1:
-    resolution: {integrity: sha512-c8JK7hyE65X1MHMN+Viq9n11RRC7hgin3HhYKhrMyaXflk5GVplZ60IxyoVtzILeKr+xAJwg6zK6sjTBJ0FKYQ==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [darwin]
-
   lightningcss-darwin-x64@1.29.2:
     resolution: {integrity: sha512-j5qYxamyQw4kDXX5hnnCKMf3mLlHvG44f24Qyi2965/Ycz829MYqjrVg2H8BidybHBp9kom4D7DR5VqCKDXS0w==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [darwin]
-
-  lightningcss-darwin-x64@1.30.1:
-    resolution: {integrity: sha512-k1EvjakfumAQoTfcXUcHQZhSpLlkAuEkdMBsI/ivWw9hL+7FtilQc0Cy3hrx0AAQrVtQAbMI7YjCgYgvn37PzA==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [darwin]
@@ -3335,33 +3333,14 @@ packages:
     cpu: [x64]
     os: [freebsd]
 
-  lightningcss-freebsd-x64@1.30.1:
-    resolution: {integrity: sha512-kmW6UGCGg2PcyUE59K5r0kWfKPAVy4SltVeut+umLCFoJ53RdCUWxcRDzO1eTaxf/7Q2H7LTquFHPL5R+Gjyig==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [freebsd]
-
   lightningcss-linux-arm-gnueabihf@1.29.2:
     resolution: {integrity: sha512-IRUrOrAF2Z+KExdExe3Rz7NSTuuJ2HvCGlMKoquK5pjvo2JY4Rybr+NrKnq0U0hZnx5AnGsuFHjGnNT14w26sg==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm]
     os: [linux]
 
-  lightningcss-linux-arm-gnueabihf@1.30.1:
-    resolution: {integrity: sha512-MjxUShl1v8pit+6D/zSPq9S9dQ2NPFSQwGvxBCYaBYLPlCWuPh9/t1MRS8iUaR8i+a6w7aps+B4N0S1TYP/R+Q==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm]
-    os: [linux]
-
   lightningcss-linux-arm64-gnu@1.29.2:
     resolution: {integrity: sha512-KKCpOlmhdjvUTX/mBuaKemp0oeDIBBLFiU5Fnqxh1/DZ4JPZi4evEH7TKoSBFOSOV3J7iEmmBaw/8dpiUvRKlQ==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  lightningcss-linux-arm64-gnu@1.30.1:
-    resolution: {integrity: sha512-gB72maP8rmrKsnKYy8XUuXi/4OctJiuQjcuqWNlJQ6jZiWqtPvqFziskH3hnajfvKB27ynbVCucKSm2rkQp4Bw==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
@@ -3374,22 +3353,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  lightningcss-linux-arm64-musl@1.30.1:
-    resolution: {integrity: sha512-jmUQVx4331m6LIX+0wUhBbmMX7TCfjF5FoOH6SD1CttzuYlGNVpA7QnrmLxrsub43ClTINfGSYyHe2HWeLl5CQ==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
   lightningcss-linux-x64-gnu@1.29.2:
     resolution: {integrity: sha512-0v6idDCPG6epLXtBH/RPkHvYx74CVziHo6TMYga8O2EiQApnUPZsbR9nFNrg2cgBzk1AYqEd95TlrsL7nYABQg==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  lightningcss-linux-x64-gnu@1.30.1:
-    resolution: {integrity: sha512-piWx3z4wN8J8z3+O5kO74+yr6ze/dKmPnI7vLqfSqI8bccaTGY5xiSGVIJBDd5K5BHlvVLpUB3S2YCfelyJ1bw==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
@@ -3402,21 +3367,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  lightningcss-linux-x64-musl@1.30.1:
-    resolution: {integrity: sha512-rRomAK7eIkL+tHY0YPxbc5Dra2gXlI63HL+v1Pdi1a3sC+tJTcFrHX+E86sulgAXeI7rSzDYhPSeHHjqFhqfeQ==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
   lightningcss-win32-arm64-msvc@1.29.2:
     resolution: {integrity: sha512-nL7zRW6evGQqYVu/bKGK+zShyz8OVzsCotFgc7judbt6wnB2KbiKKJwBE4SGoDBQ1O94RjW4asrCjQL4i8Fhbw==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [arm64]
-    os: [win32]
-
-  lightningcss-win32-arm64-msvc@1.30.1:
-    resolution: {integrity: sha512-mSL4rqPi4iXq5YVqzSsJgMVFENoa4nGTT/GjO2c0Yl9OuQfPsIfncvLrEW6RbbB24WtZ3xP/2CCmI3tNkNV4oA==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [win32]
@@ -3427,18 +3379,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  lightningcss-win32-x64-msvc@1.30.1:
-    resolution: {integrity: sha512-PVqXh48wh4T53F/1CCu8PIPCxLzWyCnn/9T5W1Jpmdy5h9Cwd+0YQS6/LwhHXSafuc61/xg9Lv5OrCby6a++jg==}
-    engines: {node: '>= 12.0.0'}
-    cpu: [x64]
-    os: [win32]
-
   lightningcss@1.29.2:
     resolution: {integrity: sha512-6b6gd/RUXKaw5keVdSEtqFVdzWnU5jMxTUjA2bVcMNPLwSQ08Sv/UodBVtETLCn7k4S1Ibxwh7k68IwLZPgKaA==}
-    engines: {node: '>= 12.0.0'}
-
-  lightningcss@1.30.1:
-    resolution: {integrity: sha512-xi6IyHML+c9+Q3W0S4fCQJOym42pyurFiJUHEcEyHS0CeKzia4yZDEsLlqOFykxOdHpNy0NmvVO31vcSqAxJCg==}
     engines: {node: '>= 12.0.0'}
 
   local-pkg@1.1.2:
@@ -4366,7 +4308,7 @@ packages:
       '@vitest/ui': 4.1.12
       happy-dom: '*'
       jsdom: '*'
-      vite: '>=6.4.4'
+      vite: '>=6.4.2'
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -4726,10 +4668,10 @@ snapshots:
       estree-walker: 2.0.2
       magic-string: 0.30.21
 
-  '@builder.io/vite-plugin-jsx-loc@0.1.1(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))':
+  '@builder.io/vite-plugin-jsx-loc@0.1.1(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))':
     dependencies:
       '@builder.io/jsx-loc-internals': 0.0.1
-      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)
+      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)
 
   '@chevrotain/cst-dts-gen@13.2.0':
     dependencies:
@@ -4992,6 +4934,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@eslint/js@10.0.1': {}
 
   '@floating-ui/core@1.7.3':
     dependencies:
@@ -5958,12 +5902,12 @@ snapshots:
       postcss-selector-parser: 7.2.1
       tailwindcss: 4.1.14
 
-  '@tailwindcss/vite@4.1.3(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))':
+  '@tailwindcss/vite@4.1.3(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))':
     dependencies:
       '@tailwindcss/node': 4.1.3
       '@tailwindcss/oxide': 4.1.3
       tailwindcss: 4.1.3
-      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)
+      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)
 
   '@tanstack/query-core@5.90.2': {}
 
@@ -6240,7 +6184,7 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
-  '@vitejs/plugin-react@5.0.4(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))':
+  '@vitejs/plugin-react@5.0.4(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))':
     dependencies:
       '@babel/core': 8.1.3
       '@babel/plugin-transform-react-jsx-self': 7.27.1(@babel/core@8.1.3)
@@ -6248,7 +6192,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-beta.38
       '@types/babel__core': 7.20.5
       react-refresh: 0.17.0
-      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)
+      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)
 
   '@vitest/expect@4.1.12':
     dependencies:
@@ -6259,13 +6203,13 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.0
 
-  '@vitest/mocker@4.1.12(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))':
+  '@vitest/mocker@4.1.12(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)
+      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -6332,9 +6276,9 @@ snapshots:
       postcss: 8.5.33
       postcss-value-parser: 4.2.0
 
-  axios@1.21.1:
+  axios@1.21.1(debug@4.4.3):
     dependencies:
-      follow-redirects: 1.16.3
+      follow-redirects: 1.16.3(debug@4.4.3)
       form-data: 4.0.6
       https-proxy-agent: 5.0.1
       proxy-from-env: 2.1.0
@@ -6960,7 +6904,9 @@ snapshots:
 
   flru@1.0.2: {}
 
-  follow-redirects@1.16.3: {}
+  follow-redirects@1.16.3(debug@4.4.3):
+    optionalDependencies:
+      debug: 4.4.3
 
   form-data@4.0.6:
     dependencies:
@@ -7267,61 +7213,31 @@ snapshots:
   lightningcss-darwin-arm64@1.29.2:
     optional: true
 
-  lightningcss-darwin-arm64@1.30.1:
-    optional: true
-
   lightningcss-darwin-x64@1.29.2:
-    optional: true
-
-  lightningcss-darwin-x64@1.30.1:
     optional: true
 
   lightningcss-freebsd-x64@1.29.2:
     optional: true
 
-  lightningcss-freebsd-x64@1.30.1:
-    optional: true
-
   lightningcss-linux-arm-gnueabihf@1.29.2:
-    optional: true
-
-  lightningcss-linux-arm-gnueabihf@1.30.1:
     optional: true
 
   lightningcss-linux-arm64-gnu@1.29.2:
     optional: true
 
-  lightningcss-linux-arm64-gnu@1.30.1:
-    optional: true
-
   lightningcss-linux-arm64-musl@1.29.2:
-    optional: true
-
-  lightningcss-linux-arm64-musl@1.30.1:
     optional: true
 
   lightningcss-linux-x64-gnu@1.29.2:
     optional: true
 
-  lightningcss-linux-x64-gnu@1.30.1:
-    optional: true
-
   lightningcss-linux-x64-musl@1.29.2:
-    optional: true
-
-  lightningcss-linux-x64-musl@1.30.1:
     optional: true
 
   lightningcss-win32-arm64-msvc@1.29.2:
     optional: true
 
-  lightningcss-win32-arm64-msvc@1.30.1:
-    optional: true
-
   lightningcss-win32-x64-msvc@1.29.2:
-    optional: true
-
-  lightningcss-win32-x64-msvc@1.30.1:
     optional: true
 
   lightningcss@1.29.2:
@@ -7338,22 +7254,6 @@ snapshots:
       lightningcss-linux-x64-musl: 1.29.2
       lightningcss-win32-arm64-msvc: 1.29.2
       lightningcss-win32-x64-msvc: 1.29.2
-
-  lightningcss@1.30.1:
-    dependencies:
-      detect-libc: 2.1.2
-    optionalDependencies:
-      lightningcss-darwin-arm64: 1.30.1
-      lightningcss-darwin-x64: 1.30.1
-      lightningcss-freebsd-x64: 1.30.1
-      lightningcss-linux-arm-gnueabihf: 1.30.1
-      lightningcss-linux-arm64-gnu: 1.30.1
-      lightningcss-linux-arm64-musl: 1.30.1
-      lightningcss-linux-x64-gnu: 1.30.1
-      lightningcss-linux-x64-musl: 1.30.1
-      lightningcss-win32-arm64-msvc: 1.30.1
-      lightningcss-win32-x64-msvc: 1.30.1
-    optional: true
 
   local-pkg@1.1.2:
     dependencies:
@@ -8583,7 +8483,7 @@ snapshots:
       react-dom: 19.2.1(react@19.2.1)
       tailwind-merge: 3.3.1
 
-  vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1):
+  vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1):
     dependencies:
       esbuild: 0.28.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -8595,13 +8495,13 @@ snapshots:
       '@types/node': 24.7.0
       fsevents: 2.3.3
       jiti: 2.6.1
-      lightningcss: 1.30.1
+      lightningcss: 1.29.2
       tsx: 4.19.1
 
-  vitest@4.1.12(@types/node@24.7.0)(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)):
+  vitest@4.1.12(@types/node@24.7.0)(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1))
+      '@vitest/mocker': 4.1.12(vite@7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -8618,7 +8518,7 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.15
       tinyrainbow: 3.2.0
-      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.30.1)(tsx@4.19.1)
+      vite: 7.3.8(@types/node@24.7.0)(jiti@2.6.1)(lightningcss@1.29.2)(tsx@4.19.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 24.7.0
