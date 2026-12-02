@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../supabase/migrations/20261202010000_revoke_client_workspace_membership_writes.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../supabase/migrations/20261202093449_revoke_client_workspace_membership_writes.sql", import.meta.url), "utf8");
 const dockerAvailable = spawnSync("docker", ["info"], { stdio: "ignore" }).status === 0;
 const containerName = `dsai-workspace-membership-${process.pid}-${randomUUID().slice(0, 8)}`;
 
