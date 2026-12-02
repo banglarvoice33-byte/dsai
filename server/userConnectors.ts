@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
 
-export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "xai"] as const;
+export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "mistral", "xai"] as const;
 export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number];
 
 type ConnectorSecret = { apiKey: string };
@@ -68,6 +68,15 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     docsUrl: "https://console.groq.com/docs",
     freeTier: "account-dependent",
     freeTierNote: "Groq Free tier-এর rate limit প্রযোজ্য; Developer tier ও অতিরিক্ত ব্যবহার billable হতে পারে। প্রতি paid request-এ আলাদা সম্মতি আবশ্যক। ১৮ বছরের কম বয়সীরা Groq Cloud Services ব্যবহার করতে পারবেন না।",
+    workDeskEnabled: true,
+  },
+  {
+    id: "mistral",
+    name: "Mistral AI API",
+    description: "নিজের Mistral Studio API key দিয়ে Mistral মডেল ব্যবহার করুন",
+    docsUrl: "https://docs.mistral.ai/inference/conversations/chat-completion/",
+    freeTier: "paid",
+    freeTierNote: "Mistral Free mode-এ API usage অন্তর্ভুক্ত নয়; API call-এর জন্য API-সক্ষম plan বা prepaid credit/pay-as-you-go লাগতে পারে। প্রতিটি অনুরোধে billing consent আবশ্যক।",
     workDeskEnabled: true,
   },
 ];
@@ -219,6 +228,7 @@ function connectorEndpoint(provider: UserConnectorProvider) {
     case "anthropic": return "https://api.anthropic.com/v1/models";
     case "xai": return "https://api.x.ai/v1/models";
     case "groq": return "https://api.groq.com/openai/v1/models";
+    case "mistral": return "https://api.mistral.ai/v1/models";
   }
 }
 
@@ -311,7 +321,7 @@ export function isConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvid
 }
 
 export function isConnectorAllowedForWorkDesk(provider: UserConnectorProvider): boolean {
-  return provider === "openrouter" || provider === "gemini" || provider === "openai" || provider === "anthropic" || provider === "groq";
+  return provider === "openrouter" || provider === "gemini" || provider === "openai" || provider === "anthropic" || provider === "groq" || provider === "mistral";
 }
 
 export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvider): void {
@@ -503,8 +513,8 @@ export async function rotateUserConnectorCredentials(limit = 100) {
   return { scanned: rows.length, rotated, skipped, failed, activeKeyId };
 }
 /** Returns an owner-scoped personal connector credential; never a platform secret. */
-export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq"): Promise<string> {
-  if (!["openrouter", "gemini", "openai", "anthropic", "groq"].includes(provider)) {
+export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq" | "mistral"): Promise<string> {
+  if (!["openrouter", "gemini", "openai", "anthropic", "groq", "mistral"].includes(provider)) {
     throw Object.assign(new Error("connector_not_allowed_for_workdesk"), {
       code: "PAID_PROVIDER_BLOCKED",
     });
