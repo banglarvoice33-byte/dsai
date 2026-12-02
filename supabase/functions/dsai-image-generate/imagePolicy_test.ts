@@ -1,7 +1,20 @@
+Deno.test("uses the production domain when no explicit image origin is configured", () => {
+  if (resolveImageAllowedOrigin(undefined) !== "https://dsai-hub.vercel.app") {
+    throw new Error("incorrect default image origin");
+  }
+  if (resolveImageAllowedOrigin("   ") !== "https://dsai-hub.vercel.app") {
+    throw new Error("blank image origin did not use the production default");
+  }
+  if (resolveImageAllowedOrigin("https://preview.example.com") !== "https://preview.example.com") {
+    throw new Error("explicit image origin was not preserved");
+  }
+});
+
 import {
   assertFreeImageModelAvailable,
   assertZeroCostUsage,
   isVerifiedImageMember,
+  resolveImageAllowedOrigin,
 } from "./imagePolicy.ts";
 import {
   toPublicImageError,

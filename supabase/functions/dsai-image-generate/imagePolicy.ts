@@ -1,4 +1,10 @@
+export const DEFAULT_IMAGE_ALLOWED_ORIGIN = "https://dsai-hub.vercel.app";
 export const FREE_IMAGE_MODEL_RETIREMENT_DATE = "2026-11-28";
+
+export function resolveImageAllowedOrigin(configuredOrigin?: string | null): string {
+  const value = configuredOrigin?.trim();
+  return value || DEFAULT_IMAGE_ALLOWED_ORIGIN;
+}
 
 export type ImageAuthUser = {
   is_anonymous?: boolean;

@@ -4,6 +4,7 @@ import {
   assertFreeImageModelAvailable,
   assertZeroCostUsage,
   isVerifiedImageMember,
+  resolveImageAllowedOrigin,
 } from "./imagePolicy.ts";
 import {
   toPublicImageError,
@@ -11,7 +12,7 @@ import {
   toPublicImageRecord,
 } from "./publicResponse.ts";
 
-const allowedOrigin = Deno.env.get("DSAI_ALLOWED_ORIGIN") ?? "https://dsai-one.vercel.app";
+const allowedOrigin = resolveImageAllowedOrigin(Deno.env.get("DSAI_ALLOWED_ORIGIN"));
 const cors = {
   "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
