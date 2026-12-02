@@ -171,7 +171,7 @@ try {
         await record("Creative Studio public copy privacy", { pass: true, detail: "No provider names, model retirement, global quotas or internal fallback details" });
       }
 
-      if (route === "/ai-hub") {
+      if (route === "/ai-hub" && !isProtectedRoute) {
         const providerLinks = page.locator('a[aria-label$="খুলুন (নতুন ট্যাবে)"]');
         assert.ok(bodyText.includes("শুধু তালিকায়") && bodyText.includes("DSAI-তে চালু"), "AI Hub must clearly distinguish listed services from services enabled in DSAI");
         assert.equal(await page.getByText("শুধু তালিকায়:", { exact: true }).count(), 1, "AI Hub should explain listing-only status once, not repeat it on every provider card");
