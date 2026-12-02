@@ -500,23 +500,34 @@ export async function rotateUserConnectorCredentials(limit = 100) {
       let encrypted: ReturnType<typeof encryptConnectorSecret>;
       try { encrypted = encryptConnectorSecret(secret, newKey, owner); }
       finally { newKey.fill(0); }
-      const updated = await getSql()`
-        update private.user_connector_credentials
-        set secret_ciphertext = ${encrypted.ciphertext},
-            secret_nonce = ${encrypted.nonce},
-            secret_auth_tag = ${encrypted.authTag},
-            secret_version = 2,
-            secret_key_id = ${encrypted.keyId},
-            updated_at = now()
-        where id = ${row.id}::uuid and secret_ciphertext = ${row.secret_ciphertext}
-        returning id
-      `;
-      if (updated.length) {
-        rotated += 1;
-        await logConnectorAudit(row.user_id, row.provider, "rotate", { keyVersion: 2 });
-      } else {
-        skipped += 1;
-      }
+      // Compare-and-swap update and audit insert share one transaction.
+      // Concurrent rotations cannot overwrite a newer credential or leave an untracked re-encryption.
+      const didRotate = await getSql().begin(async (tx) => {
+        const updated = await tx`
+          update private.user_connector_credentials
+          set secret_ciphertext = ${encrypted.ciphertext},
+              secret_nonce = ${encrypted.nonce},
+              secret_auth_tag = ${encrypted.authTag},
+              secret_version = 2,
+              secret_key_id = ${encrypted.keyId},
+              updated_at = now()
+          where id = ${row.id}::uuid and secret_ciphertext = ${row.secret_ciphertext}
+          returning id
+        `;
+        if (updated.length === 0) return false;
+        await tx`
+          insert into private.user_connector_audit_log
+            (user_id, provider, action, metadata, created_at)
+          values (
+            ${row.user_id}, ${row.provider}, 'rotate',
+            ${JSON.stringify(sanitizeConnectorAuditMetadata({ keyVersion: 2, reason: "ENCRYPTION_KEY_ROTATED" }))}::jsonb,
+            now()
+          )
+        `;
+        return true;
+      });
+      if (didRotate) rotated += 1;
+      else skipped += 1;
     } catch {
       failed += 1;
     }
