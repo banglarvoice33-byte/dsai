@@ -71,9 +71,9 @@ try {
       await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
       let bodyText = (await page.locator("body").innerText()).trim();
       const routePath = new URL(route, baseUrl).pathname.replace(/\/+$/, "") || "/";
-      const privatePrefixes = ["/workspace", "/documents", "/creative-studio", "/lead-composer", "/auth", "/quality-gates", "/integration-pilot", "/traces", "/agents", "/admin", "/confirm", "/404"];
+      const privatePrefixes = ["/workspace", "/documents", "/ai-hub", "/creative-studio", "/lead-composer", "/auth", "/quality-gates", "/integration-pilot", "/traces", "/agents", "/admin", "/confirm", "/404"];
       const isPrivateRoute = privatePrefixes.some(prefix => routePath === prefix || routePath.startsWith(`${prefix}/`));
-      const protectedPrefixes = ["/workspace", "/documents", "/creative-studio", "/lead-composer", "/integration-pilot", "/traces", "/agents", "/admin"];
+      const protectedPrefixes = ["/workspace", "/documents", "/ai-hub", "/creative-studio", "/lead-composer", "/integration-pilot", "/traces", "/agents", "/admin"];
       const isProtectedRoute = protectedPrefixes.some(prefix => routePath === prefix || routePath.startsWith(`${prefix}/`));
       if (isProtectedRoute) {
         // The built Vite preview has no API server. A failed auth.me request must fail closed
