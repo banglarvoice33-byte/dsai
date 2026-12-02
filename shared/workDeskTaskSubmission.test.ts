@@ -14,7 +14,7 @@ describe("WorkDesk BYOK task idempotency", () => {
     expect(second.providerConsent).toBe(true);
   });
 
-  it.each(["openai", "anthropic", "groq"] as const)("requires a fresh idempotency identity when %s billing consent is withdrawn", provider => {
+  it.each(["openai", "anthropic", "groq", "mistral"] as const)("requires a fresh idempotency identity when %s billing consent is withdrawn", provider => {
     const first = resolveWorkDeskTaskSubmission(null, {
       prompt: "Draft a report", language: "en", provider, providerConsent: true,
     }, () => "paid-consent-request-0001");
@@ -24,6 +24,17 @@ describe("WorkDesk BYOK task idempotency", () => {
     expect(first.providerConsent).toBe(true);
     expect(second.providerConsent).toBeUndefined();
     expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
+
+  it("does not reuse a Groq task idempotency key when age confirmation changes", () => {
+    const first = resolveWorkDeskTaskSubmission(null, {
+      prompt: "Explain this", language: "en", provider: "groq", providerConsent: true, ageConfirmed: false,
+    }, () => "age-consent-request-0001");
+    const second = resolveWorkDeskTaskSubmission(first, {
+      prompt: "Explain this", language: "en", provider: "groq", providerConsent: true, ageConfirmed: true,
+    }, () => "age-consent-request-0002");
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+    expect(second.ageConfirmed).toBe(true);
   });
 
   it("creates a new idempotency key when the selected model changes", () => {
