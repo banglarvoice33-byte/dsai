@@ -52,6 +52,24 @@ export default function AIHub() {
     </header>
 
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
+      <section aria-labelledby="ai-connections-title" className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#176b4b]">আপনার AI ব্যবহারের পথ</p>
+            <h1 id="ai-connections-title" className="mt-1 text-lg font-semibold text-[#20372c] sm:text-xl">AI সংযোগ ও ChatGPT ব্যবহার</h1>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের API key দিয়ে DSAI Work Desk-এ সমর্থিত provider ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Link href="/workspace?panel=marketplace" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ পরিচালনা <ArrowUpRight size={15} /></Link>
+            <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342] hover:bg-[#f5f8f5]">ChatGPT খুলুন <ArrowUpRight size={15} /></a>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-2 border-t border-[#edf1ed] pt-3 text-xs leading-5 text-[#607166] sm:grid-cols-3">
+          <p><strong className="text-[#314b3a]">OpenAI API:</strong> API key ও আলাদা usage billing প্রয়োজন; বর্তমান Free-only Work Desk policy-তে সংযোগ এখনো চালু নয়।</p>
+          <p><strong className="text-[#314b3a]">ChatGPT:</strong> chatgpt.com-এ নিজের ChatGPT account দিয়ে সরাসরি ব্যবহার করুন; DSAI-তে ChatGPT login সংযুক্ত হয় না।</p>
+          <p><strong className="text-[#314b3a]">চালু BYOK:</strong> OpenRouter এবং Gemini সংযোগের বর্তমান availability ও খরচের শর্ত Work Desk-এ দেখুন।</p>
+        </div>
+      </section>
       <section className="rounded-2xl border border-[#e1e8e1] bg-white p-3 shadow-sm sm:p-4" aria-label="AI সেবা খুঁজুন">
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="relative block min-w-0 flex-1">
