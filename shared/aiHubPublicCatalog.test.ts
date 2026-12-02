@@ -20,6 +20,7 @@ describe("public AI Hub catalog", () => {
     expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("claude")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("groq")).toBe(true);
+    expect(isAiHubConnectorSetupAvailable("mistral")).toBe(true);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace"');
     expect(aiHubPage).toContain("সরাসরি ব্যবহার");
     expect(aiHubPage).toContain('aria-label="১৪০টি সেবার শ্রেণিবিন্যাস"');
@@ -51,6 +52,7 @@ describe("public AI Hub catalog", () => {
       "openai-platform": "openai",
       claude: "anthropic",
       groq: "groq",
+      mistral: "mistral",
     });
     expect(isAiHubConnectorSetupAvailable("unknown-provider")).toBe(false);
     expect(isAiHubConnectorSetupAvailable("meta-ai")).toBe(false);
@@ -61,13 +63,14 @@ describe("public AI Hub catalog", () => {
     const statuses = providers.map(provider => getAIHubDirectoryStatus(provider.id));
     expect(statuses).toHaveLength(140);
     expect(statuses.every(status => ["byok", "direct-use", "directory"].includes(status))).toBe(true);
-    expect(statuses.filter(status => status === "byok")).toHaveLength(5);
+    expect(statuses.filter(status => status === "byok")).toHaveLength(6);
     expect(statuses.filter(status => status === "direct-use")).toHaveLength(45);
-    expect(statuses.filter(status => status === "directory")).toHaveLength(90);
+    expect(statuses.filter(status => status === "directory")).toHaveLength(89);
     expect(getAIHubDirectoryStatus("chatgpt")).toBe("direct-use");
     expect(getAIHubDirectoryStatus("openai-platform")).toBe("byok");
     expect(getAIHubDirectoryStatus("claude")).toBe("byok");
     expect(getAIHubDirectoryStatus("groq")).toBe("byok");
+    expect(getAIHubDirectoryStatus("mistral")).toBe("byok");
     expect(getAIHubDirectoryStatus("perplexity")).toBe("direct-use");
     expect(getAIHubDirectoryStatus("langgraph")).toBe("directory");
     expect(AI_HUB_DIRECT_USE_IDS.has("chatgpt")).toBe(true);
