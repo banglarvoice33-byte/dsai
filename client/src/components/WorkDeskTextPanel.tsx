@@ -606,6 +606,36 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />{completedCount.toLocaleString("bn-BD")} সম্পন্ন</span>
         </div>
       </header>
+      <nav aria-label="Work Desk navigation" className="order-0 flex flex-wrap items-center gap-2 px-1">
+        <Button type="button" variant="outline" size="sm" onClick={startNewChat}>
+          নতুন কাজ
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => document.getElementById("workdesk-history")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        >
+          ইতিহাস
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setShowUsageDashboard(true);
+            requestAnimationFrame(() => {
+              document.getElementById("workdesk-usage")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }}
+        >
+          ব্যবহার
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => setShowFiles(true)}>
+          সংযোগ
+        </Button>
+      </nav>
+
 
       {usage.data && (
         <>
@@ -619,7 +649,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             {showUsageDashboard ? "AI ব্যবহার লুকান" : "AI ব্যবহার দেখুন"}
           </Button>
         </div>
-        <section className="order-1 grid gap-3 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="বাস্তব AI ব্যবহার সারাংশ" hidden={!showUsageDashboard}>
+        <section id="workdesk-usage" className="order-1 grid gap-3 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="বাস্তব AI ব্যবহার সারাংশ" hidden={!showUsageDashboard}>
           <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-[#263c30]">AI ব্যবহার / Usage dashboard</h2>
@@ -957,7 +987,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </p>
       </div>
 
-      {!composerFocused && <nav className="order-7 fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-[#ededed] bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-4px_18px_rgba(0,0,0,.04)] backdrop-blur md:hidden" aria-label="Primary navigation">
+      {!composerFocused && <nav className="order-7 fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#ededed] bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-4px_18px_rgba(0,0,0,.04)] backdrop-blur md:hidden" aria-label="Primary navigation">
         <button type="button" onClick={() => { setShowCurrentResult(false); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#176b4b]">
           <MessageSquare size={22} fill="currentColor" /> <span className="text-[10px] font-semibold">চ্যাট</span>
         </button>
@@ -966,6 +996,27 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </a>
         <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]">
           <Grid2X2 size={22} /> <span className="text-[10px]">Tools</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowUsageDashboard(true);
+            requestAnimationFrame(() => {
+              document.getElementById("workdesk-usage")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }}
+          className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]"
+        >
+          <Activity size={22} /> <span className="text-[10px]">ব্যবহার</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowFiles(true)}
+          aria-controls="workdesk-tools"
+          aria-expanded={showFiles}
+          className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]"
+        >
+          <Grid2X2 size={22} /> <span className="text-[10px]">সংযোগ</span>
         </button>
       </nav>}
 
