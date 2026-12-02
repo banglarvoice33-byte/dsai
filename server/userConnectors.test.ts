@@ -15,6 +15,7 @@ import {
 
 const testKey = Buffer.alloc(32, 7);
 const byokMigration = readFileSync(new URL("../supabase/migrations/20261202003000_dsai_openai_anthropic_byok.sql", import.meta.url), "utf8");
+const mistralMigration = readFileSync(new URL("../supabase/migrations/20261202010000_dsai_mistral_byok.sql", import.meta.url), "utf8");
 
 describe("user connector security", () => {
   it("whitelists connector audit metadata and drops credential-like fields", () => {
@@ -48,12 +49,14 @@ describe("user connector security", () => {
     expect(openai?.workDeskEnabled).toBe(true);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "anthropic")?.workDeskEnabled).toBe(true);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "groq")?.workDeskEnabled).toBe(true);
+    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "mistral")?.freeTier).toBe("paid");
+    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "mistral")?.workDeskEnabled).toBe(true);
   });
 
 
   it("allows credential setup only for the explicit OpenRouter free route", () => {
     expect(isConnectorAllowedByFreeOnlyPolicy("openrouter")).toBe(true);
-    for (const provider of ["gemini", "openai", "anthropic", "groq", "xai"] as const) {
+    for (const provider of ["gemini", "openai", "anthropic", "groq", "mistral", "xai"] as const) {
       expect(isConnectorAllowedByFreeOnlyPolicy(provider)).toBe(false);
       expect(() => assertConnectorAllowedByFreeOnlyPolicy(provider)).toThrowError(
         expect.objectContaining({ code: "PAID_PROVIDER_BLOCKED" }),
@@ -86,6 +89,7 @@ describe("user connector security", () => {
     expect(isConnectorAllowedForWorkDesk("openai")).toBe(true);
     expect(isConnectorAllowedForWorkDesk("anthropic")).toBe(true);
     expect(isConnectorAllowedForWorkDesk("groq")).toBe(true);
+    expect(isConnectorAllowedForWorkDesk("mistral")).toBe(true);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "gemini")?.workDeskEnabled).toBe(true);
   });
   it("verifies Anthropic credentials with the Messages API key headers on a metadata-only endpoint", async () => {
@@ -99,6 +103,8 @@ describe("user connector security", () => {
     expect(byokMigration).toContain("'openai', 'anthropic', 'groq'");
     expect(byokMigration).toContain("provider_consent_at IS NOT NULL");
     expect(byokMigration).toContain("provider_consent_at IS NULL");
+    expect(mistralMigration).toContain("'mistral'");
+    expect(mistralMigration).toContain("provider_consent_at IS NOT NULL");
   });
 
 
@@ -109,6 +115,17 @@ describe("user connector security", () => {
       method: "GET",
       redirect: "error",
       headers: expect.objectContaining({ authorization: "Bearer test-fixture-groq-api-key-not-real" }),
+    }));
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
+  });
+
+  it("verifies Mistral credentials with a metadata-only models endpoint and bearer auth", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ object: "list", data: [] }), { status: 200 }));
+    expect(await verifyConnectorCredential("mistral", "test-fixture-mistral-api-key-not-real")).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.mistral.ai/v1/models", expect.objectContaining({
+      method: "GET",
+      redirect: "error",
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-mistral-api-key-not-real" }),
     }));
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
   });
