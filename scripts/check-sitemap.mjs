@@ -23,7 +23,12 @@ for (const match of sitemap.matchAll(/<\/?([A-Za-z][\w:-]*)\b[^>]*>/g)) {
 if (stack.length) errors.push("unclosed XML tags: " + stack.join(", "));
 
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+const lastmods = [...sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map(match => match[1]);
 if (!urls.length) errors.push("sitemap has no URLs");
+if (lastmods.length !== urls.length) errors.push("each sitemap URL must have exactly one lastmod date");
+for (const date of lastmods) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) errors.push("invalid sitemap lastmod date: " + date);
+}
 if (new Set(urls).size !== urls.length) errors.push("duplicate sitemap URLs");
 for (const url of urls) {
   if (!url.startsWith("https://dsai-hub.vercel.app/")) errors.push("non-canonical sitemap host: " + url);
