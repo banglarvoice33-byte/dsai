@@ -93,7 +93,7 @@ describe("DSAI discovery layer", () => {
     expect(app).toContain('path="/contact" component={Contact}');
     expect(app).toContain('"/about": {');
     expect(app).toContain('"/contact": {');
-    expect(app).toContain('"/ai-hub": {');
+    expect(app).not.toContain('"/ai-hub": {');
     expect(app).toContain('"/platform": {');
     expect(app).toContain('"/privacy": {');
     expect(app).toContain('"/terms": {');
@@ -167,7 +167,7 @@ describe("DSAI discovery layer", () => {
     expect(sitemap).toContain("https://dsai-hub.vercel.app/terms");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/about");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/contact");
-    expect(sitemap).toContain("<lastmod>2026-11-24</lastmod>");
+    expect(sitemap).toContain("<lastmod>2026-12-02</lastmod>");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/learn");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/developer");
     expect(sw).toContain('dsai-shell-v2');
@@ -176,7 +176,9 @@ describe("DSAI discovery layer", () => {
     expect(sitemap).toContain("https://dsai-hub.vercel.app/privacy");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/changelog");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/platform");
-    expect(sitemap).toContain("https://dsai-hub.vercel.app/ai-hub");
+    expect(sitemap).not.toContain("https://dsai-hub.vercel.app/ai-hub");
+    expect(sitemap).toContain("https://dsai-hub.vercel.app/safety");
+    expect(robots).toContain("Disallow: /ai-hub");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/try-first");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/capabilities");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/governance");
