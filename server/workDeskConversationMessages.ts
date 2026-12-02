@@ -361,17 +361,7 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
        WHERE task.user_id = ${userId}
          AND (
            task.status IN ('queued', 'running', 'retry_wait')
-           OR (
-             task.provider_outcome_status IN ('unknown', 'response_received')
-             AND NOT EXISTS (
-               SELECT 1
-               FROM private.workdesk_usage_events AS event
-               WHERE event.task_id = task.id
-                 AND event.user_id = task.user_id
-             )
-           )
-         )
-         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "pendingCount",
+) AS "pendingCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokRequestCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformRequestCount",
       (COUNT(*) FILTER (WHERE reported))::integer AS "reportedUsageCount",
