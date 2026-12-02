@@ -2,10 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Activity, ArrowDownToLine, Check, CheckCircle2, Clock3, Copy, FileText,
   Filter, Grid2X2, ImagePlus, Lightbulb, Loader2, Menu, MessageSquare, Mic, Plus,
   RefreshCw, RotateCcw, Save, Search, Send, ShieldCheck, Sparkles, WandSparkles,
   XCircle, Volume2, Square, Pencil,
+  Ellipsis,
 } from "lucide-react";
 import FileUploadPanel from "@/components/FileUploadPanel";
 import { Streamdown } from "streamdown";
@@ -1001,13 +1008,67 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 </button>
               )}
               {renamingConversationId !== item.conversation.id && (
-                <div className="mt-3 flex flex-wrap gap-2 border-t border-[#e6ebe6] pt-3">
-                  <Button type="button" size="sm" variant="outline" onClick={() => pinConversation.mutate({ conversationId: item.conversation.id, pinned: !item.conversation.pinnedAt })} disabled={pinConversation.isPending}>{item.conversation.pinnedAt ? "পিন খুলুন" : "পিন"}</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => { setRenamingConversationId(item.conversation.id); setConversationTitleDraft(item.conversation.title); }}>নাম বদল</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => archiveConversation.mutate({ conversationId: item.conversation.id, archived: !item.conversation.archivedAt })} disabled={archiveConversation.isPending}>{item.conversation.archivedAt ? "আর্কাইভ থেকে ফেরান" : "আর্কাইভ"}</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm("এই কথোপকথনটি তালিকা থেকে সরাতে চান?")) deleteConversation.mutate({ conversationId: item.conversation.id }); }} disabled={deleteConversation.isPending}>মুছুন</Button>
-                </div>
-              )}
+  <div className="mt-3 flex items-center justify-end border-t border-[#e6ebe6] pt-3">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="আরও কাজ"
+        >
+          <Ellipsis className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onSelect={() =>
+            pinConversation.mutate({
+              conversationId: item.conversation.id,
+              pinned: !item.conversation.pinnedAt,
+            })
+          }
+        >
+          {item.conversation.pinnedAt ? "পিন খুলুন" : "পিন করুন"}
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onSelect={() => {
+            setRenamingConversationId(item.conversation.id);
+            setConversationTitleDraft(item.conversation.title);
+          }}
+        >
+          নাম বদল
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          onSelect={() =>
+            archiveConversation.mutate({
+              conversationId: item.conversation.id,
+              archived: !item.conversation.archivedAt,
+            })
+          }
+        >
+          {item.conversation.archivedAt ? "আর্কাইভ থেকে ফেরান" : "আর্কাইভ"}
+        </DropdownMenuItem>
+
+        <DropdownMenuItem
+          className="text-red-600"
+          onSelect={() => {
+            if (window.confirm("এই কথোপকথনটি তালিকা থেকে সরাতে চান?")) {
+              deleteConversation.mutate({
+                conversationId: item.conversation.id,
+              });
+            }
+          }}
+        >
+          মুছুন
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>
+)}
             </article>
           ) : (
             <article key={`task:${item.task.id}`} className={"rounded-2xl border p-4 transition " + (selectedTaskId === item.task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
