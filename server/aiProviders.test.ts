@@ -67,6 +67,15 @@ describe("AI provider fail-closed defaults", () => {
     },
   );
 
+  it("refuses Mistral without an owner-supplied key even when platform providers are enabled", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    vi.stubEnv("DATABASE_URL", "");
+    await expect(runAIProvider({
+      provider: "mistral",
+      messages: [{ role: "user", content: "health check" }],
+    })).rejects.toMatchObject({ code: "PAID_PROVIDER_BLOCKED", status: 503 });
+  });
+
   it("rejects unknown/missing configuration before network access", async () => {
     vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
     vi.stubEnv("DATABASE_URL", "");
