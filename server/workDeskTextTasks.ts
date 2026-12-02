@@ -11,7 +11,7 @@ const MAX_BATCH_SIZE = 3;
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
-type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
+type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic" | "groq" | "mistral";
 
 /** A replay is safe only when durable state proves no provider request was started. */
 export function canRetryWorkDeskTaskProviderOutcome(status: string | null | undefined): boolean {
@@ -65,7 +65,7 @@ export function resolveWorkDeskFailureDisposition(input: {
   // was accepted; unknown outcomes are deliberately never replayed.
   const retry = !input.providerCompletionReceived
     && (input.providerRequestStarted === false || chargeStatus === "not_submitted")
-    && !["gemini", "openai", "anthropic", "groq"].includes(input.requestedProvider ?? "")
+    && !["gemini", "openai", "anthropic", "groq", "mistral"].includes(input.requestedProvider ?? "")
     && !input.permanent
     && input.attemptCount < input.maxAttempts;
   return { chargeStatus, retry };
@@ -170,7 +170,7 @@ export async function createWorkDeskTextTask(input: {
     throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
   }
   if (input.provider === "groq" && input.ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
-  if (["gemini", "openai", "anthropic", "groq"].includes(input.provider ?? "") && input.providerConsent !== true) {
+  if (["gemini", "openai", "anthropic", "groq", "mistral"].includes(input.provider ?? "") && input.providerConsent !== true) {
     throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   }
   if (requestedModel && input.provider && input.provider !== "openrouter") {
@@ -337,7 +337,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
     SET status = 'queued',
         attempt_count = 0,
         provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
-        provider_consent_at = CASE WHEN requested_provider IN ('gemini', 'openai', 'anthropic', 'groq') THEN now() ELSE provider_consent_at END,
+        provider_consent_at = CASE WHEN requested_provider IN ('gemini', 'openai', 'anthropic', 'groq', 'mistral') THEN now() ELSE provider_consent_at END,
         provider_age_confirmed_at = CASE WHEN requested_provider = 'groq' THEN now() ELSE provider_age_confirmed_at END,
         next_retry_at = NULL,
         lease_token = NULL,
@@ -587,8 +587,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       // Resolve BYOK credentials before marking provider I/O as started. A missing,
       // revoked, or unreadable connector key is a local preflight failure and is
       // therefore safe to retry without risking a duplicate upstream charge.
-      if (["gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "") && !row.provider_consent_at) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
-      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "")
+      if (["gemini", "openai", "anthropic", "groq", "mistral"].includes(row.requested_provider ?? "") && !row.provider_consent_at) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
+      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq", "mistral", "mistral"].includes(row.requested_provider ?? "")
         ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider as WorkDeskProvider)
         : undefined;
       providerRequestStarted = true;
@@ -616,6 +616,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
             || row.requested_provider === "openai"
             || row.requested_provider === "anthropic"
             || row.requested_provider === "groq"
+            || row.requested_provider === "mistral"
             ? runAIProvider({
                 provider: row.requested_provider,
                 messages,
