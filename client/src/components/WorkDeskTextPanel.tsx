@@ -623,7 +623,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-[#263c30]">AI ব্যবহার / Usage dashboard</h2>
-              <p className="mt-1 text-[10px] text-[#839087]">শুধু সংরক্ষিত provider usage event; অনুমান করা token বা খরচ নয়</p>
+              <p className="mt-1 text-[10px] text-[#839087]">প্রদানকারীর রিপোর্ট করা usage</p>
             </div>
             <label className="flex items-center gap-2 text-xs text-[#52675b]">
               <span>সময়কাল</span>
@@ -660,7 +660,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               {Number(usage.data.summary.pendingCount ?? 0) + Number(usage.data.summary.failedCount ?? 0) > 0 ? <>এই সময়সীমায় কোনো সম্পন্ন inference record নেই। এখন {Number(usage.data.summary.pendingCount ?? 0).toLocaleString("bn-BD")}টি অনুরোধ অপেক্ষমাণ এবং {Number(usage.data.summary.failedCount ?? 0).toLocaleString("bn-BD")}টি ব্যর্থ — উপরের কাউন্টার ও কাজের তালিকা দেখুন।</> : <>এই সময়সীমায় কোনো সম্পন্ন inference record নেই। কাজ সম্পন্ন হলে provider-এর রিপোর্ট করা token ও খরচ এখানে দেখা যাবে।</>}
             </p>
           )}
-          <p className="sm:col-span-2 lg:col-span-4 text-[10px] leading-5 text-[#839087]">রিপোর্ট করা inference cost পূর্ণ invoice, tax বা তৃতীয় পক্ষের fee-এর বিকল্প নয়। provider কোনো metric না দিলে সেটি অনুপস্থিতই থাকবে।</p>
+          <details className="sm:col-span-2 lg:col-span-4 rounded-xl border border-[#e3eae3] bg-white px-3 py-2">
+            <summary className="cursor-pointer text-xs font-medium text-[#52675b]">খরচ ও usage বিস্তারিত</summary>
+            <p className="mt-2 text-[10px] leading-5 text-[#839087]">রিপোর্ট করা inference cost পূর্ণ invoice, tax বা তৃতীয় পক্ষের fee-এর বিকল্প নয়। provider কোনো metric না দিলে সেটি অনুপস্থিতই থাকবে।</p>
+          </details>
           {Number(usage.data.summary.unreconciledByokRequestCount ?? 0) > 0 && <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{Number(usage.data.summary.unreconciledByokRequestCount).toLocaleString("bn-BD")}টি BYOK অনুরোধের provider outcome বা usage record এখনো পুনর্মিলিত হয়নি। অনুমান করে token/খরচ যোগ করা হয়নি; দ্বৈত চার্জ এড়াতে পুনরায় পাঠানোর আগে provider history পরীক্ষা করুন।</p>}
           {Number(usage.data.summary.unreconciledPlatformRequestCount ?? 0) > 0 && <p className="sm:col-span-2 lg:col-span-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">DSAI সংযোগের {Number(usage.data.summary.unreconciledPlatformRequestCount).toLocaleString("bn-BD")}টি অনুরোধের provider outcome বা usage record নিশ্চিত নয়। এগুলো সম্পন্ন inference total-এ যোগ করা হয়নি এবং পুনর্মিলন না হওয়া পর্যন্ত স্বয়ংক্রিয়ভাবে পুনরায় পাঠানো হবে না।</p>}
           {usage.data.events.length > 0 && (
