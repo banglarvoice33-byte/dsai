@@ -295,7 +295,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const retryTaskWithConsent = (taskId: string) => {
     const task = allTasks.find(item => item.id === taskId);
     const paid = Boolean(task?.requestedProvider && task.requestedProvider !== "openrouter");
-    const providerName = task?.requestedProvider === "openai" ? "OpenAI" : task?.requestedProvider === "anthropic" ? "Anthropic" : task?.requestedProvider === "groq" ? "Groq" : task?.requestedProvider === "gemini" ? "Google Gemini" : "OpenRouter";
+    const providerName = task?.requestedProvider === "openai" ? "OpenAI" : task?.requestedProvider === "anthropic" ? "Anthropic" : task?.requestedProvider === "groq" ? "Groq" : task?.requestedProvider === "mistral" ? "Mistral AI" : task?.requestedProvider === "gemini" ? "Google Gemini" : "OpenRouter";
     const groqAgeNote = task?.requestedProvider === "groq" ? " আপনি নিশ্চিত করুন যে আপনার বয়স কমপক্ষে ১৮ বছর।" : "";
     if (paid && !window.confirm(`এই retry-তে আপনার ${providerName} API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে।${groqAgeNote} আপনি কি নতুন paid request-এ সম্মতি দিচ্ছেন?`)) return;
     retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}), ...(task?.requestedProvider === "groq" ? { ageConfirmed: true } : {}) });
@@ -801,7 +801,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                     {activeTask.provider && <p>AI সেবা: {activeTask.provider}</p>}
                     {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
                     {activeTask.requestedProvider && (
-                      <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                      <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : activeTask.requestedProvider === "mistral" ? "Mistral AI" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
                     )}
                   </div>
                 </details>
