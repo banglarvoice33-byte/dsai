@@ -355,6 +355,23 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
   const rows = await db.execute(sql`
     SELECT
       COUNT(*)::integer AS "requestCount",
+      -- Count each task once even when it is both in-flight and awaiting usage reconciliation.
+      (SELECT COUNT(DISTINCT task.id)::integer
+       FROM private.workdesk_text_tasks AS task
+       WHERE task.user_id = ${userId}
+         AND (
+           task.status IN ('queued', 'running', 'retry_wait')
+           OR (
+             task.provider_outcome_status IN ('unknown', 'response_received')
+             AND NOT EXISTS (
+               SELECT 1
+               FROM private.workdesk_usage_events AS event
+               WHERE event.task_id = task.id
+                 AND event.user_id = task.user_id
+             )
+           )
+         )
+         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "pendingCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokRequestCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformRequestCount",
       (COUNT(*) FILTER (WHERE reported))::integer AS "reportedUsageCount",
@@ -425,12 +442,8 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
       platformCostReportedCount: 0,
     } as WorkDeskUsageSummary;
   }
-  // Pending = requests still in flight plus persisted-but-unreconciled ones,
-  // so nine unconfirmed requests never collapse into a bare "0 completed".
-  summary.pendingCount =
-    (summary.inFlightRequestCount ?? 0) +
-    (summary.unreconciledByokRequestCount ?? 0) +
-    (summary.unreconciledPlatformRequestCount ?? 0);
+  // pendingCount is computed from distinct task IDs in SQL so a task that is
+  // both running and unreconciled is never counted twice.
   summary.failedCount = summary.failedRequestCount ?? 0;
   return summary;
 }
