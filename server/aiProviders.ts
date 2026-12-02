@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 
-export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare" | "groq";
+export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare" | "groq" | "mistral";
 
 // Free-only mode must never fall back to a paid provider or model.
 const FREE_ONLY_MODE = process.env.AI_FREE_ONLY_MODE === "true";
@@ -19,6 +19,8 @@ const SECRET_NAMES: Record<AIProvider, string> = {
   gemini: "GEMINI_API_KEY",
   cloudflare: "CLOUDFLARE_API_TOKEN",
   groq: "GROQ_API_KEY",
+  // Mistral is BYOK-only; this name is never read as a platform credential.
+  mistral: "MISTRAL_API_KEY",
 };
 const DEFAULT_MODELS: Record<AIProvider, string> = {
   openrouter: "openrouter/free",
@@ -30,6 +32,7 @@ const DEFAULT_MODELS: Record<AIProvider, string> = {
   // Exact allowlist only. A generic @cf/* prefix is not a sufficient no-billing guarantee.
   cloudflare: "@cf/zai-org/glm-4.7-flash",
   groq: "openai/gpt-oss-120b",
+  mistral: "mistral-small-latest",
 };
 let sqlClient: ReturnType<typeof postgres> | undefined;
 function getSql() {
@@ -261,13 +264,14 @@ export async function getAIProviderStatus() {
   const result = {} as Record<AIProvider, { configured: boolean; enabled: boolean; model: string }>;
   for (const provider of Object.keys(SECRET_NAMES) as AIProvider[]) {
     let configured = false;
-    try { configured = Boolean(await readVaultSecret(SECRET_NAMES[provider])); } catch { configured = false; }
+    if (provider === "mistral") configured = false;
+    else { try { configured = Boolean(await readVaultSecret(SECRET_NAMES[provider])); } catch { configured = false; } }
     if (provider === "cloudflare") {
       try { configured = configured && Boolean(await readVaultSecret("CLOUDFLARE_ACCOUNT_ID")); } catch { configured = false; }
     }
     result[provider] = {
       configured,
-      enabled: process.env.AI_PROVIDERS_ENABLED === "true" && configured && isProviderAllowedInFreeOnlyMode(provider),
+      enabled: provider !== "mistral" && process.env.AI_PROVIDERS_ENABLED === "true" && configured && isProviderAllowedInFreeOnlyMode(provider),
       model: FREE_ONLY_MODE && (provider === "openrouter" || provider === "gemini" || provider === "cloudflare") ? DEFAULT_MODELS[provider] : (process.env[`AI_MODEL_${provider.toUpperCase()}`] || DEFAULT_MODELS[provider]),
     };
   }
@@ -279,6 +283,7 @@ function endpoint(provider: AIProvider) {
   if (provider === "openai") return "https://api.openai.com/v1/chat/completions";
   if (provider === "anthropic") return "https://api.anthropic.com/v1/messages";
   if (provider === "groq") return "https://api.groq.com/openai/v1/chat/completions";
+  if (provider === "mistral") return "https://api.mistral.ai/v1/chat/completions";
   return "";
 }
 export function resolveProviderModel(provider: AIProvider, requestedModel: string, responseModel: unknown): string {
@@ -323,7 +328,7 @@ export function isProviderAllowedInFreeOnlyMode(
   cloudflareFreeQuotaConfirmed = CLOUDFLARE_FREE_QUOTA_CONFIRMED,
   geminiFreeQuotaConfirmed = GEMINI_FREE_QUOTA_CONFIRMED,
 ): boolean {
-  if (provider === "openai" || provider === "anthropic" || provider === "groq") return false;
+  if (provider === "openai" || provider === "anthropic" || provider === "groq" || provider === "mistral") return false;
   return !freeOnlyMode
     || provider === "openrouter"
     || (provider === "cloudflare" && cloudflareFreeQuotaConfirmed)
@@ -425,7 +430,8 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   if (input.model && !(await isOpenRouterFreeModelAllowed(input.model))) {
     throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED", status: 400 });
   }
-  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic", "groq"].includes(input.provider));
+  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic", "groq", "mistral"].includes(input.provider));
+  if (input.provider === "mistral" && !input.apiKeyOverride) throw Object.assign(new Error("mistral_requires_user_key"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   if (input.apiKeyOverride && input.provider !== "openrouter" && !personalByokProvider) throw Object.assign(new Error("personal_connector_provider_not_allowed"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   if (!personalByokProvider && !isProviderAllowedInFreeOnlyMode(input.provider)) throw Object.assign(new Error("paid_provider_blocked_in_free_only_mode"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   const key = input.apiKeyOverride !== undefined ? input.apiKeyOverride.trim() : await readVaultSecret(SECRET_NAMES[input.provider]);
@@ -543,7 +549,7 @@ export function buildAIProviderFallbackOrder(options: {
       ...(options.cloudflareFreeQuotaConfirmed ? ["cloudflare" as const] : []),
     ];
   }
-  const preferredProvider = options.preferredProvider && options.preferredProvider !== "openai" && options.preferredProvider !== "anthropic" && options.preferredProvider !== "groq"
+  const preferredProvider = options.preferredProvider && options.preferredProvider !== "openai" && options.preferredProvider !== "anthropic" && options.preferredProvider !== "groq" && options.preferredProvider !== "mistral"
     ? options.preferredProvider
     : "openrouter";
   return Array.from(new Set<AIProvider>([
