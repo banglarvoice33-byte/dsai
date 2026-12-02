@@ -57,7 +57,7 @@ export default function AIHub() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#176b4b]">আপনার AI ব্যবহারের পথ</p>
             <h1 id="ai-connections-title" className="mt-1 text-lg font-semibold text-[#20372c] sm:text-xl">AI সংযোগ ও ChatGPT ব্যবহার</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের API key দিয়ে DSAI Work Desk-এ সমর্থিত provider ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের সংযোগ-তথ্য দিয়ে DSAI Work Desk-এ সমর্থিত AI সেবা ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Link href="/workspace?panel=marketplace" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ পরিচালনা <ArrowUpRight size={15} /></Link>
