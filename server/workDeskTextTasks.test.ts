@@ -67,10 +67,10 @@ describe("WorkDesk owner editing and UI integration", () => {
 
     expect(service).toContain("provider_charge_status");
     expect(service).toContain('billingConsent: Boolean(existing?.requestedProvider && existing.requestedProvider !== "openrouter")');
-    expect(panel).toContain("geminiBillingConsent");
+    expect(panel).toContain("providerBillingConsent");
     expect(panel).toContain("providerConsent: true");
     expect(panel).toContain("retryTaskWithConsent");
-    expect(panel).toContain("setGeminiBillingConsent(false)");
+    expect(panel).toContain("setProviderBillingConsent(false)");
     expect(panel).toContain("providerChargeStatus === \"unknown\"");
   });
   it("requires natural Bengali, consistent technical terms and complete bounded answers", () => {
