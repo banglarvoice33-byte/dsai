@@ -55,7 +55,7 @@ describe("AI provider cancellation guard", () => {
 describe("AI provider fail-closed defaults", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare", "groq"] as const)(
+  it.each(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare", "groq", "mistral"] as const)(
     "%s rejects calls while the global provider flag is disabled",
     async provider => {
       vi.stubEnv("AI_PROVIDERS_ENABLED", "false");
@@ -88,6 +88,8 @@ describe("AI provider free-only routing policy", () => {
     expect(isProviderAllowedInFreeOnlyMode("anthropic", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("anthropic", true)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("groq", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("mistral", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("mistral", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("groq", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, true)).toBe(true);
@@ -321,6 +323,36 @@ describe("OpenAI, Anthropic and Groq direct BYOK adapters", () => {
     expect(result.text).toBe("Groq response");
     expect(result.usage).toEqual({ inputTokens: 18, outputTokens: 9, totalTokens: 27, providerCostUsd: null });
     expect(JSON.stringify(result)).not.toContain("test-fixture-groq-api-key-not-real");
+  });
+
+  it("sends Mistral chat completions through its native API with the owner key and reported usage", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "cmpl_mistral_fixture",
+      model: "mistral-small-latest",
+      choices: [{ message: { content: "Mistral response" } }],
+      usage: { prompt_tokens: 20, completion_tokens: 12, total_tokens: 32 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "mistral",
+      apiKeyOverride: "test-fixture-mistral-api-key-not-real",
+      messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
+      maxTokens: 256,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.mistral.ai/v1/chat/completions", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-mistral-api-key-not-real" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toEqual({
+      model: "mistral-small-latest",
+      messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
+      max_tokens: 256,
+      stream: false,
+    });
+    expect(result.text).toBe("Mistral response");
+    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 12, totalTokens: 32, providerCostUsd: null });
+    expect(JSON.stringify(result)).not.toContain("test-fixture-mistral-api-key-not-real");
   });
 
   it("uses OpenAI's current Chat Completions token budget field with the owner's key", async () => {
