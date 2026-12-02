@@ -588,7 +588,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       // revoked, or unreadable connector key is a local preflight failure and is
       // therefore safe to retry without risking a duplicate upstream charge.
       if (["gemini", "openai", "anthropic", "groq", "mistral"].includes(row.requested_provider ?? "") && !row.provider_consent_at) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
-      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq", "mistral", "mistral"].includes(row.requested_provider ?? "")
+      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq", "mistral"].includes(row.requested_provider ?? "")
         ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider as WorkDeskProvider)
         : undefined;
       providerRequestStarted = true;
