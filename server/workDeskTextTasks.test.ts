@@ -59,8 +59,8 @@ describe("WorkDesk owner editing and UI integration", () => {
 
   it("requires per-request billing consent and never auto-retries user-funded BYOK tasks", () => {
     expect(service).toContain("providerConsent !== true");
-    expect(service).toContain('"gemini", "openai", "anthropic", "groq"');
-    expect(service).toContain("requested_provider IN ('gemini', 'openai', 'anthropic', 'groq')");
+    expect(service).toContain('"gemini", "openai", "anthropic", "groq", "mistral"');
+    expect(service).toContain("requested_provider IN ('gemini', 'openai', 'anthropic', 'groq', 'mistral')");
     expect(service).toContain('if (requestedModel && input.provider && input.provider !== "openrouter")');
     expect(panel).toContain('selectedProvider === "auto" || selectedProvider === "openrouter"');
     expect(service).toContain('existing?.requestedProvider && existing.requestedProvider !== "openrouter"');
@@ -190,7 +190,7 @@ describe("WorkDesk provider failure disposition", () => {
     })).toEqual({ chargeStatus: "submitted", retry: false });
   });
 
-  it.each(["gemini", "openai", "anthropic", "groq"] as const)("does not automatically retry a %s request that failed before a response", requestedProvider => {
+  it.each(["gemini", "openai", "anthropic", "groq", "mistral"] as const)("does not automatically retry a %s request that failed before a response", requestedProvider => {
     expect(resolveWorkDeskFailureDisposition({
       requestedProvider,
       providerCompletionReceived: false,
