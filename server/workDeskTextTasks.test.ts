@@ -57,14 +57,20 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(service).toContain("signal,");
   });
 
-  it("requires per-request billing consent and never auto-retries user-funded Gemini tasks", () => {
+  it("requires per-request billing consent and never auto-retries user-funded BYOK tasks", () => {
     expect(service).toContain("providerConsent !== true");
-    expect(service).toContain("existing?.requestedProvider === \"gemini\"");
+    expect(service).toContain('"gemini", "openai", "anthropic", "groq"');
+    expect(service).toContain("requested_provider IN ('gemini', 'openai', 'anthropic', 'groq')");
+    expect(service).toContain('if (requestedModel && input.provider && input.provider !== "openrouter")');
+    expect(panel).toContain('selectedProvider === "auto" || selectedProvider === "openrouter"');
+    expect(service).toContain('existing?.requestedProvider && existing.requestedProvider !== "openrouter"');
 
     expect(service).toContain("provider_charge_status");
-    expect(service).toContain("billingConsent: existing?.requestedProvider === \"gemini\"");
-    expect(panel).toContain("geminiBillingConsent");
+    expect(service).toContain('billingConsent: Boolean(existing?.requestedProvider && existing.requestedProvider !== "openrouter")');
+    expect(panel).toContain("providerBillingConsent");
     expect(panel).toContain("providerConsent: true");
+    expect(panel).toContain("retryTaskWithConsent");
+    expect(panel).toContain("setProviderBillingConsent(false)");
     expect(panel).toContain("providerChargeStatus === \"unknown\"");
   });
   it("requires natural Bengali, consistent technical terms and complete bounded answers", () => {
@@ -184,9 +190,9 @@ describe("WorkDesk provider failure disposition", () => {
     })).toEqual({ chargeStatus: "submitted", retry: false });
   });
 
-  it("does not retry a Gemini request that failed before a response", () => {
+  it.each(["gemini", "openai", "anthropic", "groq"] as const)("does not automatically retry a %s request that failed before a response", requestedProvider => {
     expect(resolveWorkDeskFailureDisposition({
-      requestedProvider: "gemini",
+      requestedProvider,
       providerCompletionReceived: false,
       permanent: false,
       attemptCount: 1,

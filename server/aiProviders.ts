@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 
-export type AIProvider = "openrouter" | "xai" | "openai" | "gemini" | "cloudflare";
+export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare" | "groq";
 
 // Free-only mode must never fall back to a paid provider or model.
 const FREE_ONLY_MODE = process.env.AI_FREE_ONLY_MODE === "true";
@@ -15,17 +15,21 @@ const SECRET_NAMES: Record<AIProvider, string> = {
   openrouter: "OPENROUTER_API_KEY",
   xai: "XAI_API_KEY",
   openai: "OPENAI_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
   gemini: "GEMINI_API_KEY",
   cloudflare: "CLOUDFLARE_API_TOKEN",
+  groq: "GROQ_API_KEY",
 };
 const DEFAULT_MODELS: Record<AIProvider, string> = {
   openrouter: "openrouter/free",
   xai: "grok-3-mini",
-  openai: "gpt-4o-mini",
+  openai: "gpt-5.6-luna",
+  anthropic: "claude-sonnet-5-5",
   // Gemini 3.8 Flash is listed in Google's Free tier; account and per-request privacy gates still apply.
   gemini: "gemini-3.8-flash",
   // Exact allowlist only. A generic @cf/* prefix is not a sufficient no-billing guarantee.
   cloudflare: "@cf/zai-org/glm-4.7-flash",
+  groq: "openai/gpt-oss-120b",
 };
 let sqlClient: ReturnType<typeof postgres> | undefined;
 function getSql() {
@@ -273,6 +277,8 @@ function endpoint(provider: AIProvider) {
   if (provider === "openrouter") return "https://openrouter.ai/api/v1/chat/completions";
   if (provider === "xai") return "https://api.x.ai/v1/chat/completions";
   if (provider === "openai") return "https://api.openai.com/v1/chat/completions";
+  if (provider === "anthropic") return "https://api.anthropic.com/v1/messages";
+  if (provider === "groq") return "https://api.groq.com/openai/v1/chat/completions";
   return "";
 }
 export function resolveProviderModel(provider: AIProvider, requestedModel: string, responseModel: unknown): string {
@@ -317,6 +323,7 @@ export function isProviderAllowedInFreeOnlyMode(
   cloudflareFreeQuotaConfirmed = CLOUDFLARE_FREE_QUOTA_CONFIRMED,
   geminiFreeQuotaConfirmed = GEMINI_FREE_QUOTA_CONFIRMED,
 ): boolean {
+  if (provider === "openai" || provider === "anthropic" || provider === "groq") return false;
   return !freeOnlyMode
     || provider === "openrouter"
     || (provider === "cloudflare" && cloudflareFreeQuotaConfirmed)
@@ -418,10 +425,9 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   if (input.model && !(await isOpenRouterFreeModelAllowed(input.model))) {
     throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED", status: 400 });
   }
-  const personalGemini = Boolean(input.apiKeyOverride && input.provider === "gemini");
-  if (input.apiKeyOverride && input.provider !== "openrouter" && !personalGemini) throw Object.assign(new Error("personal_connector_provider_not_allowed"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
-  // A personal Gemini key is an explicit user-funded route, not a DSAI free-provider route.
-  if (!personalGemini && !isProviderAllowedInFreeOnlyMode(input.provider)) throw Object.assign(new Error("paid_provider_blocked_in_free_only_mode"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
+  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic", "groq"].includes(input.provider));
+  if (input.apiKeyOverride && input.provider !== "openrouter" && !personalByokProvider) throw Object.assign(new Error("personal_connector_provider_not_allowed"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
+  if (!personalByokProvider && !isProviderAllowedInFreeOnlyMode(input.provider)) throw Object.assign(new Error("paid_provider_blocked_in_free_only_mode"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   const key = input.apiKeyOverride !== undefined ? input.apiKeyOverride.trim() : await readVaultSecret(SECRET_NAMES[input.provider]);
   if (!key) throw Object.assign(new Error("provider_not_configured"), { code: "PROVIDER_NOT_CONFIGURED", status: 503 });
   const cloudflareAccountId = input.provider === "cloudflare" ? await readVaultSecret("CLOUDFLARE_ACCOUNT_ID") : null;
@@ -436,20 +442,22 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       await consumeProviderQuota(input.provider);
     }
   }
-  // BYOK Gemini model selection is server-controlled and constrained to an explicit allowlist.
+  // BYOK Gemini model selection is server-controlled and constrained to an explicit allowlist; paid GPT/Claude model IDs are server-selected.
   const byokGeminiModels = new Set((process.env.BYOK_GEMINI_MODELS || "gemini-3.8-flash,gemini-3.5-flash-lite").split(",").map(value => value.trim()).filter(Boolean));
   const byokGeminiModel = process.env.BYOK_GEMINI_MODEL || "gemini-3.8-flash";
-  const model = input.provider === "openrouter" && input.model ? input.model : personalGemini
+  const model = input.provider === "openrouter" && input.model ? input.model : personalByokProvider && input.provider === "gemini"
     ? byokGeminiModel
-    : input.apiKeyOverride
-      ? "openrouter/free"
-      : FREE_ONLY_MODE
+    : personalByokProvider
+      ? DEFAULT_MODELS[input.provider]
+      : input.apiKeyOverride && input.provider === "openrouter"
+        ? "openrouter/free"
+        : FREE_ONLY_MODE
         ? DEFAULT_MODELS[input.provider]
         : (process.env[`AI_MODEL_${input.provider.toUpperCase()}`] || DEFAULT_MODELS[input.provider]);
-  if (personalGemini && !byokGeminiModels.has(model)) {
+  if (personalByokProvider && input.provider === "gemini" && !byokGeminiModels.has(model)) {
     throw Object.assign(new Error("gemini_model_not_on_byok_allowlist"), { code: "MODEL_NOT_ALLOWED", status: 400 });
   }
-  if (!personalGemini && input.provider === "gemini" && !isGeminiModelAllowedInFreeOnlyMode(model)) {
+  if (!personalByokProvider && input.provider === "gemini" && !isGeminiModelAllowedInFreeOnlyMode(model)) {
     throw Object.assign(new Error("gemini_model_not_on_free_only_allowlist"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   }
   if (input.provider === "cloudflare" && !isCloudflareModelAllowedInFreeOnlyMode(model)) {
@@ -473,17 +481,21 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       ? { contents: input.messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), systemInstruction: input.messages.find(m => m.role === "system") ? { parts: [{ text: input.messages.find(m => m.role === "system")!.content }] } : undefined, generationConfig: { maxOutputTokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { responseMimeType: "application/json" } : {}) } }
       : input.provider === "cloudflare"
         ? buildCloudflareRequestBody(input.messages, input.maxTokens)
-        : {
-            model,
-            messages: input.messages,
-            max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096),
-            ...(input.responseFormat ? { response_format: input.responseFormat } : {}),
-            ...(input.provider === "openrouter" ? { usage: { include: true } } : {}),
-            stream: false,
-          };
+        : input.provider === "openai"
+          ? { model, messages: input.messages, max_completion_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { response_format: input.responseFormat } : {}), stream: false }
+          : input.provider === "anthropic"
+          ? { model, system: input.messages.find(message => message.role === "system")?.content, messages: input.messages.filter(message => message.role !== "system").map(message => ({ role: message.role, content: message.content })), max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), stream: false }
+          : {
+              model,
+              messages: input.messages,
+              max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096),
+              ...(input.responseFormat ? { response_format: input.responseFormat } : {}),
+              ...(input.provider === "openrouter" ? { usage: { include: true } } : {}),
+              stream: false,
+            };
     const response = await fetch(url, {
       method: "POST", redirect: "error", signal: controller.signal,
-      headers: input.provider === "gemini" ? { "content-type": "application/json", "x-goog-api-key": key } : { authorization: `Bearer ${key}`, "content-type": "application/json", ...(input.provider === "openrouter" ? { "HTTP-Referer": process.env.APP_PUBLIC_URL || "https://dsai-hub.vercel.app", "X-Title": "DSAI" } : {}) },
+      headers: input.provider === "gemini" ? { "content-type": "application/json", "x-goog-api-key": key } : input.provider === "anthropic" ? { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" } : { authorization: `Bearer ${key}`, "content-type": "application/json", ...(input.provider === "openrouter" ? { "HTTP-Referer": process.env.APP_PUBLIC_URL || "https://dsai-hub.vercel.app", "X-Title": "DSAI" } : {}) },
       body: JSON.stringify(body),
     });
     const payload = await readBoundedProviderJson(response) as any;
@@ -492,7 +504,9 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       ? payload.candidates?.[0]?.content?.parts?.filter((part: any) => part?.thought !== true).map((p: any) => p.text || "").join("")
       : input.provider === "cloudflare"
         ? (payload.result?.response || payload.result?.choices?.[0]?.message?.content)
-        : payload.choices?.[0]?.message?.content;
+        : input.provider === "anthropic"
+          ? payload.content?.filter((part: any) => part?.type === "text").map((part: any) => part.text || "").join("")
+          : payload.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text) throw Object.assign(new Error("provider_empty_response"), { code: "PROVIDER_EMPTY_RESPONSE", status: 502 });
     return {
       provider: input.provider,
@@ -529,13 +543,15 @@ export function buildAIProviderFallbackOrder(options: {
       ...(options.cloudflareFreeQuotaConfirmed ? ["cloudflare" as const] : []),
     ];
   }
+  const preferredProvider = options.preferredProvider && options.preferredProvider !== "openai" && options.preferredProvider !== "anthropic" && options.preferredProvider !== "groq"
+    ? options.preferredProvider
+    : "openrouter";
   return Array.from(new Set<AIProvider>([
-    options.preferredProvider ?? "openrouter",
+    preferredProvider,
     "openrouter",
     "cloudflare",
     "xai",
     "gemini",
-    "openai",
   ]));
 }
 

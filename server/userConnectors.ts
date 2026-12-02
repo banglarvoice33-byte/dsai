@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
 
-export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "xai"] as const;
+export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "xai"] as const;
 export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number];
 
 type ConnectorSecret = { apiKey: string };
@@ -41,7 +41,16 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     docsUrl: "https://platform.openai.com/docs",
     freeTier: "paid",
     freeTierNote: "API usage billable হতে পারে; ChatGPT consumer plan API credit নয়",
-    workDeskEnabled: false,
+    workDeskEnabled: true,
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic Claude API",
+    description: "নিজের Anthropic API key সংযুক্ত করুন",
+    docsUrl: "https://docs.anthropic.com",
+    freeTier: "paid",
+    freeTierNote: "API usage আপনার Anthropic account-এ billable হতে পারে; DSAI কোনো API খরচ বহন করে না",
+    workDeskEnabled: true,
   },
   {
     id: "xai",
@@ -51,6 +60,15 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     freeTier: "paid",
     freeTierNote: "API usage billable হতে পারে; Free-only WorkDesk execution-এ ব্যবহার করা হয় না",
     workDeskEnabled: false,
+  },
+  {
+    id: "groq",
+    name: "Groq API",
+    description: "নিজের Groq API key দিয়ে GroqCloud মডেল ব্যবহার করুন",
+    docsUrl: "https://console.groq.com/docs",
+    freeTier: "account-dependent",
+    freeTierNote: "Groq Free tier-এর rate limit প্রযোজ্য; Developer tier ও অতিরিক্ত ব্যবহার billable হতে পারে। প্রতি paid request-এ আলাদা সম্মতি আবশ্যক। ১৮ বছরের কম বয়সীরা Groq Cloud Services ব্যবহার করতে পারবেন না।",
+    workDeskEnabled: true,
   },
 ];
 
@@ -198,7 +216,9 @@ function connectorEndpoint(provider: UserConnectorProvider) {
     case "openrouter": return "https://openrouter.ai/api/v1/key";
     case "gemini": return "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
     case "openai": return "https://api.openai.com/v1/models";
+    case "anthropic": return "https://api.anthropic.com/v1/models";
     case "xai": return "https://api.x.ai/v1/models";
+    case "groq": return "https://api.groq.com/openai/v1/models";
   }
 }
 
@@ -219,7 +239,9 @@ export async function verifyConnectorCredential(
       method: "GET",
       headers: provider === "gemini"
         ? { "x-goog-api-key": key, accept: "application/json" }
-        : { authorization: `Bearer ${key}`, accept: "application/json" },
+        : provider === "anthropic"
+          ? { "x-api-key": key, "anthropic-version": "2023-06-01", accept: "application/json" }
+          : { authorization: `Bearer ${key}`, accept: "application/json" },
       signal: controller.signal,
       redirect: "error",
       cache: "no-store",
@@ -289,7 +311,7 @@ export function isConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvid
 }
 
 export function isConnectorAllowedForWorkDesk(provider: UserConnectorProvider): boolean {
-  return provider === "openrouter" || provider === "gemini";
+  return provider === "openrouter" || provider === "gemini" || provider === "openai" || provider === "anthropic" || provider === "groq";
 }
 
 export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvider): void {
@@ -309,8 +331,10 @@ export function assertConnectorAllowedForWorkDesk(provider: UserConnectorProvide
 
 export async function connectUserConnector(
   userId: number,
-  input: { provider: UserConnectorProvider; apiKey: string },
+  input: { provider: UserConnectorProvider; apiKey: string; ageConfirmed?: boolean },
 ) {
+  // Groq Cloud Services require the account user to be 18+; collect an explicit attestation before API access.
+  if (input.provider === "groq" && input.ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
   // Enforce the product cost policy before credential verification or persistence.
   assertConnectorAllowedForWorkDesk(input.provider);
   // Fail before sending a credential to any provider if secure storage is unavailable.
@@ -332,35 +356,49 @@ export async function connectUserConnector(
   try { encrypted = encryptConnectorSecret({ apiKey }, encryptionKey, { userId, provider: input.provider }); }
   finally { encryptionKey.fill(0); }
   const hint = apiKey.slice(-4);
-  const persisted = await getSql()< { inserted: boolean }[]>`
-    insert into private.user_connector_credentials
-      (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
-       secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
-    values
-      (${userId}, ${input.provider}, ${encrypted.ciphertext}, ${encrypted.nonce},
-       ${encrypted.authTag}, ${encrypted.version ?? 1}, ${encrypted.keyId ?? "legacy"}, ${hint}, 'connected', now(), null, now())
-    on conflict (user_id, provider) do update set
-      secret_ciphertext = excluded.secret_ciphertext,
-      secret_nonce = excluded.secret_nonce,
-      secret_auth_tag = excluded.secret_auth_tag,
-      secret_version = excluded.secret_version,
-      secret_key_id = excluded.secret_key_id,
-      secret_hint = excluded.secret_hint,
-      status = 'connected',
-      last_tested_at = now(),
-      last_error_code = null,
-      updated_at = now()
-    returning (xmax = 0) as inserted
-  `;
-  await logConnectorAudit(userId, input.provider, persisted[0]?.inserted ? "add" : "rotate", {
-    keyVersion: encrypted.version ?? 1,
-    reason: persisted[0]?.inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
+  // Credential mutation and its audit event commit or roll back together.
+  // A missing audit row must never be indistinguishable from a successful key rotation.
+  await getSql().begin(async (tx) => {
+    const rows = await tx<{ inserted: boolean }[]>`
+      insert into private.user_connector_credentials
+        (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
+         secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
+      values
+        (${userId}, ${input.provider}, ${encrypted.ciphertext}, ${encrypted.nonce},
+         ${encrypted.authTag}, ${encrypted.version ?? 1}, ${encrypted.keyId ?? "legacy"}, ${hint}, 'connected', now(), null, now())
+      on conflict (user_id, provider) do update set
+        secret_ciphertext = excluded.secret_ciphertext,
+        secret_nonce = excluded.secret_nonce,
+        secret_auth_tag = excluded.secret_auth_tag,
+        secret_version = excluded.secret_version,
+        secret_key_id = excluded.secret_key_id,
+        secret_hint = excluded.secret_hint,
+        status = 'connected',
+        last_tested_at = now(),
+        last_error_code = null,
+        updated_at = now()
+      returning (xmax = 0) as inserted
+    `;
+    const inserted = rows[0]?.inserted === true;
+    await tx`
+      insert into private.user_connector_audit_log
+        (user_id, provider, action, metadata, created_at)
+      values (
+        ${userId}, ${input.provider}, ${inserted ? "add" : "rotate"},
+        ${JSON.stringify(sanitizeConnectorAuditMetadata({
+          keyVersion: encrypted.version ?? 1,
+          reason: inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
+        }))}::jsonb, now()
+      )
+    `;
+    return { inserted };
   });
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
 }
 
-export async function testUserConnector(userId: number, provider: UserConnectorProvider) {
-  // Legacy paid credentials may be disconnected, but never tested or used.
+export async function testUserConnector(userId: number, provider: UserConnectorProvider, ageConfirmed = false) {
+  if (provider === "groq" && ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
+  // Connector testing is metadata-only: it validates owner-owned keys without sending a generation request.
   assertConnectorAllowedForWorkDesk(provider);
   await consumeConnectorAttempt(userId);
   const rows = await getSql()<
@@ -408,13 +446,21 @@ export async function testUserConnector(userId: number, provider: UserConnectorP
 }
 
 export async function disconnectUserConnector(userId: number, provider: UserConnectorProvider) {
-  const result = await getSql()`
-    delete from private.user_connector_credentials
-    where user_id = ${userId} and provider = ${provider}
-    returning provider
-  `;
-  const disconnected = result.length > 0;
-  if (disconnected) await logConnectorAudit(userId, provider, "disconnect", {});
+  // Deletion and its audit event are atomic: no successful disconnect without a durable trail.
+  const disconnected = await getSql().begin(async (tx) => {
+    const result = await tx`
+      delete from private.user_connector_credentials
+      where user_id = ${userId} and provider = ${provider}
+      returning provider
+    `;
+    if (result.length === 0) return false;
+    await tx`
+      insert into private.user_connector_audit_log
+        (user_id, provider, action, metadata, created_at)
+      values (${userId}, ${provider}, 'disconnect', '{}'::jsonb, now())
+    `;
+    return true;
+  });
   return { provider, disconnected };
 }
 
@@ -454,32 +500,43 @@ export async function rotateUserConnectorCredentials(limit = 100) {
       let encrypted: ReturnType<typeof encryptConnectorSecret>;
       try { encrypted = encryptConnectorSecret(secret, newKey, owner); }
       finally { newKey.fill(0); }
-      const updated = await getSql()`
-        update private.user_connector_credentials
-        set secret_ciphertext = ${encrypted.ciphertext},
-            secret_nonce = ${encrypted.nonce},
-            secret_auth_tag = ${encrypted.authTag},
-            secret_version = 2,
-            secret_key_id = ${encrypted.keyId},
-            updated_at = now()
-        where id = ${row.id}::uuid and secret_ciphertext = ${row.secret_ciphertext}
-        returning id
-      `;
-      if (updated.length) {
-        rotated += 1;
-        await logConnectorAudit(row.user_id, row.provider, "rotate", { keyVersion: 2 });
-      } else {
-        skipped += 1;
-      }
+      // Compare-and-swap update and audit insert share one transaction.
+      // Concurrent rotations cannot overwrite a newer credential or leave an untracked re-encryption.
+      const didRotate = await getSql().begin(async (tx) => {
+        const updated = await tx`
+          update private.user_connector_credentials
+          set secret_ciphertext = ${encrypted.ciphertext},
+              secret_nonce = ${encrypted.nonce},
+              secret_auth_tag = ${encrypted.authTag},
+              secret_version = 2,
+              secret_key_id = ${encrypted.keyId},
+              updated_at = now()
+          where id = ${row.id}::uuid and secret_ciphertext = ${row.secret_ciphertext}
+          returning id
+        `;
+        if (updated.length === 0) return false;
+        await tx`
+          insert into private.user_connector_audit_log
+            (user_id, provider, action, metadata, created_at)
+          values (
+            ${row.user_id}, ${row.provider}, 'rotate',
+            ${JSON.stringify(sanitizeConnectorAuditMetadata({ keyVersion: 2, reason: "ENCRYPTION_KEY_ROTATED" }))}::jsonb,
+            now()
+          )
+        `;
+        return true;
+      });
+      if (didRotate) rotated += 1;
+      else skipped += 1;
     } catch {
       failed += 1;
     }
   }
   return { scanned: rows.length, rotated, skipped, failed, activeKeyId };
 }
-/** Returns an owner-scoped personal OpenRouter or Gemini credential; never a platform secret. */
-export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini"): Promise<string> {
-  if (provider !== "openrouter" && provider !== "gemini") {
+/** Returns an owner-scoped personal connector credential; never a platform secret. */
+export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq"): Promise<string> {
+  if (!["openrouter", "gemini", "openai", "anthropic", "groq"].includes(provider)) {
     throw Object.assign(new Error("connector_not_allowed_for_workdesk"), {
       code: "PAID_PROVIDER_BLOCKED",
     });

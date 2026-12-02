@@ -11,6 +11,7 @@ const MAX_BATCH_SIZE = 3;
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
+type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
 
 /** A replay is safe only when durable state proves no provider request was started. */
 export function canRetryWorkDeskTaskProviderOutcome(status: string | null | undefined): boolean {
@@ -28,7 +29,7 @@ export function canRetryWorkDeskTaskProviderOutcome(status: string | null | unde
  * an expired in-flight task; require an explicit owner retry instead.
  */
 export function resolveWorkDeskLeaseExpiryDisposition(input: {
-  requestedProvider?: "openrouter" | "gemini" | null;
+  requestedProvider?: WorkDeskProvider | null;
 }) {
   return {
     status: "failed" as const,
@@ -38,7 +39,7 @@ export function resolveWorkDeskLeaseExpiryDisposition(input: {
 }
 
 export function resolveWorkDeskFailureDisposition(input: {
-  requestedProvider?: "openrouter" | "gemini" | null;
+  requestedProvider?: WorkDeskProvider | null;
   providerCompletionReceived: boolean;
   providerChargeStatus?: WorkDeskChargeStatus;
   /** False only when failure happened before provider I/O was invoked. */
@@ -48,7 +49,7 @@ export function resolveWorkDeskFailureDisposition(input: {
   attemptCount: number;
   maxAttempts: number;
 }) {
-  // Both OpenRouter and Gemini explicit connectors are user-funded BYOK routes.
+  // Every explicitly selected connector is owner-funded BYOK; paid routes require persisted consent.
   // Preserve ambiguous transport outcomes supplied by the adapter as "unknown".
   const chargeStatus = input.providerChargeStatus
     ?? (input.requestedProvider
@@ -64,7 +65,7 @@ export function resolveWorkDeskFailureDisposition(input: {
   // was accepted; unknown outcomes are deliberately never replayed.
   const retry = !input.providerCompletionReceived
     && (input.providerRequestStarted === false || chargeStatus === "not_submitted")
-    && input.requestedProvider !== "gemini"
+    && !["gemini", "openai", "anthropic", "groq"].includes(input.requestedProvider ?? "")
     && !input.permanent
     && input.attemptCount < input.maxAttempts;
   return { chargeStatus, retry };
@@ -161,17 +162,18 @@ async function syncTaskMessages(db: NonNullable<Awaited<ReturnType<typeof getDb>
  * The daily cron remains a recovery backstop for abandoned queued work.
  */
 export async function createWorkDeskTextTask(input: {
-  userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: "openrouter" | "gemini"; providerConsent?: boolean; requestedModel?: string; conversationId?: string;
+  userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: WorkDeskProvider; providerConsent?: boolean; ageConfirmed?: boolean; requestedModel?: string; conversationId?: string;
 }) {
   const prompt = input.prompt.normalize("NFC").trim();
   const requestedModel = input.requestedModel?.trim() || null;
   if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
     throw Object.assign(new Error("prompt_out_of_bounds"), { code: "BAD_REQUEST" });
   }
-  if (input.provider === "gemini" && input.providerConsent !== true) {
-    throw Object.assign(new Error("gemini_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
+  if (input.provider === "groq" && input.ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
+  if (["gemini", "openai", "anthropic", "groq"].includes(input.provider ?? "") && input.providerConsent !== true) {
+    throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   }
-  if (requestedModel && input.provider === "gemini") {
+  if (requestedModel && input.provider && input.provider !== "openrouter") {
     throw Object.assign(new Error("model_selection_requires_openrouter"), { code: "MODEL_NOT_ALLOWED" });
   }
   if (requestedModel && !(await isOpenRouterFreeModelAllowed(requestedModel))) {
@@ -206,9 +208,9 @@ export async function createWorkDeskTextTask(input: {
 
   const inserted = await db.execute(sql`
     INSERT INTO private.workdesk_text_tasks
-      (user_id, conversation_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_charge_status, status, max_attempts)
+      (user_id, conversation_id, idempotency_key, language, prompt, requested_provider, requested_model, provider_consent_at, provider_age_confirmed_at, provider_charge_status, status, max_attempts)
     VALUES
-      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider === "gemini" ? new Date() : null}, ${input.provider ? "not_submitted" : "not_applicable"}, 'queued', 3)
+      (${input.userId}, ${conversationId}::uuid, ${input.idempotencyKey}, ${input.language}, ${prompt}, ${input.provider ?? null}, ${requestedModel}, ${input.provider && input.provider !== "openrouter" ? new Date() : null}, ${input.provider === "groq" && input.ageConfirmed === true ? new Date() : null}, ${input.provider ? "not_submitted" : "not_applicable"}, 'queued', 3)
     ON CONFLICT (user_id, idempotency_key) DO NOTHING
     RETURNING *
   `);
@@ -220,7 +222,7 @@ export async function createWorkDeskTextTask(input: {
       LIMIT 1
     `);
     row = (prior as unknown as any[])[0];
-    if (!row || row.conversation_id !== conversationId || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (row.requested_model ?? null) !== requestedModel || (input.provider === "gemini" && !row.provider_consent_at)) {
+    if (!row || row.conversation_id !== conversationId || row.prompt !== prompt || row.language !== input.language || (row.requested_provider ?? null) !== (input.provider ?? null) || (row.requested_model ?? null) !== requestedModel || (input.provider && input.provider !== "openrouter" && !row.provider_consent_at) || (input.provider === "groq" && !row.provider_age_confirmed_at)) {
       throw Object.assign(new Error("idempotency_conflict"), { code: "CONFLICT" });
     }
     // Idempotent retries also repair a transcript row if an earlier write was interrupted.
@@ -236,7 +238,7 @@ export async function createWorkDeskTextTask(input: {
     userId: input.userId,
     eventType: "created",
     attemptCount: 0,
-    detail: { language: input.language, requestedProvider: input.provider ?? "automatic", requestedModel, conversationId, billingConsent: input.provider === "gemini" },
+    detail: { language: input.language, requestedProvider: input.provider ?? "automatic", requestedModel, conversationId, billingConsent: Boolean(input.provider && input.provider !== "openrouter") },
   });
   // Return the durable task ID before provider I/O. The UI starts the worker
   // in a second authenticated request so the owner can cancel during execution.
@@ -316,7 +318,7 @@ export async function cancelWorkDeskTextTask(userId: number, taskId: string) {
   return getWorkDeskTextTask(userId, taskId);
 }
 
-export async function retryWorkDeskTextTask(userId: number, taskId: string, providerConsent = false) {
+export async function retryWorkDeskTextTask(userId: number, taskId: string, providerConsent = false, ageConfirmed = false) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const existing = await getWorkDeskTextTask(userId, taskId);
@@ -328,13 +330,15 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
       { code: "PROVIDER_OUTCOME_RECONCILIATION_REQUIRED" },
     );
   }
-  if (existing?.requestedProvider === "gemini" && providerConsent !== true) throw Object.assign(new Error("gemini_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
+  if (existing?.requestedProvider === "groq" && ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
+  if (existing?.requestedProvider && existing.requestedProvider !== "openrouter" && providerConsent !== true) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
   const rows = await db.execute(sql`
     UPDATE private.workdesk_text_tasks
     SET status = 'queued',
         attempt_count = 0,
         provider_charge_status = CASE WHEN requested_provider IS NOT NULL THEN 'not_submitted' ELSE provider_charge_status END,
-        provider_consent_at = CASE WHEN requested_provider = 'gemini' THEN now() ELSE provider_consent_at END,
+        provider_consent_at = CASE WHEN requested_provider IN ('gemini', 'openai', 'anthropic', 'groq') THEN now() ELSE provider_consent_at END,
+        provider_age_confirmed_at = CASE WHEN requested_provider = 'groq' THEN now() ELSE provider_age_confirmed_at END,
         next_retry_at = NULL,
         lease_token = NULL,
         lease_expires_at = NULL,
@@ -362,7 +366,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
     userId,
     eventType: "retry_scheduled",
     attemptCount: 0,
-    detail: { manual: true, billingConsent: existing?.requestedProvider === "gemini" },
+    detail: { manual: true, billingConsent: Boolean(existing?.requestedProvider && existing.requestedProvider !== "openrouter") },
   });
   // Return queued state first; the UI starts the retry separately so the owner
   // can cancel while provider I/O is in flight.
@@ -583,8 +587,9 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       // Resolve BYOK credentials before marking provider I/O as started. A missing,
       // revoked, or unreadable connector key is a local preflight failure and is
       // therefore safe to retry without risking a duplicate upstream charge.
-      const connectorApiKey = row.requested_provider === "openrouter" || row.requested_provider === "gemini"
-        ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider)
+      if (["gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "") && !row.provider_consent_at) throw Object.assign(new Error("paid_provider_billing_consent_required"), { code: "BILLING_CONSENT_REQUIRED" });
+      const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "")
+        ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider as WorkDeskProvider)
         : undefined;
       providerRequestStarted = true;
       const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
@@ -608,8 +613,11 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               signal,
             })
           : row.requested_provider === "gemini"
+            || row.requested_provider === "openai"
+            || row.requested_provider === "anthropic"
+            || row.requested_provider === "groq"
             ? runAIProvider({
-                provider: "gemini",
+                provider: row.requested_provider,
                 messages,
                 maxTokens: 1800,
                 requestIdentity: String(row.user_id),

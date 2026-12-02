@@ -13,6 +13,19 @@ describe("WorkDesk BYOK task idempotency", () => {
     expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
     expect(second.providerConsent).toBe(true);
   });
+
+  it.each(["openai", "anthropic", "groq"] as const)("requires a fresh idempotency identity when %s billing consent is withdrawn", provider => {
+    const first = resolveWorkDeskTaskSubmission(null, {
+      prompt: "Draft a report", language: "en", provider, providerConsent: true,
+    }, () => "paid-consent-request-0001");
+    const second = resolveWorkDeskTaskSubmission(first, {
+      prompt: "Draft a report", language: "en", provider, providerConsent: false,
+    }, () => "paid-consent-request-0002");
+    expect(first.providerConsent).toBe(true);
+    expect(second.providerConsent).toBeUndefined();
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
+
   it("creates a new idempotency key when the selected model changes", () => {
     const first = resolveWorkDeskTaskSubmission(null, {
       prompt: "Explain this", language: "en", requestedModel: "google/gemma-4-flash:free",
