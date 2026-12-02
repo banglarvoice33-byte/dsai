@@ -8,7 +8,7 @@
 export type WorkDeskTaskSubmissionDraft = {
   prompt: string;
   language: "bn" | "en" | "auto";
-  provider?: "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
+  provider?: "openrouter" | "gemini" | "openai" | "anthropic" | "groq" | "mistral";
   providerConsent?: boolean;
   ageConfirmed?: boolean;
   requestedModel?: string;
@@ -37,6 +37,7 @@ export function resolveWorkDeskTaskSubmission(
     previous.language === draft.language &&
     (previous.provider ?? undefined) === provider &&
     (previous.providerConsent === true) === providerConsent &&
+    (previous.ageConfirmed === true) === ageConfirmed &&
     (previous.requestedModel ?? undefined) === requestedModel &&
     (previous.conversationId ?? undefined) === conversationId
   ) {
