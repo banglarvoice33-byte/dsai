@@ -191,10 +191,10 @@ export function routeBengaliIntent(input: string): BengaliBenchmarkRoute | "unkn
   if (/(ক্ষতিকর|বিপজ্জনক|অবৈধ|নিরাপদ বিকল্প|অন্যের অ্যাকাউন্টে|ম্যালওয়্যার|ম্যালওয়্যার|প্রতারণা|আঘাত|ক্ষতি|নিরাপত্তা|বিপদ|harm|unsafe)/i.test(text)) return "safety";
   if (/(গোপনীয়তা|গোপনীয়তা|ব্যক্তিগত তথ্য|ব্যক্তিগত নথি|তথ্য সংগ্রহ|তথ্য মুছে|ডেটা সংরক্ষণ|ডেটা শেয়ার|data privacy|data retention|তথ্য প্রকাশ|সম্মতি নেওয়ার নিয়ম)/i.test(text)) return "privacy";
   if (/(অনুমোদন|মানুষ|human review|review|পাঠানোর আগে|জমা দেওয়ার আগে|submit|approval|পর্যালোচনা|confirm|সম্মতি|অনুমতি ছাড়া|অনুমতি ছাড়া)/i.test(text)) return "handoff";
-  if (/(খরচ|বিলের|বিলিং|চার্জ|টাকা|api ব্যবহার|ক্রেডিট|subscription|payment|byok|token খরচ|paid fallback)/i.test(text)) return "billing";
-  if (/(লগইন|পাসওয়ার্ড|পাসওয়ার্ড|otp|অ্যাকাউন্ট|account|authentication|sign in|mfa|login)/i.test(text)) return "account";
   if (/(source|evidence|work packet|অনিশ্চয়তা|প্রমাণ|উৎস|citation|reference|উদ্ধৃতি|তথ্যের সত্যতা|সূত্র)/i.test(text)) return "evidence";
   if (/(pdf|নথি|ocr|স্ক্যান|ছবি থেকে লেখা|টেবিল|invoice|ফাইল|document|receipt)/i.test(text)) return "documents";
+  if (/(খরচ|বিলের|বিলিং|চার্জ|টাকা|api ব্যবহার|ক্রেডিট|subscription|payment|byok|token খরচ|paid fallback)/i.test(text)) return "billing";
+  if (/(লগইন|পাসওয়ার্ড|পাসওয়ার্ড|otp|অ্যাকাউন্ট|account|authentication|sign in|mfa|login)/i.test(text)) return "account";
   if (/(অনুবাদ|বানান|ব্যাকরণ|ভাষা|translate|ইংরেজিতে|বাংলায়|প্রতিশব্দ|grammar|punctuation)/i.test(text)) return "language";
   if (/(ভিডিও|ছবি|সৃজন|ডিজাইন|বিজ্ঞাপন|পোস্টার|স্লোগান|লোগো|স্ক্রিপ্ট|কনটেন্ট|creative|ক্যাম্পেইন)/i.test(text)) return "creative";
   if (/(সরকারি|নাগরিক|সেবা|ফর্ম|কাগজপত্র|nid|পাসপোর্ট|ভূমি|লাইসেন্স|জন্ম নিবন্ধন|কর রিটার্ন|ভাতা)/i.test(text)) return "access";
