@@ -270,7 +270,7 @@ describe("AI provider status exposure contract", () => {
     const providerSource = readFileSync(new URL("./aiProviders.ts", import.meta.url), "utf8");
     expect(routerSource).toContain("providerStatus: protectedProcedure.query(() => getAIProviderStatus())");
     expect(providerSource).toContain("configured,");
-    expect(providerSource).toContain("enabled: process.env.AI_PROVIDERS_ENABLED");
+    expect(providerSource).toContain('enabled: provider !== "mistral" && process.env.AI_PROVIDERS_ENABLED');
     expect(providerSource).not.toContain("decrypted_secret: key");
   });
 });
