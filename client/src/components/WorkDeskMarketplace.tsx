@@ -80,7 +80,7 @@ export default function WorkDeskMarketplace({
     { id: "openai", name: "OpenAI API", detail: "নিজস্ব OpenAI API সংযোগ", note: "ChatGPT subscription ও API billing আলাদা; API usage আপনার OpenAI account-এ billable হতে পারে।", icon: Bot },
     { id: "anthropic", name: "Anthropic Claude API", detail: "নিজস্ব Claude API সংযোগ", note: "API usage আপনার Anthropic Console account-এ billable হতে পারে; credit ও invoice শর্ত সেখানে দেখুন।", icon: Bot },
     { id: "groq", name: "Groq API", detail: "GroqCloud-এর নিজস্ব API সংযোগ", note: "Free tier-এ rate limit আছে; Developer tier ও অতিরিক্ত usage billable হতে পারে। Groq Cloud Services ব্যবহারকারীর বয়স কমপক্ষে ১৮ বছর হতে হবে।", icon: Zap },
-    { id: "mistral", name: "Mistral AI API", detail: "নিজস্ব Mistral Studio API সংযোগ", note: "Mistral Free mode-এ API usage নেই; API call-এর জন্য API-সক্ষম plan বা prepaid credit/pay-as-you-go লাগতে পারে। Usage ও spending limit আপনার Mistral Organization-এ নিয়ন্ত্রণ করুন। API prompt ও output সাধারণত ৩০ দিন abuse monitoring-এর জন্য রাখা হয়, যদি Zero Data Retention সক্রিয় না থাকে।", icon: Bot },
+    { id: "mistral", name: "Mistral AI API", detail: "নিজস্ব Mistral Studio API সংযোগ", note: "Mistral Free mode-এ API usage নেই; API call-এর জন্য API-সক্ষম plan বা prepaid credit/pay-as-you-go লাগতে পারে। Usage ও spending limit আপনার Mistral Organization-এ নিয়ন্ত্রণ করুন। API prompt ও output সাধারণত ৩০ দিন abuse monitoring-এর জন্য রাখা হয়। Chat Completions-এ ZDR থাকলেও তা আলাদা অনুমোদনসাপেক্ষ; training opt-out-ও আলাদা করে Mistral Admin Privacy-তে বন্ধ করতে হয়।", icon: Bot },
   ] as const;
 
   const tabs: Array<{ id: MarketplaceTab; label: string; count: number; icon: typeof Bot }> = [
