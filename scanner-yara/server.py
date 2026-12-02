@@ -116,16 +116,9 @@ class Handler(BaseHTTPRequestHandler):
         if path not in {"/healthz", "/readyz"}:
             self.send_json(404, {"error": "not_found"})
             return
-        self.send_json(200, {
-            "status": "ok",
-            "ready": True,
-            "engine": "yara",
-            "scannerVersion": SCANNER_VERSION,
-            "yaraVersion": yara.__version__,
-            "rulesVersion": MANIFEST["signatureBaseCommit"],
-            "rulesCount": MANIFEST["compiledRuleCount"],
-            "apiKeyConfigured": True,
-        })
+        # Public health endpoints expose only readiness, never scanner configuration,
+        # rule inventory, versions, or authentication configuration.
+        self.send_json(200, {"status": "ok", "ready": True})
 
     def do_POST(self) -> None:
         if urlsplit(self.path).path != "/scan":
