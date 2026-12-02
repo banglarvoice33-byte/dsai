@@ -1,23 +1,31 @@
-name: Deploy Supabase Migrations
+name: Supabase Migration Verification (manual only)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/migrations/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - name: Link and Push to Supabase
+      - uses: actions/checkout@v4
+      - name: Check migration filenames
+        shell: bash
         run: |
-          supabase link --project-ref wleytsrflhboyev
-          supabase db push
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/migrations/*.sql)
+          if (( ${#files[@]} == 0 )); then
+            echo "No Supabase migration files found."
+            exit 1
+          fi
+          printf 'Found %s migration source files. No database changes were made.\n' "${#files[@]}"
+          for file in "${files[@]}"; do
+            name=${file##*/}
+            if [[ ! "$name" =~ ^[0-9]{14}_[a-z0-9_]+\.sql$ ]]; then
+              echo "Invalid migration filename: $name"
+              exit 1
+            fi
+          done
