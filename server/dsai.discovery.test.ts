@@ -179,7 +179,7 @@ describe("DSAI discovery layer", () => {
     expect(sitemap).not.toContain("https://dsai-hub.vercel.app/ai-hub");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/safety");
     expect(robots).toContain("Disallow: /ai-hub");
-    expect(robots).toContain("User-agent: OAI-SearchBot\\nAllow: /\\nDisallow: /ai-hub");
+    expect(robots).toContain("User-agent: OAI-SearchBot\nAllow: /\nDisallow: /ai-hub");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/try-first");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/capabilities");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/governance");
