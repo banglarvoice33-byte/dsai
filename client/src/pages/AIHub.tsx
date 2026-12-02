@@ -65,7 +65,7 @@ export default function AIHub() {
           </div>
         </div>
         <div className="mt-4 grid gap-2 border-t border-[#edf1ed] pt-3 text-xs leading-5 text-[#607166] sm:grid-cols-3">
-          <p><strong className="text-[#314b3a]">OpenAI API:</strong> API key ও আলাদা usage billing প্রয়োজন; বর্তমান Free-only Work Desk policy-তে সংযোগ এখনো চালু নয়।</p>
+          <p><strong className="text-[#314b3a]">OpenAI API:</strong> নিজস্ব API সংযোগ ও আলাদা ব্যবহার-বিলিং প্রয়োজন; বর্তমান Free-only Work Desk policy-তে সংযোগ এখনো চালু নয়।</p>
           <p><strong className="text-[#314b3a]">ChatGPT:</strong> chatgpt.com-এ নিজের ChatGPT account দিয়ে সরাসরি ব্যবহার করুন; DSAI-তে ChatGPT login সংযুক্ত হয় না।</p>
           <p><strong className="text-[#314b3a]">চালু BYOK:</strong> OpenRouter এবং Gemini সংযোগের বর্তমান availability ও খরচের শর্ত Work Desk-এ দেখুন।</p>
         </div>
