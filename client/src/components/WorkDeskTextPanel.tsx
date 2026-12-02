@@ -124,6 +124,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [selectedModel, setSelectedModel] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [usagePeriodDays, setUsagePeriodDays] = useState<7 | 30 | 90 | null>(30);
+  const [showUsageDashboard, setShowUsageDashboard] = useState(false);
   const [providerBillingConsent, setProviderBillingConsent] = useState(false);
   const [showFiles, setShowFiles] = useState(initialShowFiles);
   const [documentExtractionPending, setDocumentExtractionPending] = useState(false);
@@ -607,7 +608,18 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       </header>
 
       {usage.data && (
-        <section className="order-1 grid gap-3 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="বাস্তব AI ব্যবহার সারাংশ">
+        <>
+<div className="order-1 flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowUsageDashboard(value => !value)}
+          >
+            {showUsageDashboard ? "AI ব্যবহার লুকান" : "AI ব্যবহার দেখুন"}
+          </Button>
+        </div>
+        <section className="order-1 grid gap-3 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="বাস্তব AI ব্যবহার সারাংশ" hidden={!showUsageDashboard}>
           <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-[#263c30]">AI ব্যবহার / Usage dashboard</h2>
@@ -668,6 +680,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             </details>
           )}
         </section>
+        </>
       )}
       {usage.isError && <p className="order-1 text-xs text-[#839087]" role="status">ব্যবহারের হিসাব এখন পাওয়া যাচ্ছে না।</p>}
 
@@ -782,7 +795,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       )}
 
       {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || !conversationMessageItems.length || isEditingResult) && (
-        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite">
+        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite" hidden={!(selectedTaskId || tasks.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)))}>
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <span className="text-sm font-semibold text-[#344b3c]">আপনার কাজের ফলাফল</span>
             <span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[activeTask.status] ?? statusTone.cancelled)}>{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</span>
