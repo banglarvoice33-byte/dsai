@@ -94,6 +94,7 @@ describe("DSAI discovery layer", () => {
     expect(app).toContain('"/about": {');
     expect(app).toContain('"/contact": {');
     expect(app).not.toContain('"/ai-hub": {');
+    expect(accessOf("/ai-hub")).toBe("member");
     expect(app).toContain('"/platform": {');
     expect(app).toContain('"/privacy": {');
     expect(app).toContain('"/terms": {');
