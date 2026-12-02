@@ -334,7 +334,7 @@ export async function connectUserConnector(
   const hint = apiKey.slice(-4);
   // Credential mutation and its audit event commit or roll back together.
   // A missing audit row must never be indistinguishable from a successful key rotation.
-  const persisted = await getSql().begin(async (tx) => {
+  await getSql().begin(async (tx) => {
     const rows = await tx<{ inserted: boolean }[]>`
       insert into private.user_connector_credentials
         (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
