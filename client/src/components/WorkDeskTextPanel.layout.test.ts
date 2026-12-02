@@ -120,6 +120,7 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady");
     expect(panel).toContain("selectedProvider === \"openai\" ? personalOpenAIReady : selectedProvider === \"anthropic\" ? personalAnthropicReady");
     expect(panel).toContain('selectedProvider === "mistral" ? personalMistralReady');
+    expect(panel).toContain('if (next !== "auto" && next !== "openrouter") setSelectedModel("");');
     expect(panel).toContain("Mistral Free mode-এ API request চালানো যায় না");
     expect(panel).toContain('{canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter API key প্রয়োজন</option>}');
     expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
