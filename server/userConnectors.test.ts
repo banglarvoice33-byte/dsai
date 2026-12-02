@@ -15,7 +15,7 @@ import {
 
 const testKey = Buffer.alloc(32, 7);
 const byokMigration = readFileSync(new URL("../supabase/migrations/20261202003000_dsai_openai_anthropic_byok.sql", import.meta.url), "utf8");
-const mistralMigration = readFileSync(new URL("../supabase/migrations/20261202010000_dsai_mistral_byok.sql", import.meta.url), "utf8");
+const mistralMigration = readFileSync(new URL("../supabase/migrations/20261202020000_dsai_mistral_byok.sql", import.meta.url), "utf8");
 
 describe("user connector security", () => {
   it("whitelists connector audit metadata and drops credential-like fields", () => {
