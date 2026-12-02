@@ -623,6 +623,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           variant="outline"
           size="sm"
           onClick={() => {
+            void usage.refetch();
             setShowUsageDashboard(true);
             requestAnimationFrame(() => {
               document.getElementById("workdesk-usage")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -631,7 +632,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         >
           ব্যবহার
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowFiles(true)}>
+        <Button type="button" variant="outline" size="sm" onClick={() => {
+            setShowFiles(true);
+            requestAnimationFrame(() => {
+              document.getElementById("workdesk-tools")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }}>
           সংযোগ
         </Button>
       </nav>
@@ -715,7 +721,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
         </>
       )}
-      {usage.isError && <p className="order-1 text-xs text-[#839087]" role="status">ব্যবহারের হিসাব এখন পাওয়া যাচ্ছে না।</p>}
+      {usage.isError && <div className="order-1 flex items-center gap-2 text-xs text-[#839087]" role="status">
+            <span>ব্যবহারের হিসাব এখন পাওয়া যাচ্ছে না।</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => void usage.refetch()} disabled={usage.isFetching}>
+              আবার চেষ্টা
+            </Button>
+          </div>}
 
       {!activeTask && !composerFocused && (
         <section className="order-1 flex min-h-[22vh] flex-col items-center justify-center px-6 py-8 text-center md:hidden" aria-label="কাজ শুরু করার পরিচিতি">
@@ -994,12 +1005,18 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         <a href="/ai-hub" className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]">
           <Lightbulb size={22} /> <span className="text-[10px]">Explore</span>
         </a>
-        <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]">
+        <button type="button" onClick={() => {
+            setShowFiles(true);
+            requestAnimationFrame(() => {
+              document.getElementById("workdesk-tools")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          }} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#8e8e93]">
           <Grid2X2 size={22} /> <span className="text-[10px]">Tools</span>
         </button>
         <button
           type="button"
           onClick={() => {
+            void usage.refetch();
             setShowUsageDashboard(true);
             requestAnimationFrame(() => {
               document.getElementById("workdesk-usage")?.scrollIntoView({ behavior: "smooth", block: "start" });
