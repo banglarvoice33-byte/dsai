@@ -31,7 +31,8 @@ for (const url of urls) {
     errors.push("private/member route included in sitemap: " + url);
   }
 }
-if (!robots.split(/\r?\n/).includes("Disallow: /ai-hub")) errors.push("robots.txt does not disallow member AI Hub route");
+if (!robots.split(/\r?\n/).includes("Disallow: /ai-hub")) errors.push("robots.txt does not disallow member AI Hub route for general crawlers");
+if (!robots.includes("User-agent: OAI-SearchBot\nAllow: /\nDisallow: /ai-hub")) errors.push("robots.txt does not disallow member AI Hub route for OAI-SearchBot");
 
 if (errors.length) {
   console.error("SITEMAP_CHECK=FAIL");
