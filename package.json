@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "NODE_ENV=development tsx watch server/_core/index.ts",
-    "build": "pnpm run check && pnpm run check:contact && pnpm run check:a11y && vite build && esbuild server/_core/vercelApp.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=server/_core/vercelApp.bundle.mjs",
+    "build": "pnpm run check && pnpm run check:contact && pnpm run check:a11y && pnpm run check:sitemap && vite build && esbuild server/_core/vercelApp.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=server/_core/vercelApp.bundle.mjs",
     "start": "NODE_ENV=production node dist/index.js",
     "check": "tsc --noEmit",
     "format": "prettier --write .",
@@ -19,7 +19,8 @@
     "security:licenses": "pnpm dlx @lizenz/checker@0.0.2 --production --json --out artifacts/licenses.json --unknown",
     "connectors:rotate-keys": "tsx scripts/rotate-user-connectors.ts",
     "test:speech": "node --test tests/bn-speech.node.test.mjs",
-    "check:contact": "node scripts/check-contact-email.mjs"
+    "check:contact": "node scripts/check-contact-email.mjs",
+    "check:sitemap": "node scripts/check-sitemap.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1173.0",
