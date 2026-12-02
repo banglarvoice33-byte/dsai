@@ -9,9 +9,8 @@ curl --fail --silent --show-error "$SCANNER_URL/readyz" > "$tmp/health.json"
 python - "$tmp/health.json" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
-assert p["ready"] is True and p["engine"] == "yara" and p["scannerVersion"] == "dsai-yara/1"
-assert p["rulesCount"] >= 100
-print("PASS: YARA readiness and compiled rule manifest")
+assert p == {"status": "ok", "ready": True}
+print("PASS: minimal public readiness response without configuration disclosure")
 PY
 
 printf '%s' 'ordinary DSAI benign test content' > "$tmp/clean.bin"
