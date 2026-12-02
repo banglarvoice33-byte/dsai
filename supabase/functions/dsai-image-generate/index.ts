@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   assertFreeImageModelAvailable,
   assertZeroCostUsage,
+  isVerifiedImageMember,
 } from "./imagePolicy.ts";
 import {
   toPublicImageError,
@@ -126,17 +127,16 @@ Deno.serve(async (req) => {
   const admin = createClient<any>(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
   if (authError || !authData.user) return reply(401, { error: "invalid_or_expired_session" });
-  const isAnonymous = authData.user.is_anonymous === true;
-  if (!isAnonymous && (!authData.user.email || !authData.user.email_confirmed_at)) {
-    return reply(403, { error: "verified_email_required" });
+  if (!isVerifiedImageMember(authData.user)) {
+    return reply(403, { error: "verified_member_required" });
   }
   let payload: Record<string, unknown>;
   try { payload = await req.json(); } catch { return reply(400, { error: "invalid_json" }); }
   const authUser = authData.user;
   const identity = {
     openId: "supabase:" + authUser.id, email: authUser.email ?? null,
-    name: (authUser.user_metadata?.full_name as string | undefined) ?? (authUser.email?.split("@")[0] ?? "DSAI Guest"),
-    loginMethod: isAnonymous ? "supabase-anonymous" : "supabase", lastSignedIn: new Date().toISOString(),
+    name: (authUser.user_metadata?.full_name as string | undefined) ?? authUser.email!.split("@")[0],
+    loginMethod: "supabase", lastSignedIn: new Date().toISOString(),
   };
   const { data: appUser, error: userError } = await admin.from("users").upsert(identity, { onConflict: "openId" }).select("id").single();
   if (userError || !appUser) return reply(500, { error: "user_profile_unavailable" });
