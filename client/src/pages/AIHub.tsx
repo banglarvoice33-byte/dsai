@@ -2,11 +2,25 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { ArrowUpRight, Bot, Code2, FileSearch, Globe, Image, Languages, Mic, Music, Search, Video, Workflow, X } from "lucide-react";
 import { buildProviderReferralUrl, DSAI_AI_HUB_CATEGORIES, type AIHubCategoryId } from "@shared/aiHubPublicCatalog";
-import { AI_HUB_CONNECTOR_SETUP_IDS } from "@shared/aiHubCapabilities";
+import { AI_HUB_CONNECTOR_SETUP_IDS, getAIHubByokConnectorProvider, getAIHubDirectoryStatus } from "@shared/aiHubCapabilities";
 import { filterAIHubCategories } from "@shared/aiHubSearch";
 
 const icons = [Bot, Bot, Image, Video, Mic, Music, Globe, Globe, Code2, Search, Workflow, FileSearch, Languages, FileSearch];
 const connectorIds = new Set<string>(AI_HUB_CONNECTOR_SETUP_IDS);
+const featuredProviderOrder = ["chatgpt", "openai-platform"] as const;
+const featuredProviders = featuredProviderOrder.flatMap(id => DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")?.providers.filter(provider => provider.id === id) ?? []);
+const isProviderByokAvailable = (providerId: string) => connectorIds.has(providerId) && Boolean(getAIHubByokConnectorProvider(providerId));
+const getProviderStatusLabel = (providerId: string) => {
+  const status = getAIHubDirectoryStatus(providerId);
+  return status === "byok" ? "BYOK সংযোগযোগ্য" : status === "direct-use" ? "সরাসরি ব্যবহার" : "Directory";
+};
+const directoryStatusCounts = DSAI_AI_HUB_CATEGORIES.flatMap(category => category.providers).reduce(
+  (counts, provider) => {
+    counts[getAIHubDirectoryStatus(provider.id)] += 1;
+    return counts;
+  },
+  { byok: 0, "direct-use": 0, directory: 0 } as Record<"byok" | "direct-use" | "directory", number>,
+);
 
 export default function AIHub() {
   const [selected, setSelected] = useState<AIHubCategoryId | "all">(() => {
@@ -52,6 +66,30 @@ export default function AIHub() {
     </header>
 
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
+      <section className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 sm:p-5" aria-labelledby="featured-ai-heading">
+        <div className="mb-3">
+          <h1 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">বাংলা ব্যবহারকারীদের জন্য স্থায়ী অগ্রাধিকার</h1>
+          <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT প্রথম, OpenAI API দ্বিতীয়। নিচে ১৪টি বিভাগে সব ১৪০টি AI সেবা রাখা হয়েছে; অন্য সেবাগুলো সক্ষমতা অনুযায়ী শ্রেণিবদ্ধ।</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {featuredProviders.map((provider, index) => {
+            const connected = isProviderByokAvailable(provider.id);
+            const referralUrl = buildProviderReferralUrl(provider);
+            return <article key={provider.id} className="rounded-xl border border-[#e5ece6] bg-[#fbfdfb] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#176b4b]">{`${(index + 1).toLocaleString("bn-BD")} নম্বর অবস্থান`}</span>
+                <span className={"rounded-full px-2 py-1 text-[10px] font-semibold " + (connected ? "bg-[#e5f4ea] text-[#236b42]" : "bg-[#f1f3f1] text-[#5e6e63]")}>{getProviderStatusLabel(provider.id)}</span>
+              </div>
+              <h2 className="mt-1 text-sm font-semibold text-[#263c30]">{provider.name}</h2>
+              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT অ্যাপ সরাসরি ব্যবহার করুন; এটি OpenAI-এর আলাদা developer service থেকে ভিন্ন।" : provider.id === "openai-platform" ? "OpenAI developer service আলাদা সংযোগ; provider-এর নিজস্ব billing প্রযোজ্য।" : `নিজস্ব ${provider.name} সংযোগ দিয়ে DSAI Work Desk-এ ব্যবহার করুন; provider billing আলাদা।`}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : index === 1 ? "OpenAI Platform খুলুন" : "অফিসিয়াল সাইট খুলুন"} <ArrowUpRight size={12} /></a>}
+                {index > 0 && connected && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজস্ব সংযোগ সেটআপ <ArrowUpRight size={12} /></Link>}
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
       <section aria-labelledby="ai-connections-title" className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -93,7 +131,11 @@ export default function AIHub() {
           })}
         </div>
       </section>
-      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>DSAI-তে চালু:</strong> নিজের সংযোগের চাবি Work Desk-এ যোগ করুন—নিজস্ব Gemini সংযোগের চাবি বা নিজস্ব OpenRouter সংযোগের চাবি। Gemini ব্যবহারের আগে সম্ভাব্য খরচে সম্মতি আবশ্যক। <strong>শুধু তালিকায়:</strong> সংশ্লিষ্ট প্রতিষ্ঠানের অফিসিয়াল সাইটে ব্যবহার করুন।</p>
+      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>শুধু তালিকায়:</strong> কোনো সেবা এখানে তালিকাভুক্ত থাকলেই DSAI-এর ভেতরে সংযুক্ত বা চালু—এমন নয়। <strong>DSAI-তে চালু:</strong> কেবল BYOK সংযোগযোগ্য সেবাগুলো যাচাইকৃত নিজস্ব সংযোগে Work Desk-এ ব্যবহার করা যায়; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> developer tools, অবকাঠামো ও অন্যান্য platform-এর অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>      <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪০টি সেবার শ্রেণিবিন্যাস">
+        <span className="rounded-full bg-[#e5f4ea] px-2.5 py-1">BYOK {directoryStatusCounts.byok.toLocaleString("bn-BD")}</span>
+        <span className="rounded-full bg-[#edf3ee] px-2.5 py-1">Direct Use {directoryStatusCounts["direct-use"].toLocaleString("bn-BD")}</span>
+        <span className="rounded-full bg-[#f1f3f1] px-2.5 py-1">Directory {directoryStatusCounts.directory.toLocaleString("bn-BD")}</span>
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5e6e63]" aria-live="polite">
         <p><strong className="font-semibold text-[#314b3a]">{visibleCount.toLocaleString("bn-BD")}</strong>টি সেবা পাওয়া গেছে</p>
@@ -118,12 +160,12 @@ export default function AIHub() {
             </div>
             <div className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3">
               {category.providers.map(provider => {
-                const active = connectorIds.has(provider.id);
+                const active = isProviderByokAvailable(provider.id);
                 const referralUrl = buildProviderReferralUrl(provider);
                 return <article key={provider.id} className="flex min-w-0 flex-col rounded-xl border border-[#e7ece7] bg-[#fcfdfc] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="min-w-0 text-sm font-semibold leading-5 text-[#2a4033]">{provider.name}</h3>
-                    <span className={"shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold " + (active ? "bg-[#e5f4ea] text-[#236b42]" : "bg-[#f1f3f1] text-[#5e6e63]")}>{active ? "DSAI-তে চালু" : "শুধু তালিকায়"}</span>
+                    <span className={"shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold " + (active ? "bg-[#e5f4ea] text-[#236b42]" : "bg-[#f1f3f1] text-[#5e6e63]")}>{getProviderStatusLabel(provider.id)}</span>
                   </div>
                   <p className="mt-1 flex-1 text-xs leading-5 text-[#5d6d62]">{provider.purpose}</p>
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-[#edf1ed] pt-2">

@@ -66,8 +66,8 @@ export const appRouter = router({
   }),
   aiProviders: router({
     status: adminProcedure.query(() => getAIProviderStatus()),
-    test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
-    benchmark: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "openai", "gemini", "cloudflare"]) })).mutation(({ input }) => runBengaliProviderSmokeBenchmark(input.provider)),
+    test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
+    benchmark: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "gemini", "cloudflare"]) })).mutation(({ input }) => runBengaliProviderSmokeBenchmark(input.provider)),
   }),
   userConnectors: router({
     list: protectedProcedure.query(({ ctx }) => listUserConnectors(ctx.user.id)),
@@ -75,12 +75,14 @@ export const appRouter = router({
       .input(z.object({
         provider: z.enum(USER_CONNECTOR_PROVIDERS),
         apiKey: z.string().trim().min(12).max(4096),
+        ageConfirmed: z.boolean().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         try {
           return await connectUserConnector(ctx.user.id, input);
         } catch (error) {
           const code = (error as { code?: string }).code;
+          if (code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
           if (code === "PAID_PROVIDER_BLOCKED") {
             throw new TRPCError({ code: "FORBIDDEN", message: "এই API connector DSAI-এর Free-only নীতিতে অনুমোদিত নয়।" });
           }
@@ -97,10 +99,11 @@ export const appRouter = router({
         }
       }),
     test: protectedProcedure
-      .input(z.object({ provider: z.enum(USER_CONNECTOR_PROVIDERS) }))
+      .input(z.object({ provider: z.enum(USER_CONNECTOR_PROVIDERS), ageConfirmed: z.boolean().optional() }))
       .mutation(async ({ ctx, input }) => {
-        try { return await testUserConnector(ctx.user.id, input.provider); }
+        try { return await testUserConnector(ctx.user.id, input.provider, input.ageConfirmed === true); }
         catch (error) {
+          if ((error as { code?: string }).code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
           if ((error as { code?: string }).code === "PAID_PROVIDER_BLOCKED") {
             throw new TRPCError({ code: "FORBIDDEN", message: "এই API connector DSAI-এর Free-only নীতিতে অনুমোদিত নয়।" });
           }
@@ -428,11 +431,12 @@ export const appRouter = router({
         return { success: true as const };
       }),
     createTextTask: protectedProcedure
-      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini"]).optional(), providerConsent: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider === "gemini" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Gemini provider billing consent is required." }); if (input.provider === "gemini" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
+      .input(z.object({ prompt: z.string().trim().min(3).max(12000), idempotencyKey: z.string().trim().min(16).max(128), language: z.enum(["bn", "en", "auto"]).default("bn"), provider: z.enum(["openrouter", "gemini", "openai", "anthropic", "groq"]).optional(), providerConsent: z.boolean().optional(), ageConfirmed: z.boolean().optional(), requestedModel: z.string().trim().min(1).max(160).optional(), conversationId: z.string().uuid().optional() }).superRefine((input, context) => { if (input.provider && input.provider !== "openrouter" && input.providerConsent !== true) context.addIssue({ code: "custom", path: ["providerConsent"], message: "Explicit paid provider billing consent is required." }); if (input.provider === "groq" && input.ageConfirmed !== true) context.addIssue({ code: "custom", path: ["ageConfirmed"], message: "Groq requires an explicit 18+ attestation." }); if (input.provider && input.provider !== "openrouter" && input.requestedModel) context.addIssue({ code: "custom", path: ["requestedModel"], message: "Model selection is available only for OpenRouter Free models." }); }))
       .mutation(async ({ ctx, input }) => {
         try { return await createWorkDeskTextTask({ ...input, userId: ctx.user.id }); }
         catch (error) {
           const code = (error as { code?: string }).code;
+          if (code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
           if (code === "CONFLICT") throw new TRPCError({ code: "CONFLICT", message: "এই request key আগে ভিন্ন লেখার জন্য ব্যবহৃত হয়েছে।" });
           if (code === "BAD_REQUEST") throw new TRPCError({ code: "BAD_REQUEST", message: "লেখাটি ৩ থেকে ১২,০০০ অক্ষরের মধ্যে দিন।" });
           if (code === "MODEL_NOT_ALLOWED") throw new TRPCError({ code: "BAD_REQUEST", message: "নির্বাচিত মডেলটি যাচাইকৃত OpenRouter Free তালিকায় নেই। তালিকা থেকে আবার নির্বাচন করুন।" });
@@ -461,13 +465,14 @@ export const appRouter = router({
           throw error;
         }
       }),
-    retryTextTask: protectedProcedure.input(z.object({ taskId: z.string().uuid(), providerConsent: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
+    retryTextTask: protectedProcedure.input(z.object({ taskId: z.string().uuid(), providerConsent: z.boolean().optional(), ageConfirmed: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
       try {
-        const task = await retryWorkDeskTextTask(ctx.user.id, input.taskId, input.providerConsent === true);
+        const task = await retryWorkDeskTextTask(ctx.user.id, input.taskId, input.providerConsent === true, input.ageConfirmed === true);
         if (!task) throw new TRPCError({ code: "NOT_FOUND", message: "কাজটি পাওয়া যায়নি।" });
         return task;
       } catch (error) {
-        if ((error as { code?: string }).code === "BILLING_CONSENT_REQUIRED") throw new TRPCError({ code: "BAD_REQUEST", message: "Gemini পুনরায় চালাতে আপনার provider billing consent প্রয়োজন।" });
+        if ((error as { code?: string }).code === "AGE_CONFIRMATION_REQUIRED") throw new TRPCError({ code: "FORBIDDEN", message: "Groq API ব্যবহার করতে হলে আপনাকে ১৮ বছর বা তার বেশি বয়সী হতে হবে।" });
+        if ((error as { code?: string }).code === "BILLING_CONSENT_REQUIRED") throw new TRPCError({ code: "BAD_REQUEST", message: "Paid provider পুনরায় চালাতে স্পষ্ট billing consent প্রয়োজন।" });
         throw error;
       }
     }),
