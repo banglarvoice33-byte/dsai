@@ -97,6 +97,8 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).toContain('id: "openai"');
     expect(component).toContain('id: "anthropic"');
     expect(component).toContain('id: "groq"');
+    expect(component).toContain('id: "mistral"');
+    expect(component).toContain("Mistral Free mode-এ API usage নেই");
     expect(component).toContain("ageConfirmed: groqAgeConfirmed");
     expect(component).toContain("আমার বয়স কমপক্ষে ১৮ বছর");
     expect(component).toContain("যাচাই করে সংযোগ দিন");
