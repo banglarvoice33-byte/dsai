@@ -10,7 +10,7 @@ import { governmentServices, type GovernmentService, type GovernmentServiceCateg
 
 type MarketplaceTab = "government" | "skills" | "connectors";
 type Skill = { id: string; title: string; category: string; description: string; prompt: string };
-type UserConnectorId = "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
+type UserConnectorId = "openrouter" | "gemini" | "openai" | "anthropic" | "groq" | "mistral";
 
 const skills: Skill[] = [
   { id: "bn-research", title: "বাংলা গবেষণা সহকারী", category: "গবেষণা", description: "একাধিক উৎস, দাবি, প্রমাণ ও অনিশ্চয়তা আলাদা করে গবেষণা সাজান", prompt: "আপনি একজন সতর্ক বাংলা গবেষণা সহকারী। আমার দেওয়া বিষয়টি বিশ্লেষণ করুন। তথ্য, অনুমান ও মতামত আলাদা রাখুন; যাচাইযোগ্য দাবির জন্য প্রাথমিক/সরকারি উৎসকে অগ্রাধিকার দিন; উৎস না থাকলে বানিয়ে দেবেন না। শেষে সংক্ষিপ্ত সারাংশ, মূল প্রমাণ, অনিশ্চয়তা এবং পরবর্তী যাচাইয়ের তালিকা দিন।\n\nবিষয়: " },
@@ -80,6 +80,7 @@ export default function WorkDeskMarketplace({
     { id: "openai", name: "OpenAI API", detail: "নিজস্ব OpenAI API সংযোগ", note: "ChatGPT subscription ও API billing আলাদা; API usage আপনার OpenAI account-এ billable হতে পারে।", icon: Bot },
     { id: "anthropic", name: "Anthropic Claude API", detail: "নিজস্ব Claude API সংযোগ", note: "API usage আপনার Anthropic Console account-এ billable হতে পারে; credit ও invoice শর্ত সেখানে দেখুন।", icon: Bot },
     { id: "groq", name: "Groq API", detail: "GroqCloud-এর নিজস্ব API সংযোগ", note: "Free tier-এ rate limit আছে; Developer tier ও অতিরিক্ত usage billable হতে পারে। Groq Cloud Services ব্যবহারকারীর বয়স কমপক্ষে ১৮ বছর হতে হবে।", icon: Zap },
+    { id: "mistral", name: "Mistral AI API", detail: "নিজস্ব Mistral Studio API সংযোগ", note: "Mistral Free mode-এ API usage নেই; API call-এর জন্য API-সক্ষম plan বা prepaid credit/pay-as-you-go লাগতে পারে। Usage ও spending limit আপনার Mistral Organization-এ নিয়ন্ত্রণ করুন। API prompt ও output সাধারণত ৩০ দিন abuse monitoring-এর জন্য রাখা হয়, যদি Zero Data Retention সক্রিয় না থাকে।", icon: Bot },
   ] as const;
 
   const tabs: Array<{ id: MarketplaceTab; label: string; count: number; icon: typeof Bot }> = [
@@ -153,6 +154,7 @@ export default function WorkDeskMarketplace({
                 {row.id === "openai" && <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">OpenAI Platform থেকে key নিন <ExternalLink size={12} /></a>}
                 {row.id === "anthropic" && <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">Anthropic Console থেকে key নিন <ExternalLink size={12} /></a>}
                 {row.id === "groq" && <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">Groq Console থেকে key নিন <ExternalLink size={12} /></a>}
+                {row.id === "mistral" && <a href="https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">Mistral Studio থেকে API key নিন <ExternalLink size={12} /></a>}
                 {row.id === "openrouter" && <a href="https://openrouter.ai/keys"
                   target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">বিনামূল্যের API key নিন <ExternalLink size={12} /></a>}
               </div>
