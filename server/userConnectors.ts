@@ -332,29 +332,42 @@ export async function connectUserConnector(
   try { encrypted = encryptConnectorSecret({ apiKey }, encryptionKey, { userId, provider: input.provider }); }
   finally { encryptionKey.fill(0); }
   const hint = apiKey.slice(-4);
-  const persisted = await getSql()< { inserted: boolean }[]>`
-    insert into private.user_connector_credentials
-      (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
-       secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
-    values
-      (${userId}, ${input.provider}, ${encrypted.ciphertext}, ${encrypted.nonce},
-       ${encrypted.authTag}, ${encrypted.version ?? 1}, ${encrypted.keyId ?? "legacy"}, ${hint}, 'connected', now(), null, now())
-    on conflict (user_id, provider) do update set
-      secret_ciphertext = excluded.secret_ciphertext,
-      secret_nonce = excluded.secret_nonce,
-      secret_auth_tag = excluded.secret_auth_tag,
-      secret_version = excluded.secret_version,
-      secret_key_id = excluded.secret_key_id,
-      secret_hint = excluded.secret_hint,
-      status = 'connected',
-      last_tested_at = now(),
-      last_error_code = null,
-      updated_at = now()
-    returning (xmax = 0) as inserted
-  `;
-  await logConnectorAudit(userId, input.provider, persisted[0]?.inserted ? "add" : "rotate", {
-    keyVersion: encrypted.version ?? 1,
-    reason: persisted[0]?.inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
+  // Credential mutation and its audit event commit or roll back together.
+  // A missing audit row must never be indistinguishable from a successful key rotation.
+  const persisted = await getSql().begin(async (tx) => {
+    const rows = await tx<{ inserted: boolean }[]>`
+      insert into private.user_connector_credentials
+        (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
+         secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
+      values
+        (${userId}, ${input.provider}, ${encrypted.ciphertext}, ${encrypted.nonce},
+         ${encrypted.authTag}, ${encrypted.version ?? 1}, ${encrypted.keyId ?? "legacy"}, ${hint}, 'connected', now(), null, now())
+      on conflict (user_id, provider) do update set
+        secret_ciphertext = excluded.secret_ciphertext,
+        secret_nonce = excluded.secret_nonce,
+        secret_auth_tag = excluded.secret_auth_tag,
+        secret_version = excluded.secret_version,
+        secret_key_id = excluded.secret_key_id,
+        secret_hint = excluded.secret_hint,
+        status = 'connected',
+        last_tested_at = now(),
+        last_error_code = null,
+        updated_at = now()
+      returning (xmax = 0) as inserted
+    `;
+    const inserted = rows[0]?.inserted === true;
+    await tx`
+      insert into private.user_connector_audit_log
+        (user_id, provider, action, metadata, created_at)
+      values (
+        ${userId}, ${input.provider}, ${inserted ? "add" : "rotate"},
+        ${JSON.stringify(sanitizeConnectorAuditMetadata({
+          keyVersion: encrypted.version ?? 1,
+          reason: inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
+        }))}::jsonb, now()
+      )
+    `;
+    return { inserted };
   });
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
 }
@@ -408,13 +421,21 @@ export async function testUserConnector(userId: number, provider: UserConnectorP
 }
 
 export async function disconnectUserConnector(userId: number, provider: UserConnectorProvider) {
-  const result = await getSql()`
-    delete from private.user_connector_credentials
-    where user_id = ${userId} and provider = ${provider}
-    returning provider
-  `;
-  const disconnected = result.length > 0;
-  if (disconnected) await logConnectorAudit(userId, provider, "disconnect", {});
+  // Deletion and its audit event are atomic: no successful disconnect without a durable trail.
+  const disconnected = await getSql().begin(async (tx) => {
+    const result = await tx`
+      delete from private.user_connector_credentials
+      where user_id = ${userId} and provider = ${provider}
+      returning provider
+    `;
+    if (result.length === 0) return false;
+    await tx`
+      insert into private.user_connector_audit_log
+        (user_id, provider, action, metadata, created_at)
+      values (${userId}, ${provider}, 'disconnect', '{}'::jsonb, now())
+    `;
+    return true;
+  });
   return { provider, disconnected };
 }
 
