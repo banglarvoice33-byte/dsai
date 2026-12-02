@@ -28,7 +28,7 @@ export const ROUTE_ACCESS: Record<string, Access> = {
   "/404": "public",
   "/workspace": "member",
   "/documents": "member",
-  "/ai-hub": "public",
+  "/ai-hub": "member",
   "/creative-studio": "member",
   "/lead-composer": "member",
 };
