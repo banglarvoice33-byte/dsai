@@ -359,7 +359,7 @@ export async function connectUserConnector(
   // Credential mutation and its audit event commit or roll back together.
   // A missing audit row must never be indistinguishable from a successful key rotation.
   await getSql().begin(async (tx) => {
-    const rows = await tx<{ inserted: boolean }[]>\`
+    const rows = await tx<{ inserted: boolean }[]>`
       insert into private.user_connector_credentials
         (user_id, provider, secret_ciphertext, secret_nonce, secret_auth_tag,
          secret_version, secret_key_id, secret_hint, status, last_tested_at, last_error_code, updated_at)
@@ -378,9 +378,9 @@ export async function connectUserConnector(
         last_error_code = null,
         updated_at = now()
       returning (xmax = 0) as inserted
-    \`;
+    `;
     const inserted = rows[0]?.inserted === true;
-    await tx\`
+    await tx`
       insert into private.user_connector_audit_log
         (user_id, provider, action, metadata, created_at)
       values (
@@ -390,7 +390,7 @@ export async function connectUserConnector(
           reason: inserted ? "NEW_CREDENTIAL" : "CREDENTIAL_REPLACED",
         }))}::jsonb, now()
       )
-    \`;
+    `;
     return { inserted };
   });
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
@@ -448,17 +448,17 @@ export async function testUserConnector(userId: number, provider: UserConnectorP
 export async function disconnectUserConnector(userId: number, provider: UserConnectorProvider) {
   // Deletion and its audit event are atomic: no successful disconnect without a durable trail.
   const disconnected = await getSql().begin(async (tx) => {
-    const result = await tx\`
+    const result = await tx`
       delete from private.user_connector_credentials
       where user_id = ${userId} and provider = ${provider}
       returning provider
-    \`;
+    `;
     if (result.length === 0) return false;
-    await tx\`
+    await tx`
       insert into private.user_connector_audit_log
         (user_id, provider, action, metadata, created_at)
       values (${userId}, ${provider}, 'disconnect', '{}'::jsonb, now())
-    \`;
+    `;
     return true;
   });
   return { provider, disconnected };
