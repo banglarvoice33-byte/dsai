@@ -1,8 +1,9 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { createRequestId } from "@/lib/requestId";
+import { buildWorkspaceUrl, parseWorkspaceView, type WorkspaceView } from "@/lib/workspaceView";
 import { Loader2, MessageSquare, Clock3, FileText, Compass, ImagePlus, CreditCard, BookOpen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import WorkDeskTextPanel from "@/components/WorkDeskTextPanel";
@@ -14,10 +15,18 @@ export default function Workspace() {
   const { user, loading } = useAuth();
   const [skillPrompt, setSkillPrompt] = useState<{ id: string; prompt: string } | null>(null);
   // Chat is the default view; services, tools and connections open on request (menu or ?view=tools).
-  const [view, setView] = useState<"chat" | "tools">(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("view") === "tools" || params.get("panel") === "marketplace" ? "tools" : "chat";
-  });
+  const [view, setViewState] = useState<WorkspaceView>(() => parseWorkspaceView(window.location.search));
+  // The view lives in the URL, so refresh, Back and shared links show the same page.
+  const setView = (next: WorkspaceView) => {
+    if (next === view) return;
+    setViewState(next);
+    window.history.pushState(null, "", buildWorkspaceUrl(window.location.href, next));
+  };
+  useEffect(() => {
+    const onPopState = () => setViewState(parseWorkspaceView(window.location.search));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const saveGovernmentService = trpc.access.create.useMutation({
     onSuccess: () => toast.success("সরকারি সেবাটি কাজের তালিকায় সংরক্ষিত হয়েছে।"),
     onError: () => toast.error("সেবাটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"),
