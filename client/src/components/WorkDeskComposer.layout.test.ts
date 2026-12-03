@@ -16,7 +16,8 @@ describe("WorkDeskComposer", () => {
   it("offers the plus menu, the model picker, the microphone and send/stop with accessible names", () => {
     for (const label of ["কাজের অপশন যুক্ত করুন", "ভয়েসে লিখুন", "পাঠান", "থামান"]) expect(composer).toContain(label);
     expect(composer).toContain("DropdownMenuRadioGroup");
-    expect(composer).toContain('type="submit"');
+    expect(composer).toContain("onClick={submit}");
+    expect(composer).not.toContain("<form");
   });
 
   it("hides the microphone where the browser has no recognizer and appends dictation to the draft", () => {

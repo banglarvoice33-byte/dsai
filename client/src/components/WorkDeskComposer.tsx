@@ -28,6 +28,9 @@ type WorkDeskComposerProps = {
   models: ComposerModel[];
   modelId: string;
   onModelChange: (id: string) => void;
+  inputId?: string;
+  maxLength?: number;
+  onFocusChange?: (focused: boolean) => void;
 };
 
 const MAX_HEIGHT_PX = 200;
@@ -44,6 +47,9 @@ export default function WorkDeskComposer({
   models,
   modelId,
   onModelChange,
+  inputId = "workdesk-composer-input",
+  maxLength,
+  onFocusChange,
 }: WorkDeskComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const valueRef = useRef(value);
@@ -76,22 +82,22 @@ export default function WorkDeskComposer({
   const currentModel = models.find(model => model.id === modelId) ?? models[0];
 
   return (
-    <form
-      onSubmit={event => {
-        event.preventDefault();
-        submit();
-      }}
+    <div
+      role="group"
       aria-label="বার্তা পাঠানোর ঘর"
       className="rounded-3xl border border-[#dce6dd] bg-white p-2 shadow-[0_8px_28px_rgba(22,55,38,.06)] focus-within:border-[#176b4b]"
     >
-      <label htmlFor="workdesk-composer-input" className="sr-only">আপনার কাজ লিখুন</label>
+      <label htmlFor={inputId} className="sr-only">আপনার কাজ লিখুন</label>
       <textarea
-        id="workdesk-composer-input"
+        id={inputId}
         ref={textareaRef}
         rows={1}
         value={value}
         onChange={event => onChange(event.target.value)}
         onKeyDown={onKeyDown}
+        onFocus={() => onFocusChange?.(true)}
+        onBlur={() => onFocusChange?.(false)}
+        maxLength={maxLength}
         placeholder={placeholder}
         disabled={disabled}
         className="block max-h-[200px] w-full resize-none bg-transparent px-3 pb-1 pt-2 text-base leading-7 text-[#1d3028] outline-none placeholder:text-[#8a978f]"
@@ -177,7 +183,8 @@ export default function WorkDeskComposer({
           </button>
         ) : (
           <button
-            type="submit"
+            type="button"
+            onClick={submit}
             disabled={!canSend}
             aria-label="পাঠান"
             className="grid h-11 w-11 place-items-center rounded-full bg-[#176b4b] text-white transition disabled:bg-[#cfd9d2]"
@@ -187,6 +194,6 @@ export default function WorkDeskComposer({
         )}
       </div>
       <p className="sr-only" role="status" aria-live="polite">{speech.listening ? "শোনা হচ্ছে" : ""}</p>
-    </form>
+    </div>
   );
 }
