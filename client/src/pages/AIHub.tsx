@@ -66,50 +66,11 @@ export default function AIHub() {
     </header>
 
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
-      <section className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 sm:p-5" aria-labelledby="featured-ai-heading">
-        <div className="mb-3">
-          <h1 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">বাংলা ব্যবহারকারীদের জন্য স্থায়ী অগ্রাধিকার</h1>
-          <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT প্রথম, OpenAI API দ্বিতীয়। নিচে ১৪টি বিভাগে সব ১৪০টি AI সেবা রাখা হয়েছে; অন্য সেবাগুলো সক্ষমতা অনুযায়ী শ্রেণিবদ্ধ।</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {featuredProviders.map((provider, index) => {
-            const connected = isProviderByokAvailable(provider.id);
-            const referralUrl = buildProviderReferralUrl(provider);
-            return <article key={provider.id} className="rounded-xl border border-[#e5ece6] bg-[#fbfdfb] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#176b4b]">{`${(index + 1).toLocaleString("bn-BD")} নম্বর অবস্থান`}</span>
-                <span className={"rounded-full px-2 py-1 text-[10px] font-semibold " + (connected ? "bg-[#e5f4ea] text-[#236b42]" : "bg-[#f1f3f1] text-[#5e6e63]")}>{getProviderStatusLabel(provider.id)}</span>
-              </div>
-              <h2 className="mt-1 text-sm font-semibold text-[#263c30]">{provider.name}</h2>
-              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT অ্যাপ সরাসরি ব্যবহার করুন; এটি OpenAI-এর আলাদা developer service থেকে ভিন্ন।" : provider.id === "openai-platform" ? "OpenAI developer service আলাদা সংযোগ; provider-এর নিজস্ব billing প্রযোজ্য।" : `নিজস্ব ${provider.name} সংযোগ দিয়ে DSAI Work Desk-এ ব্যবহার করুন; provider billing আলাদা।`}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : index === 1 ? "OpenAI Platform খুলুন" : "অফিসিয়াল সাইট খুলুন"} <ArrowUpRight size={12} /></a>}
-                {index > 0 && connected && <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজস্ব সংযোগ সেটআপ <ArrowUpRight size={12} /></Link>}
-              </div>
-            </article>;
-          })}
-        </div>
-      </section>
-      <section aria-labelledby="ai-connections-title" className="mb-4 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-[#176b4b]">আপনার AI ব্যবহারের পথ</p>
-            <h1 id="ai-connections-title" className="mt-1 text-lg font-semibold text-[#20372c] sm:text-xl">AI সংযোগ ও ChatGPT ব্যবহার</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের সংযোগ-তথ্য দিয়ে DSAI Work Desk-এ সমর্থিত AI সেবা ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ পরিচালনা <ArrowUpRight size={15} /></Link>
-            <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342] hover:bg-[#f5f8f5]">ChatGPT খুলুন <ArrowUpRight size={15} /></a>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-2 border-t border-[#edf1ed] pt-3 text-xs leading-5 text-[#607166] sm:grid-cols-3">
-          <p><strong className="text-[#314b3a]">OpenAI API:</strong> নিজস্ব API সংযোগ ও আলাদা ব্যবহার-বিলিং প্রয়োজন; বর্তমান Free-only Work Desk policy-তে সংযোগ এখনো চালু নয়।</p>
-          <p><strong className="text-[#314b3a]">ChatGPT:</strong> chatgpt.com-এ নিজের ChatGPT account দিয়ে সরাসরি ব্যবহার করুন; DSAI-তে ChatGPT login সংযুক্ত হয় না।</p>
-          <p><strong className="text-[#314b3a]">চালু BYOK:</strong> OpenRouter এবং Gemini সংযোগের বর্তমান availability ও খরচের শর্ত Work Desk-এ দেখুন।</p>
-        </div>
-      </section>
-      <section className="rounded-2xl border border-[#e1e8e1] bg-white p-3 shadow-sm sm:p-4" aria-label="AI সেবা খুঁজুন">
-        <div className="flex flex-col gap-3 sm:flex-row">
+      <section className="rounded-2xl border border-[#e1e8e1] bg-white p-3 shadow-sm sm:p-4" aria-labelledby="ai-hub-search-heading">
+        <h1 id="ai-hub-search-heading" className="text-xl font-semibold text-[#20372c] sm:text-2xl">AI সেবা খুঁজুন</h1>
+        <p className="mt-1 text-sm leading-6 text-[#607166]">কাজ, বিভাগ বা সেবার নাম দিয়ে খুঁজুন। তালিকাভুক্ত সেবা DSAI-তে সংযুক্ত বা চালু—এমন নয়।</p>
+
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <label className="relative block min-w-0 flex-1">
             <span className="sr-only">এআই সেবা খুঁজুন</span>
             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a988e]" aria-hidden="true" />
@@ -121,6 +82,7 @@ export default function AIHub() {
             {DSAI_AI_HUB_CATEGORIES.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
         </div>
+
         <div className="mt-3 flex flex-wrap gap-2 pb-1" role="group" aria-label="বিভাগ">
           <button type="button" onClick={() => setSelected("all")} aria-pressed={selected === "all"} className={"min-h-9 shrink-0 rounded-full px-4 py-2 text-xs font-semibold " + (selected === "all" ? "bg-[#176b4b] text-white" : "border border-[#e1e8e1] bg-white text-[#64746a]")}>সব বিভাগ</button>
           {DSAI_AI_HUB_CATEGORIES.map((category, index) => {
@@ -131,7 +93,10 @@ export default function AIHub() {
           })}
         </div>
       </section>
-      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>শুধু তালিকায়:</strong> কোনো সেবা এখানে তালিকাভুক্ত থাকলেই DSAI-এর ভেতরে সংযুক্ত বা চালু—এমন নয়। <strong>DSAI-তে চালু:</strong> কেবল BYOK সংযোগযোগ্য সেবাগুলো যাচাইকৃত নিজস্ব সংযোগে Work Desk-এ ব্যবহার করা যায়; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> developer tools, অবকাঠামো ও অন্যান্য platform-এর অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>      <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪০টি সেবার শ্রেণিবিন্যাস">
+
+      <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>শুধু তালিকায়:</strong> কোনো সেবা এখানে তালিকাভুক্ত থাকলেই DSAI-এর ভেতরে সংযুক্ত বা চালু—এমন নয়। <strong>DSAI-তে চালু:</strong> কেবল BYOK সংযোগযোগ্য সেবাগুলো যাচাইকৃত নিজস্ব সংযোগে Work Desk-এ ব্যবহার করা যায়; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> developer tools, অবকাঠামো ও অন্যান্য platform-এর অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>
+
+      <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪০টি সেবার শ্রেণিবিন্যাস">
         <span className="rounded-full bg-[#e5f4ea] px-2.5 py-1">BYOK {directoryStatusCounts.byok.toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#edf3ee] px-2.5 py-1">Direct Use {directoryStatusCounts["direct-use"].toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#f1f3f1] px-2.5 py-1">Directory {directoryStatusCounts.directory.toLocaleString("bn-BD")}</span>
@@ -177,6 +142,42 @@ export default function AIHub() {
             </div>
           </section>;
         })}
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5" aria-labelledby="featured-ai-heading">
+        <h2 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">জনপ্রিয় সেবা</h2>
+        <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT সরাসরি ব্যবহারযোগ্য; OpenAI Platform আলাদা developer service ও billing।</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {featuredProviders.map((provider, index) => {
+            const connected = isProviderByokAvailable(provider.id);
+            const referralUrl = buildProviderReferralUrl(provider);
+            return <article key={provider.id} className="rounded-xl border border-[#e5ece6] bg-[#fbfdfb] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#176b4b]">{provider.name}</span>
+                <span className={"rounded-full px-2 py-1 text-[10px] font-semibold " + (connected ? "bg-[#e5f4ea] text-[#236b42]" : "bg-[#f1f3f1] text-[#5e6e63]")}>{getProviderStatusLabel(provider.id)}</span>
+              </div>
+              <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT অ্যাপ সরাসরি ব্যবহার করুন; এটি OpenAI-এর আলাদা developer service থেকে ভিন্ন।" : "OpenAI developer service আলাদা সংযোগ; provider-এর নিজস্ব billing প্রযোজ্য।"}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : "OpenAI Platform খুলুন"} <ArrowUpRight size={12} /></a>}
+                {index > 0 && connected && <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজস্ব সংযোগ সেটআপ <ArrowUpRight size={12} /></Link>}
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="ai-connections-title" className="mt-4 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5">
+        <h2 id="ai-connections-title" className="text-lg font-semibold text-[#20372c] sm:text-xl">AI সংযোগ ও ChatGPT ব্যবহার</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের সংযোগ-তথ্য দিয়ে DSAI Work Desk-এ সমর্থিত AI সেবা ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ পরিচালনা <ArrowUpRight size={15} /></Link>
+          <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342] hover:bg-[#f5f8f5]">ChatGPT খুলুন <ArrowUpRight size={15} /></a>
+        </div>
+        <div className="mt-4 grid gap-2 border-t border-[#edf1ed] pt-3 text-xs leading-5 text-[#607166] sm:grid-cols-3">
+          <p><strong className="text-[#314b3a]">OpenAI API:</strong> নিজস্ব API সংযোগ ও আলাদা ব্যবহার-বিলিং প্রয়োজন; বর্তমান Free-only Work Desk policy-তে সংযোগ এখনো চালু নয়।</p>
+          <p><strong className="text-[#314b3a]">ChatGPT:</strong> chatgpt.com-এ নিজের ChatGPT account দিয়ে সরাসরি ব্যবহার করুন; DSAI-তে ChatGPT login সংযুক্ত হয় না।</p>
+          <p><strong className="text-[#314b3a]">চালু BYOK:</strong> OpenRouter এবং Gemini সংযোগের বর্তমান availability ও খরচের শর্ত Work Desk-এ দেখুন।</p>
+        </div>
       </section>
     </div>
   </main>;
