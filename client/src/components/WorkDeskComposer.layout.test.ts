@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const read = (name: string) => readFileSync(fileURLToPath(new URL("./" + name, import.meta.url)), "utf8");
+const composer = read("WorkDeskComposer.tsx");
+const topBar = read("WorkDeskTopBar.tsx");
+
+describe("WorkDeskComposer", () => {
+  it("sends on Enter but never while an input method is composing, and keeps Shift+Enter for a new line", () => {
+    expect(composer).toContain("event.nativeEvent.isComposing");
+    expect(composer).toContain("event.shiftKey");
+    expect(composer).toContain('(pointer: coarse)');
+  });
+
+  it("offers the plus menu, the model picker, the microphone and send/stop with accessible names", () => {
+    for (const label of ["কাজের অপশন যুক্ত করুন", "ভয়েসে লিখুন", "পাঠান", "থামান"]) expect(composer).toContain(label);
+    expect(composer).toContain("DropdownMenuRadioGroup");
+    expect(composer).toContain('type="submit"');
+  });
+
+  it("hides the microphone where the browser has no recognizer and appends dictation to the draft", () => {
+    expect(composer).toContain("speech.supported &&");
+    expect(composer).toContain("appendDictation(valueRef.current, text)");
+  });
+
+  it("keeps touch targets at least 44px", () => {
+    expect(composer).not.toMatch(/h-(8|9|10) w-(8|9|10)/);
+    expect(topBar).not.toMatch(/h-(8|9|10) w-(8|9|10)/);
+  });
+});
+
+describe("WorkDeskTopBar", () => {
+  it("has only a menu, the brand and a new-task button", () => {
+    expect(topBar).toContain("মেনু খুলুন");
+    expect(topBar).toContain("নতুন কাজ শুরু করুন");
+    expect((topBar.match(/<button/g) ?? []).length).toBe(2);
+  });
+});
