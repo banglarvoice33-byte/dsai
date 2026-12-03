@@ -93,7 +93,7 @@ export default function Workspace() {
         <WorkDeskTextPanel skillPrompt={skillPrompt} initialShowFiles={window.location.pathname === "/documents" || new URLSearchParams(window.location.search).get("panel") === "files"} onOpenTools={() => setView("tools")} />
         ) : (<>
         <button type="button" onClick={() => setView("chat")} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342]">← চ্যাটে ফিরুন</button>
-        <section id="workdesk-services" aria-label="কাজের সেবা ও টুল" className="scroll-mt-20 border-t border-[#e0e7e0] pt-5">
+        <section id="workdesk-tools" aria-label="কাজের সেবা ও টুল" className="scroll-mt-20 border-t border-[#e0e7e0] pt-5">
           <WorkDeskMarketplace
             isAdmin={user.role === "admin"}
             onUseSkill={useSkill}
