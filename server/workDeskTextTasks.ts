@@ -10,6 +10,8 @@ const LEASE_SECONDS = 90;
 const MAX_BATCH_SIZE = 3;
 /** Fair-use cap for the DSAI-funded free route. Personal connectors follow their own provider's limits. */
 export const FREE_ROUTE_DAILY_QUESTION_LIMIT = 20;
+/** Output ceiling (tokens) for the DSAI-funded free route. Personal connectors keep their own, larger budget. */
+export const FREE_ROUTE_MAX_OUTPUT_TOKENS = 500;
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
@@ -646,7 +648,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               })
           : runAIProviderWithFallback({
               messages,
-              maxTokens: 1400,
+              maxTokens: FREE_ROUTE_MAX_OUTPUT_TOKENS,
               requestIdentity: String(row.user_id),
               preferredProvider: "openrouter",
               signal,
