@@ -7,6 +7,8 @@ import { filterAIHubCategories } from "@shared/aiHubSearch";
 
 const icons = [Bot, Bot, Image, Video, Mic, Music, Globe, Globe, Code2, Search, Workflow, FileSearch, Languages, FileSearch];
 const connectorIds = new Set<string>(AI_HUB_CONNECTOR_SETUP_IDS);
+// Long explanatory blocks and the duplicate featured/connection sections are hidden; the directory itself stays.
+const SHOW_LEGACY_SECTIONS = false;
 const featuredProviderOrder = ["chatgpt", "openai-platform"] as const;
 const featuredProviders = featuredProviderOrder.flatMap(id => DSAI_AI_HUB_CATEGORIES.find(category => category.id === "llm-chat")?.providers.filter(provider => provider.id === id) ?? []);
 const isProviderByokAvailable = (providerId: string) => connectorIds.has(providerId) && Boolean(getAIHubByokConnectorProvider(providerId));
@@ -68,8 +70,11 @@ export default function AIHub() {
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
       <section className="rounded-2xl border border-[#e1e8e1] bg-white p-3 shadow-sm sm:p-4" aria-labelledby="ai-hub-search-heading">
         <h1 id="ai-hub-search-heading" className="text-xl font-semibold text-[#20372c] sm:text-2xl">AI সেবা খুঁজুন</h1>
-        <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT প্রথম, OpenAI API দ্বিতীয়। অন্য সেবাগুলো সক্ষমতা অনুযায়ী শ্রেণিবদ্ধ।</p>
+        <p className="mt-1 text-sm leading-6 text-[#607166]">কাজ বা সেবার নাম লিখে খুঁজুন।</p>
+          {SHOW_LEGACY_SECTIONS && (<>
+          <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT প্রথম, OpenAI API দ্বিতীয়। অন্য সেবাগুলো সক্ষমতা অনুযায়ী শ্রেণিবদ্ধ।</p>
         <p className="mt-1 text-sm leading-6 text-[#607166]">কাজ, বিভাগ বা সেবার নাম দিয়ে খুঁজুন। তালিকাভুক্ত সেবা DSAI-তে সংযুক্ত বা চালু—এমন নয়।</p>
+          </>)}
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <label className="relative block min-w-0 flex-1">
@@ -95,13 +100,18 @@ export default function AIHub() {
         </div>
       </section>
 
+      <p className="mt-3 text-xs leading-5 text-[#64746a]">যেসব সেবায় “DSAI-তে” লেখা আছে সেগুলো এখানে যুক্ত করা যায়; বাকিগুলো অফিসিয়াল সাইটে খোলে। <Link href="/terms" className="underline">শর্তাবলি</Link></p>
+      {SHOW_LEGACY_SECTIONS && (
       <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>শুধু তালিকায়:</strong> কোনো সেবা এখানে তালিকাভুক্ত থাকলেই DSAI-এর ভেতরে সংযুক্ত বা চালু—এমন নয়। <strong>DSAI-তে চালু:</strong> কেবল BYOK সংযোগযোগ্য সেবাগুলো যাচাইকৃত নিজস্ব সংযোগে Work Desk-এ ব্যবহার করা যায়; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> developer tools, অবকাঠামো ও অন্যান্য platform-এর অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>
+      )}
 
-      <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪১টি সেবার শ্রেণিবিন্যাস">
+      {SHOW_LEGACY_SECTIONS && (
+<div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪১টি সেবার শ্রেণিবিন্যাস">
         <span className="rounded-full bg-[#e5f4ea] px-2.5 py-1">BYOK {directoryStatusCounts.byok.toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#edf3ee] px-2.5 py-1">Direct Use {directoryStatusCounts["direct-use"].toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#f1f3f1] px-2.5 py-1">Directory {directoryStatusCounts.directory.toLocaleString("bn-BD")}</span>
       </div>
+)}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5e6e63]" aria-live="polite">
         <p><strong className="font-semibold text-[#314b3a]">{visibleCount.toLocaleString("bn-BD")}</strong>টি সেবা পাওয়া গেছে</p>
@@ -145,7 +155,8 @@ export default function AIHub() {
         })}
       </section>
 
-      <section className="mt-6 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5" aria-labelledby="featured-ai-heading">
+      {SHOW_LEGACY_SECTIONS && (
+<section className="mt-6 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5" aria-labelledby="featured-ai-heading">
         <h2 id="featured-ai-heading" className="text-base font-bold text-[#20392b]">জনপ্রিয় সেবা</h2>
         <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT সরাসরি ব্যবহারযোগ্য; OpenAI Platform আলাদা developer service ও billing।</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -166,8 +177,10 @@ export default function AIHub() {
           })}
         </div>
       </section>
+)}
 
-      <section aria-labelledby="ai-connections-title" className="mt-4 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5">
+      {SHOW_LEGACY_SECTIONS && (
+<section aria-labelledby="ai-connections-title" className="mt-4 rounded-2xl border border-[#dce8df] bg-white p-4 shadow-sm sm:p-5">
         <h2 id="ai-connections-title" className="text-lg font-semibold text-[#20372c] sm:text-xl">AI সংযোগ ও ChatGPT ব্যবহার</h2>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের সংযোগ-তথ্য দিয়ে DSAI Work Desk-এ সমর্থিত AI সেবা ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -180,6 +193,11 @@ export default function AIHub() {
           <p><strong className="text-[#314b3a]">চালু BYOK:</strong> OpenRouter এবং Gemini সংযোগের বর্তমান availability ও খরচের শর্ত Work Desk-এ দেখুন।</p>
         </div>
       </section>
+)}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce8df] bg-white p-4">
+        <p className="text-sm text-[#42594b]">নিজের AI key যুক্ত করে Work Desk-এ ব্যবহার করুন।</p>
+        <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-11 items-center rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ</Link>
+      </div>
     </div>
   </main>;
 }

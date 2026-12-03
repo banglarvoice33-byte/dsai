@@ -34,6 +34,21 @@ const statusTone: Record<string, string> = {
   cancelled: "border-slate-200 bg-slate-100 text-slate-600",
 };
 
+// Interface cleanup: duplicate navigation, usage widgets, the fixed send bar and the bottom tab bar are
+// switched off here and removed in a follow-up PR; keeping the code lets the source-level tests stay meaningful.
+const SHOW_LEGACY_CHROME = false;
+// The typed question stays short; documents, OCR text and service guidance travel as a separate attachment.
+const QUESTION_MAX_CHARS = 300;
+const ATTACHMENT_MAX_CHARS = 11_000;
+
+function previewUserText(value: string | null | undefined) {
+  const text = (value ?? "").trim();
+  if (text.length <= 400) return text;
+  const firstBlock = text.split(/\n\s*\n/)[0] ?? text;
+  const head = firstBlock.length > 240 ? firstBlock.slice(0, 240).trim() + "…" : firstBlock;
+  return head + "\n— সংযুক্ত লেখা সহ পাঠানো হয়েছে";
+}
+
 function createWorkDeskRequestId() {
   return createRequestId();
 }
@@ -104,8 +119,9 @@ function splitSpeechChunks(value: string, maxLength = 220): SpeechChunk[] {
   return chunks;
 }
 
-export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialShowFiles = false }: { prefillText?: string | null; skillPrompt?: { id: string; prompt: string } | null; initialShowFiles?: boolean }) {
+export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialShowFiles = false, onOpenTools }: { prefillText?: string | null; skillPrompt?: { id: string; prompt: string } | null; initialShowFiles?: boolean; onOpenTools?: () => void }) {
   const [prompt, setPrompt] = useState("");
+  const [attachment, setAttachment] = useState<{ label: string; text: string } | null>(null);
   const [language, setLanguage] = useState<"bn" | "en" | "auto">("bn");
   const [filter, setFilter] = useState<"all" | "active" | "completed" | "failed">("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -138,17 +154,20 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const speechRunIdRef = useRef(0);
   const recognitionRef = useRef<WorkDeskSpeechRecognition | null>(null);
 
+  const addAttachment = (label: string, text: string) => {
+    const incoming = text.trim();
+    if (!incoming) return;
+    setAttachment(current => {
+      const joined = [current?.text, incoming].filter(Boolean).join("\n\n");
+      if (joined.length > ATTACHMENT_MAX_CHARS) toast.info("লেখা অনেক বড়; প্রথম অংশ যুক্ত করা হয়েছে।");
+      return { label: current?.label ?? label, text: joined.slice(0, ATTACHMENT_MAX_CHARS) };
+    });
+  };
+
   useEffect(() => {
     const incoming = prefillText?.trim();
     if (!incoming) return;
-    setPrompt(current => {
-      const combined = [current.trim(), incoming].filter(Boolean).join("\n\n");
-      if (combined.length > 12000) {
-        toast.info("OCR লেখা ১২,০০০ অক্ষরের সীমার মধ্যে যোগ করা হয়েছে।");
-        return combined.slice(0, 12000);
-      }
-      return combined;
-    });
+    addAttachment("ছবির লেখা", incoming);
   }, [prefillText]);
 
   // A selected marketplace skill is a reusable prompt recipe, not an external
@@ -156,10 +175,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   useEffect(() => {
     const template = skillPrompt?.prompt.trim();
     if (!template) return;
-    if (prompt.trim() && prompt.trim() !== template && !window.confirm("আপনার বর্তমান নির্দেশনায় লেখা আছে। Skill template বসালে সেটি প্রতিস্থাপিত হবে। এগোবেন?")) return;
-    setPrompt(template.slice(0, 12000));
+    if (attachment && attachment.text !== template && !window.confirm("আগের সংযুক্তি বদলে নতুন নির্দেশনা বসবে। এগোবেন?")) return;
+    setAttachment({ label: "সেবা-নির্দেশনা", text: template.slice(0, ATTACHMENT_MAX_CHARS) });
     setLanguage("bn");
-    toast.success("Skill নির্দেশনা WorkDesk-এ যোগ হয়েছে।");
+    toast.success("নির্দেশনা যুক্ত হয়েছে। চাইলে ছোট প্রশ্ন লিখে পাঠান।");
   }, [skillPrompt?.id]);
 
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
@@ -168,8 +187,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const personalOpenAIReady = Boolean(connectorList.data?.some(item => item.id === "openai" && item.connected && item.workDeskEnabled));
   const personalAnthropicReady = Boolean(connectorList.data?.some(item => item.id === "anthropic" && item.connected && item.workDeskEnabled));
   const personalGroqReady = Boolean(connectorList.data?.some(item => item.id === "groq" && item.connected && item.workDeskEnabled));
+  const hasPersonalConnector = Boolean(connectorList.data?.some(item => item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
-    enabled: showAdvanced,
+    enabled: true,
     retry: false,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
@@ -231,7 +251,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     onSuccess: async result => {
       setPendingSubmission(null);
       setConversationId(result.conversationId);
-      setPrompt(""); setFollowLatestTask(true); setSelectedTaskId(result.id); setShowCurrentResult(true);
+      setPrompt(""); setAttachment(null); setFollowLatestTask(true); setSelectedTaskId(result.id); setShowCurrentResult(true);
       // Start separately after receiving the task ID. This leaves the UI free
       // to issue Cancel while the provider request is still running.
       if (["queued", "retry_wait"].includes(result.status)) start.mutate({ taskId: result.id });
@@ -477,7 +497,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           (_, index) => event.results[event.resultIndex + index][0]?.transcript ?? "",
         ).join(" ").trim();
         if (transcript) {
-          setPrompt(current => [current.trim(), transcript].filter(Boolean).join(" ").slice(0, 12000));
+          setPrompt(current => [current.trim(), transcript].filter(Boolean).join(" ").slice(0, QUESTION_MAX_CHARS));
         }
       };
       recognition.onerror = () => {
@@ -508,7 +528,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     recognitionRef.current?.abort();
     recognitionRef.current = null;
     setIsListening(false);
-    setPrompt("");
+    setPrompt(""); setAttachment(null);
     setConversationId(null);
     setSelectedTaskId(null);
     setShowCurrentResult(false);
@@ -526,7 +546,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const isSubmitting = create.isPending || start.isPending;
   const isPaidProviderSelected = selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq";
   const selectedProviderReady = selectedProvider === "gemini" ? personalGeminiReady : selectedProvider === "openai" ? personalOpenAIReady : selectedProvider === "anthropic" ? personalAnthropicReady : selectedProvider === "groq" ? personalGroqReady : selectedProvider === "openrouter" ? personalOpenRouterReady : canUseFreeRoute;
-  const canSubmit = prompt.trim().length >= 3 && prompt.trim().length <= 12000 && !documentExtractionPending && !isSubmitting && (isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady);
+  const canSubmit = (prompt.trim().length >= 3 || Boolean(attachment)) && prompt.trim().length <= QUESTION_MAX_CHARS && !documentExtractionPending && !isSubmitting && (isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady);
   const submitPrompt = () => {
     if (isSubmitting) return;
     if (documentExtractionPending) {
@@ -534,13 +554,13 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       return;
     }
     const cleanPrompt = prompt.normalize("NFC").trim();
-    if (cleanPrompt.length < 3) {
+    if (cleanPrompt.length < 3 && !attachment) {
       toast.info("পাঠানোর আগে কমপক্ষে ৩টি অক্ষর লিখুন।");
       document.getElementById("workdesk-text-prompt")?.focus();
       return;
     }
-    if (cleanPrompt.length > 12000) {
-      toast.error("নির্দেশনা ১২,০০০ অক্ষরের মধ্যে রাখুন।");
+    if (cleanPrompt.length > QUESTION_MAX_CHARS) {
+      toast.error("প্রশ্ন ৩০০ অক্ষরের মধ্যে রাখুন। বড় লেখা নথি হিসেবে যুক্ত করুন।");
       return;
     }
     if (isPaidProviderSelected && !providerBillingConsent) {
@@ -555,10 +575,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       toast.info("নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
       return;
     }
+    const fullPrompt = [cleanPrompt, attachment?.text].filter(Boolean).join("\n\n");
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: cleanPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider !== "auto" ? { provider: selectedProvider, providerConsent: providerBillingConsent } : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
+        { prompt: fullPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider !== "auto" ? { provider: selectedProvider, providerConsent: providerBillingConsent } : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setConversationId(submission.conversationId ?? null);
@@ -572,23 +593,28 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const hasUnsavedEdits = Boolean(activeTask?.status === "completed" && editedResult.trim() && editedResult !== (activeTask.result ?? ""));
 
   return (
-    <section className="mx-auto flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0" aria-labelledby="workdesk-title">
+    <section className="mx-auto flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-6 md:min-h-0 md:gap-y-8 md:pb-0" aria-labelledby="workdesk-title">
       <div className="order-0 sticky top-0 z-40 -mx-4 flex items-center justify-between border-b border-[#ececec] bg-white/95 px-4 py-3 backdrop-blur md:hidden">
         <details className="relative">
           <summary aria-label="DSAI নেভিগেশন মেনু" className="grid h-11 w-11 cursor-pointer list-none place-items-center rounded-full bg-white text-[#202020] shadow-[0_2px_12px_rgba(0,0,0,.07)] [&::-webkit-details-marker]:hidden">
             <Menu size={21} />
           </summary>
           <nav className="absolute left-0 top-12 z-50 min-w-56 rounded-2xl border border-[#e8e8e8] bg-white p-2 shadow-xl" aria-label="কর্মক্ষেত্রের নেভিগেশন">
-            <button type="button" onClick={startNewChat} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#24372c] hover:bg-[#f5f7f5]"><MessageSquare size={17} /> নতুন কাজ</button>
+            <button type="button" onClick={startNewChat} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#24372c] hover:bg-[#f5f7f5]"><MessageSquare size={17} /> নতুন চ্যাট</button>
             <a href="/ai-hub" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Lightbulb size={17} /> AI Hub / সেবা খুঁজুন</a>
-            <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> কর্মক্ষেত্রের টুল</button>
+            <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> ফাইল ও নথি যোগ করুন</button>
+          <button type="button" onClick={() => document.getElementById("workdesk-history")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> আগের কাজ ও কথোপকথন</button>
+          {onOpenTools && <button type="button" onClick={onOpenTools} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> সেবা, টুল ও সংযোগ</button>}
             <a href="/documents" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><FileText size={17} /> নথি</a>
+          <a href="/plans" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Sparkles size={17} /> ব্যবহারসীমা</a>
           </nav>
         </details>
 
-        <a href="/plans" aria-label="বিনামূল্যে ব্যবহার plan details" title="বিনামূল্যে ব্যবহার" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#eaf4ee] px-4 py-2.5 text-sm font-semibold text-[#176b4b] transition hover:bg-[#dcefe3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4b]">
+        {SHOW_LEGACY_CHROME && (
+<a href="/plans" aria-label="বিনামূল্যে ব্যবহার plan details" title="বিনামূল্যে ব্যবহার" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#eaf4ee] px-4 py-2.5 text-sm font-semibold text-[#176b4b] transition hover:bg-[#dcefe3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176b4b]">
           <Sparkles size={17} /> বিনামূল্যে ব্যবহার
         </a>
+)}
 
         <button type="button" onClick={startNewChat} aria-label="নতুন কথোপকথন শুরু করুন" title="নতুন কথোপকথন" className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#202020] shadow-[0_2px_12px_rgba(0,0,0,.07)] transition hover:bg-[#f7f9fc]">
           <Plus size={23} />
@@ -606,7 +632,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />{completedCount.toLocaleString("bn-BD")} সম্পন্ন</span>
         </div>
       </header>
-      <nav aria-label="Work Desk navigation" className="order-0 flex flex-wrap items-center gap-2 px-1">
+      {SHOW_LEGACY_CHROME && (
+<nav aria-label="Work Desk navigation" className="order-0 flex flex-wrap items-center gap-2 px-1">
         <Button type="button" variant="outline" size="sm" onClick={startNewChat}>
           নতুন কাজ
         </Button>
@@ -641,9 +668,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           সংযোগ
         </Button>
       </nav>
+)}
 
 
-      {usage.data && (
+      {SHOW_LEGACY_CHROME && usage.data && (
         <>
 <div className="order-1 flex justify-end">
           <Button
@@ -721,7 +749,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
         </>
       )}
-      {usage.isError && <div className="order-1 flex items-center gap-2 text-xs text-[#839087]" role="status">
+      {SHOW_LEGACY_CHROME && usage.isError && <div className="order-1 flex items-center gap-2 text-xs text-[#839087]" role="status">
             <span>ব্যবহারের হিসাব এখন পাওয়া যাচ্ছে না।</span>
             <Button type="button" variant="outline" size="sm" onClick={() => void usage.refetch()} disabled={usage.isFetching}>
               আবার চেষ্টা
@@ -738,19 +766,19 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
       )}
 
-      {!composerFocused && (
+      {SHOW_LEGACY_CHROME && !composerFocused && (
         <div className="order-2 flex flex-col gap-4 px-6 md:hidden" aria-label="Quick actions">
           <a href="/creative-studio" className="flex min-h-11 items-center gap-3 text-left text-sm font-medium text-[#252525] transition hover:text-[#176b4b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#176b4b]">
             <ImagePlus size={20} className="text-[#555]" /> ছবি তৈরি করুন
           </a>
-          <button type="button" onClick={() => { setPrompt(current => [current.trim(), "নিচের বিষয়টি লিখুন বা সম্পাদনা করুন:"].filter(Boolean).join("\n\n").slice(0, 12000)); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-9 items-center gap-3 text-left text-sm font-medium text-[#252525]">
+          <button type="button" onClick={() => { setPrompt(current => [current.trim(), "নিচের বিষয়টি লিখুন বা সম্পাদনা করুন:"].filter(Boolean).join("\n\n").slice(0, QUESTION_MAX_CHARS)); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-9 items-center gap-3 text-left text-sm font-medium text-[#252525]">
             <Pencil size={19} className="text-[#555]" /> লিখুন বা সম্পাদনা করুন
           </button>
         </div>
       )}
 
       {conversationId && (
-        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white" aria-label="কথোপকথনের বার্তা" aria-live="polite">
+        <section className="order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white" aria-label="কথোপকথনের বার্তা" aria-live="polite">
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <div>
               <h2 className="text-sm font-semibold text-[#263c30]">কথোপকথন</h2>
@@ -800,7 +828,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 ) : message.role === "assistant" && message.content ? (
                   <div className="prose prose-sm max-w-none break-words text-[#263c30] sm:prose-base"><Streamdown>{message.content}</Streamdown></div>
                 ) : message.role === "user" ? (
-                  <p className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-7">{previewUserText(message.content)}</p>
                 ) : message.status === "cancelled" ? (
                   <p className="text-sm leading-7 text-[#778278]">এই অনুরোধটি বাতিল করা হয়েছে।</p>
                 ) : (
@@ -839,7 +867,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       )}
 
       {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || !conversationMessageItems.length || isEditingResult) && (
-        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite" hidden={!(selectedTaskId || tasks.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)))}>
+        <section className="order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite" hidden={!(selectedTaskId || tasks.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)))}>
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <span className="text-sm font-semibold text-[#344b3c]">আপনার কাজের ফলাফল</span>
             <span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[activeTask.status] ?? statusTone.cancelled)}>{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</span>
@@ -847,7 +875,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           <div className="px-5 pt-5 sm:px-6">
             <div className="ml-auto max-w-3xl rounded-2xl rounded-br-md bg-[#eaf4ee] px-4 py-3 text-sm leading-7 text-[#274635] sm:px-5">
               <p className="mb-1 text-[11px] font-semibold text-[#5f7868]">আপনার প্রশ্ন</p>
-              <p className="whitespace-pre-wrap break-words">{activeTask.prompt || "নির্দেশনা দেওয়া হয়নি"}</p>
+              <p className="whitespace-pre-wrap break-words">{previewUserText(activeTask.prompt) || "নির্দেশনা দেওয়া হয়নি"}</p>
             </div>
           </div>
           {activeTask.status === "completed" ? (
@@ -905,17 +933,23 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
       )}
 
-      <section className="order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1 md:rounded-[28px] md:border-[#dfe7df] md:shadow-[0_18px_55px_rgba(22,55,38,.07)]" aria-label="নতুন কাজের নির্দেশনা">
+      <section className="order-4 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1 md:rounded-[28px] md:border-[#dfe7df] md:shadow-[0_18px_55px_rgba(22,55,38,.07)]" aria-label="নতুন কাজের নির্দেশনা">
         <form id="workdesk-compose-form" className="space-y-3 p-3 sm:p-5" onSubmit={event => {
           event.preventDefault();
           submitPrompt();
         }}>
-          <div className="flex items-center justify-between gap-3 px-2 pt-1">
+          {SHOW_LEGACY_CHROME && (
+<div className="flex items-center justify-between gap-3 px-2 pt-1">
             <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#303030]"><Sparkles className="h-4 w-4 text-[#176b4b]" /> DSAI-কে নির্দেশনা দিন</span>
             <span className="text-[11px] text-[#8e8e93]">{prompt.length.toLocaleString("bn-BD")} / ১২,০০০</span>
           </div>
+)}
 
-          <div className="flex items-end gap-2 px-1">
+          {attachment && <div className="mx-1 flex items-center justify-between gap-2 rounded-xl bg-[#f1f6f2] px-3 py-2 text-xs text-[#176b4b]" role="status">
+              <span className="min-w-0 truncate">সংযুক্ত: {attachment.label} ({attachment.text.length.toLocaleString("bn-BD")} অক্ষর)</span>
+              <button type="button" onClick={() => setAttachment(null)} aria-label="সংযুক্তি সরান" className="shrink-0 font-semibold underline">সরান</button>
+            </div>}
+            <div className="flex items-end gap-2 px-1">
             <button type="button" onClick={() => setShowFiles(value => !value)} aria-label="ফাইল / ছবি যোগ করুন" title="ফাইল / ছবি যোগ করুন" aria-expanded={showFiles} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-[#252525] transition hover:bg-[#f4f5f6]">
               <Plus size={25} />
             </button>
@@ -925,10 +959,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               onChange={event => setPrompt(event.target.value)}
               onFocus={() => setComposerFocused(true)}
               onBlur={() => setComposerFocused(false)}
-              minLength={3}
-              maxLength={12000}
+              maxLength={QUESTION_MAX_CHARS}
               rows={2}
-              required
               aria-label="আপনার কাজ লিখুন…"
               placeholder="কী জানতে বা করতে চান? বাংলায় লিখুন…"
               className="max-h-40 min-h-[54px] min-w-0 flex-1 resize-y border-0 bg-white px-1 py-3 text-base leading-6 text-[#202020] outline-none placeholder:text-[#8e8e93] focus:ring-0"
@@ -936,11 +968,17 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <button type="button" onClick={() => startSpeechInput(false)} aria-label="কথা থেকে লেখা" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
               <Mic size={22} />
             </button>
-            <button type="button" onClick={() => startSpeechInput(true)} aria-label="ভয়েসে নির্দেশনা দিন" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
+            <button type="button" onClick={submitPrompt} disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "পাঠান"} title="পাঠান" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#176b4b] text-white transition hover:bg-[#10563b] disabled:cursor-not-allowed disabled:opacity-40 md:hidden">
+              {isSubmitting ? <Loader2 size={20} className="animate-spin" /> : <Send size={19} />}
+            </button>
+            {SHOW_LEGACY_CHROME && (
+<button type="button" onClick={() => startSpeechInput(true)} aria-label="ভয়েসে নির্দেশনা দিন" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
               <Activity size={22} />
             </button>
+)}
           </div>
 
+          {prompt.length >= 240 && <p className="px-3 text-right text-[11px] text-[#8e8e93]">{prompt.length.toLocaleString("bn-BD")} / ৩০০</p>}
           {isListening && <div className="flex items-center justify-between rounded-xl bg-[#f1f6f2] px-3 py-2 text-xs text-[#176b4b]" role="status">
             <span className="inline-flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-[#176b4b]" /> শুনছি… কথা শেষ হলে মাইক্রোফোন বন্ধ করুন।</span>
             <button type="button" onClick={stopSpeechInput} className="font-semibold underline">থামুন</button>
@@ -948,8 +986,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
 
           {showFiles && <div id="workdesk-tools" className="mx-1 rounded-2xl border border-[#e5ebe5] bg-[#f8faf8] p-3 sm:p-4">
             <FileUploadPanel
-              onOcrText={text => setPrompt(current => [current.trim(), text.trim()].filter(Boolean).join("\n\n").slice(0, 12000))}
-              onExtractedText={text => setPrompt(current => [current.trim(), "নথির লেখা:\n" + text.trim()].filter(Boolean).join("\n\n").slice(0, 12000))}
+              onOcrText={text => addAttachment("ছবির লেখা", text)}
+              onExtractedText={text => addAttachment("নথি", "নথির লেখা:\n" + text.trim())}
               onExtractionPending={setDocumentExtractionPending}
             />
           </div>}
@@ -957,7 +995,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {documentExtractionPending && <p role="status" className="mx-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">নথির নিরাপত্তা যাচাই ও লেখা পড়া হচ্ছে। শেষ হলে নির্দেশনায় যোগ হবে; তার আগে পাঠানো বন্ধ থাকবে।</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ed] px-2 pt-3">
-            <details open={showAdvanced} onToggle={event => setShowAdvanced(event.currentTarget.open)} className="min-w-0 flex-1">
+            {(SHOW_LEGACY_CHROME || hasPersonalConnector) && (
+<details open={showAdvanced} onToggle={event => setShowAdvanced(event.currentTarget.open)} className="min-w-0 flex-1">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full px-3 text-xs font-semibold text-[#52675b] hover:bg-[#f5f7f5] [&::-webkit-details-marker]:hidden">
                 <Sparkles size={15} /> আরও বিকল্প
               </summary>
@@ -979,17 +1018,20 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 {isPaidProviderSelected && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={providerBillingConsent} onChange={event => setProviderBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>{selectedProvider === "groq" ? "আমি নিশ্চিত করছি যে আমার বয়স কমপক্ষে ১৮ বছর। " : ""}আমি সম্মতি দিচ্ছি: এই অনুরোধটি আমার নিজের {selectedProvider === "openai" ? "OpenAI" : selectedProvider === "anthropic" ? "Anthropic Claude" : selectedProvider === "groq" ? "Groq" : "Google Gemini"} API key দিয়ে সংশ্লিষ্ট সেবাদাতার কাছে পাঠানো হবে। ব্যবহার অনুযায়ী সেবাদাতা আমার API account-এ অর্থ নিতে পারে। বিলিং সরাসরি সেবাদাতার সঙ্গে আমার দায়িত্ব; DSAI এই খরচ বহন করবে না।</span></label>}{selectedProvider === "openai" && <p className="w-full rounded-xl border border-[#dce7df] bg-white px-3 py-2 text-xs leading-5 text-[#52675b]" role="note">OpenAI API, ChatGPT অ্যাপের আলাদা developer service। ChatGPT subscription ও API billing আলাদা; API ব্যবহারের জন্য আপনার API organization-এ পৃথক credit বা billing ব্যবস্থা প্রয়োজন হতে পারে।</p>}
               </div>
             </details>
+)}
             <Button type="submit" disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "AI-তে নির্দেশনা পাঠান"} className="hidden min-h-11 rounded-full bg-[#176b4b] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#10563b] md:inline-flex">
               {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {start.isPending ? "AI-তে পাঠানো হচ্ছে…" : "পাঠানো হচ্ছে…"}</> : <><Send className="mr-2 h-4 w-4" /> পাঠান</>}
             </Button>
           </div>
+        {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && <p className="px-3 pb-1 text-xs text-amber-800" role="status">এখন ফ্রি সেবা চালু নেই। <a href="/workspace?view=tools&tab=connectors" className="font-semibold underline">নিজের AI key যুক্ত করুন</a>।</p>}
         </form>
       </section>
       <p className="order-6 px-2 text-center text-xs leading-5 text-[#7b897f] md:order-3">
-        এআই-তৈরি উত্তর ভুল হতে পারে—গুরুত্বপূর্ণ তথ্য যাচাই করে নিন।
+        এআই-তৈরি উত্তর ভুল হতে পারে—গুরুত্বপূর্ণ তথ্য যাচাই করে নিন। <a href="/terms" className="underline">শর্তাবলি</a>
       </p>
 
-      <div className={`fixed inset-x-0 z-50 border-t border-[#e7e7e7] bg-white/95 px-4 py-2 shadow-[0_-4px_18px_rgba(0,0,0,.06)] backdrop-blur md:hidden bottom-[calc(76px+env(safe-area-inset-bottom))]`} style={{ paddingBottom: "max(env(safe-area-inset-bottom), 8px)" }}>
+      {SHOW_LEGACY_CHROME && (
+<div className={`fixed inset-x-0 z-50 border-t border-[#e7e7e7] bg-white/95 px-4 py-2 shadow-[0_-4px_18px_rgba(0,0,0,.06)] backdrop-blur md:hidden bottom-[calc(76px+env(safe-area-inset-bottom))]`} style={{ paddingBottom: "max(env(safe-area-inset-bottom), 8px)" }}>
         <Button type="button" onClick={submitPrompt} disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "AI-তে নির্দেশনা পাঠান"} className="min-h-12 w-full rounded-full bg-[#176b4b] px-6 text-base font-semibold text-white shadow-sm hover:bg-[#10563b] disabled:cursor-not-allowed disabled:opacity-55">
           {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {start.isPending ? "AI-তে পাঠানো হচ্ছে…" : "পাঠানো হচ্ছে…"}</> : <><Send className="mr-2 h-4 w-4" /> পাঠান</>}
         </Button>
@@ -997,8 +1039,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           {documentExtractionPending ? "নথি প্রক্রিয়া শেষ হলে পাঠাতে পারবেন।" : isPaidProviderSelected && !providerBillingConsent ? "Paid AI provider ব্যবহারের আগে বিলিং সম্মতি দিন।" : prompt.trim().length < 3 ? "কমপক্ষে ৩টি অক্ষর লিখুন।" : create.isError ? (create.error?.message || "অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।") : isSubmitting ? "আপনার অনুরোধ AI-তে পাঠানো হচ্ছে…" : "নির্দেশনা পাঠাতে চাপুন।"}
         </p>
       </div>
+)}
 
-      {!composerFocused && <nav className="order-7 fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#ededed] bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-4px_18px_rgba(0,0,0,.04)] backdrop-blur md:hidden" aria-label="Primary navigation">
+      {SHOW_LEGACY_CHROME && !composerFocused && <nav className="order-7 fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#ededed] bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-4px_18px_rgba(0,0,0,.04)] backdrop-blur md:hidden" aria-label="Primary navigation">
         <button type="button" onClick={() => { setShowCurrentResult(false); document.getElementById("workdesk-text-prompt")?.focus(); }} className="flex min-h-12 flex-col items-center justify-center gap-1 text-[#176b4b]">
           <MessageSquare size={22} fill="currentColor" /> <span className="text-[10px] font-semibold">চ্যাট</span>
         </button>

@@ -57,7 +57,7 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(workdesk).toContain("prose prose-base max-w-none");
     expect(workdesk).toContain("sm:prose-lg");
     expect(workdesk).toContain('aria-label="DSAI উত্তর"');
-    expect(workdesk).toContain("max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0");
+    expect(workdesk).toContain("max-w-7xl flex-col gap-y-4 pb-6 md:min-h-0 md:gap-y-8 md:pb-0");
     expect(workdesk).toContain("min-h-72 rounded-2xl border");
     expect(workdesk).not.toContain("max-h-[min(68vh,820px)]");
     expect(workdesk).toContain('isEditingResult ? (');

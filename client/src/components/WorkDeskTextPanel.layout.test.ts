@@ -5,7 +5,7 @@ const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), 
 
 describe("Work Desk responsive information order", () => {
   it("keeps conversations and tasks in one unified history list with composer and response surfaces", () => {
-    expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0');
+    expect(panel).toContain('flex min-h-[100dvh] w-full max-w-7xl flex-col gap-y-4 pb-6 md:min-h-0 md:gap-y-8 md:pb-0');
     expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
     expect(panel).toContain('placeholder="কাজ ও কথোপকথন খুঁজুন"');
     expect(panel).toContain("const historyItems = [");
@@ -17,8 +17,8 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("সর্বশেষ কাজ:");
     expect(panel).toContain("কথোপকথন ও আলাদা কাজের একীভূত তালিকা");
     expect(panel).toContain('aria-label="কাজের অবস্থা দিয়ে ফিল্টার"');
-    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
-    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('order-4 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
+    expect(panel).toContain('order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
     expect(panel).toContain('aria-label="নতুন কাজের নির্দেশনা"');
     expect(panel).toContain('aria-label="কথোপকথনের বার্তা"');
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
@@ -33,7 +33,7 @@ describe("Work Desk responsive information order", () => {
 
   it("renders the submitted prompt as a distinct user message before the AI response", () => {
     expect(panel).toContain("আপনার প্রশ্ন");
-    expect(panel).toContain("{activeTask.prompt || \"নির্দেশনা দেওয়া হয়নি\"}");
+    expect(panel).toContain("{previewUserText(activeTask.prompt) || \"নির্দেশনা দেওয়া হয়নি\"}");
     expect(panel).toContain('role="region" aria-label="DSAI উত্তর"');
     expect(panel).toContain("<Streamdown>{editedResult}</Streamdown>");
   });
@@ -69,19 +69,38 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('id="workdesk-tools"');
   });
 
-  it("keeps a mobile send action fixed above navigation and submits the actual composer form", () => {
+  it("keeps one inline send action in the composer and the legacy chrome switched off", () => {
     expect(panel).toContain('id="workdesk-compose-form"');
     expect(panel).toContain('onClick={submitPrompt}');
     expect(panel).toContain('type="button" onClick={submitPrompt} disabled={!canSubmit}');
-    expect(panel).toContain('fixed inset-x-0 z-50');
-    expect(panel).toContain('bottom-[calc(76px+env(safe-area-inset-bottom))]');
     expect(panel).toContain('className="hidden min-h-11 rounded-full');
     expect(panel).toContain('aria-live="polite"');
+    expect(panel).toContain("const SHOW_LEGACY_CHROME = false;");
+    expect(panel).toContain("{SHOW_LEGACY_CHROME && !composerFocused && <nav className=\"order-7 fixed");
+    expect(panel).toContain("SHOW_LEGACY_CHROME && usage.data && (");
+    expect(panel).toContain("(SHOW_LEGACY_CHROME || hasPersonalConnector)");
+  });
+
+  it("loads the free-route catalogue without opening options so the default send button can work", () => {
+    const start = panel.indexOf("const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery");
+    expect(start).toBeGreaterThan(-1);
+    expect(panel.slice(start, start + 200)).toContain("enabled: true");
+    expect(panel).not.toContain("enabled: showAdvanced");
+  });
+
+  it("caps the typed question at 300 characters and carries documents as a separate attachment", () => {
+    expect(panel).toContain("const QUESTION_MAX_CHARS = 300;");
+    expect(panel).toContain("const ATTACHMENT_MAX_CHARS = 11_000;");
+    expect(panel).toContain("maxLength={QUESTION_MAX_CHARS}");
+    expect(panel).toContain("{ prompt: fullPrompt,");
+    expect(panel).toContain("setAttachment(null)");
+    expect(panel).toContain("previewUserText(message.content)");
+    expect(panel).not.toContain("maxLength={12000}");
   });
 
   it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
     expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
-    expect(panel).toContain("enabled: showAdvanced");
+    expect(panel).toContain("enabled: true");
     expect(panel).toContain('aria-label="OpenRouter Free মডেল নির্বাচন"');
     expect(panel).toContain("modelCatalog.data?.models");
     expect(panel).toContain("requestedModel: selectedModel");
@@ -145,13 +164,13 @@ describe("Work Desk responsive information order", () => {
 });
 
   it("uses a conversation-first layout without hiding the user's prompt", () => {
-    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
-    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('order-4 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
+    expect(panel).toContain('order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
     expect(panel).toContain('!activeTask && !composerFocused');
     expect(panel).toContain('aria-label="কাজ শুরু করার পরিচিতি"');
     expect(panel).toContain("আজ কী করতে চান?");
     expect(panel).toContain("আপনার প্রশ্ন");
-    expect(panel).toContain('{activeTask.prompt || "নির্দেশনা দেওয়া হয়নি"}');
+    expect(panel).toContain('{previewUserText(activeTask.prompt) || "নির্দেশনা দেওয়া হয়নি"}');
     expect(panel).toContain('id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস"');
     expect(panel).not.toContain('min-h-[20vh] flex-1 md:hidden');
   });

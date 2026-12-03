@@ -13,6 +13,11 @@ import { buildGovernmentServiceGuidance, type GovernmentService } from "@/data/g
 export default function Workspace() {
   const { user, loading } = useAuth();
   const [skillPrompt, setSkillPrompt] = useState<{ id: string; prompt: string } | null>(null);
+  // Chat is the default view; services, tools and connections open on request (menu or ?view=tools).
+  const [view, setView] = useState<"chat" | "tools">(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("view") === "tools" || params.get("panel") === "marketplace" ? "tools" : "chat";
+  });
   const saveGovernmentService = trpc.access.create.useMutation({
     onSuccess: () => toast.success("সরকারি সেবাটি কাজের তালিকায় সংরক্ষিত হয়েছে।"),
     onError: () => toast.error("সেবাটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"),
@@ -25,6 +30,7 @@ export default function Workspace() {
 
   const useSkill = (prompt: string) => {
     setSkillPrompt({ id: createRequestId(), prompt });
+    setView("chat");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const useGovernmentService = (service: GovernmentService) => useSkill([
@@ -83,7 +89,10 @@ export default function Workspace() {
       </aside>
 
       <div className="min-w-0 space-y-6">
-        <WorkDeskTextPanel skillPrompt={skillPrompt} initialShowFiles={window.location.pathname === "/documents" || new URLSearchParams(window.location.search).get("panel") === "files"} />
+        {view === "chat" ? (
+        <WorkDeskTextPanel skillPrompt={skillPrompt} initialShowFiles={window.location.pathname === "/documents" || new URLSearchParams(window.location.search).get("panel") === "files"} onOpenTools={() => setView("tools")} />
+        ) : (<>
+        <button type="button" onClick={() => setView("chat")} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342]">← চ্যাটে ফিরুন</button>
         <section id="workdesk-tools" aria-label="কাজের সেবা ও টুল" className="scroll-mt-20 border-t border-[#e0e7e0] pt-5">
           <WorkDeskMarketplace
             isAdmin={user.role === "admin"}
@@ -108,6 +117,7 @@ export default function Workspace() {
           <summary className="cursor-pointer text-sm font-semibold text-[#42594b]">নথি গ্রহণের প্রমাণ</summary>
           <div className="pt-4"><ContractAcknowledgmentPanel /></div>
         </details>
+        </>)}
       </div>
     </div>
   </main>;
