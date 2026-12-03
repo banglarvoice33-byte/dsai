@@ -73,7 +73,7 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
 ];
 
 let sqlClient: ReturnType<typeof postgres> | undefined;
-function getSql() {
+export function getSql() {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) throw new Error("connector_database_unavailable");
   if (!sqlClient) {
@@ -88,13 +88,13 @@ function getSql() {
   return sqlClient;
 }
 
-function activeEncryptionKeyId(): string {
+export function activeEncryptionKeyId(): string {
   const keyId = process.env.DSAI_CONNECTOR_ACTIVE_KEY_ID || "legacy";
   if (!/^[a-zA-Z0-9_]{1,40}$/.test(keyId)) throw Object.assign(new Error("connector_encryption_not_configured"), { code: "CONNECTOR_ENCRYPTION_NOT_CONFIGURED" });
   return keyId;
 }
 
-function getEncryptionKey(keyId = activeEncryptionKeyId()): Buffer {
+export function getEncryptionKey(keyId = activeEncryptionKeyId()): Buffer {
   if (!/^[a-zA-Z0-9_]{1,40}$/.test(keyId)) throw Object.assign(new Error("connector_encryption_not_configured"), { code: "CONNECTOR_ENCRYPTION_NOT_CONFIGURED" });
   const variableName = keyId === "legacy" ? "DSAI_CONNECTOR_ENCRYPTION_KEY" : `DSAI_CONNECTOR_ENCRYPTION_KEY_${keyId}`;
   const encoded = process.env[variableName];
@@ -193,7 +193,7 @@ export function decryptConnectorSecret(
   return parsed;
 }
 
-async function consumeConnectorAttempt(userId: number) {
+export async function consumeConnectorAttempt(userId: number) {
   const now = Date.now();
   const windowStart = new Date(Math.floor(now / 60_000) * 60_000);
   const rows = await getSql().unsafe(

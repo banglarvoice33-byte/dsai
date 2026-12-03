@@ -22,6 +22,8 @@ import { contractAcknowledgmentEnabled, createContractAcknowledgment, listContra
 import { TRPCError } from "@trpc/server";
 import { getAdminOperationsSnapshot } from "./adminOperations";
 import { USER_CONNECTOR_PROVIDERS, connectUserConnector, disconnectUserConnector, listUserConnectors, testUserConnector } from "./userConnectors";
+import { toMcpTrpcError } from "./mcpErrorMap";
+import { addUserMcpServer, listUserMcpServers, refreshUserMcpServer, removeUserMcpServer, setUserMcpServerEnabled } from "./userMcpServers";
 import { getOptionalUserOpenRouterKey } from "./aiAssistant";
 import { getCapabilitySnapshot } from "./capabilityRegistry";
 import {
@@ -68,6 +70,38 @@ export const appRouter = router({
     status: adminProcedure.query(() => getAIProviderStatus()),
     test: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "gemini", "cloudflare"]), prompt: z.string().trim().min(1).max(4000) })).mutation(({ input }) => runAIProvider({ provider: input.provider, messages: [{ role: "user", content: input.prompt }], maxTokens: 512 })),
     benchmark: adminProcedure.input(z.object({ provider: z.enum(["openrouter", "xai", "gemini", "cloudflare"]) })).mutation(({ input }) => runBengaliProviderSmokeBenchmark(input.provider)),
+  }),
+  mcpServers: router({
+    list: protectedProcedure.query(({ ctx }) => listUserMcpServers(ctx.user.id)),
+    add: protectedProcedure
+      .input(z.object({
+        name: z.string().trim().min(1).max(80),
+        url: z.string().trim().min(12).max(2048),
+        authType: z.enum(["none", "api_key"]),
+        apiKey: z.string().trim().min(8).max(4096).optional(),
+      }).refine(value => value.authType === "none" || Boolean(value.apiKey), { message: "api_key_required", path: ["apiKey"] }))
+      .mutation(async ({ ctx, input }) => {
+        try { return await addUserMcpServer(ctx.user.id, input); }
+        catch (error) { throw toMcpTrpcError(error) ?? error; }
+      }),
+    refresh: protectedProcedure
+      .input(z.object({ id: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        try { return await refreshUserMcpServer(ctx.user.id, input.id); }
+        catch (error) { throw toMcpTrpcError(error) ?? error; }
+      }),
+    setEnabled: protectedProcedure
+      .input(z.object({ id: z.string().uuid(), enabled: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        try { return await setUserMcpServerEnabled(ctx.user.id, input.id, input.enabled); }
+        catch (error) { throw toMcpTrpcError(error) ?? error; }
+      }),
+    remove: protectedProcedure
+      .input(z.object({ id: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        try { return await removeUserMcpServer(ctx.user.id, input.id); }
+        catch (error) { throw toMcpTrpcError(error) ?? error; }
+      }),
   }),
   userConnectors: router({
     list: protectedProcedure.query(({ ctx }) => listUserConnectors(ctx.user.id)),
