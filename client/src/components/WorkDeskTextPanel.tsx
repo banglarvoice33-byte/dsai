@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import WorkDeskComposer from "@/components/WorkDeskComposer";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,9 @@ import {
   RefreshCw, RotateCcw, Save, Search, Send, ShieldCheck, Sparkles, WandSparkles,
   XCircle, Volume2, Square, Pencil,
   Ellipsis,
+  LayoutGrid,
+  Paperclip,
+  SquarePen,
 } from "lucide-react";
 import FileUploadPanel from "@/components/FileUploadPanel";
 import { Streamdown } from "streamdown";
@@ -465,60 +469,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
-  const stopSpeechInput = () => {
-    recognitionRef.current?.stop();
-    setIsListening(false);
-  };
-
-  const startSpeechInput = (continuous = false) => {
-    if (isListening) {
-      stopSpeechInput();
-      return;
-    }
-
-    const speechWindow = window as unknown as {
-      SpeechRecognition?: WorkDeskSpeechRecognitionConstructor;
-      webkitSpeechRecognition?: WorkDeskSpeechRecognitionConstructor;
-    };
-    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
-    if (!Recognition) {
-      toast.error("এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়।");
-      return;
-    }
-
-    try {
-      const recognition = new Recognition();
-      recognition.lang = language === "en" ? "en-US" : "bn-BD";
-      recognition.continuous = continuous;
-      recognition.interimResults = false;
-      recognition.onresult = event => {
-        const transcript = Array.from(
-          { length: event.results.length - event.resultIndex },
-          (_, index) => event.results[event.resultIndex + index][0]?.transcript ?? "",
-        ).join(" ").trim();
-        if (transcript) {
-          setPrompt(current => [current.trim(), transcript].filter(Boolean).join(" ").slice(0, QUESTION_MAX_CHARS));
-        }
-      };
-      recognition.onerror = () => {
-        setIsListening(false);
-        recognitionRef.current = null;
-        toast.error("মাইক্রোফোন ইনপুট পাওয়া যায়নি। ব্রাউজারের microphone permission পরীক্ষা করুন।");
-      };
-      recognition.onend = () => {
-        setIsListening(false);
-        recognitionRef.current = null;
-      };
-      recognitionRef.current = recognition;
-      recognition.start();
-      setIsListening(true);
-    } catch {
-      recognitionRef.current = null;
-      setIsListening(false);
-      toast.error("ভয়েস ইনপুট শুরু করা যায়নি। আবার চেষ্টা করুন।");
-    }
-  };
-
   const startNewChat = () => {
     if (documentExtractionPending || create.isPending) {
       toast.info("বর্তমান কাজ বা নথি প্রক্রিয়া শেষ হলে নতুন চ্যাট শুরু করুন।");
@@ -949,40 +899,31 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <span className="min-w-0 truncate">সংযুক্ত: {attachment.label} ({attachment.text.length.toLocaleString("bn-BD")} অক্ষর)</span>
               <button type="button" onClick={() => setAttachment(null)} aria-label="সংযুক্তি সরান" className="shrink-0 font-semibold underline">সরান</button>
             </div>}
-            <div className="flex items-end gap-2 px-1">
-            <button type="button" onClick={() => setShowFiles(value => !value)} aria-label="ফাইল / ছবি যোগ করুন" title="ফাইল / ছবি যোগ করুন" aria-expanded={showFiles} className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-[#252525] transition hover:bg-[#f4f5f6]">
-              <Plus size={25} />
-            </button>
-            <textarea
-              id="workdesk-text-prompt"
+            <WorkDeskComposer
+              inputId="workdesk-text-prompt"
+              label="আপনার কাজ লিখুন…"
               value={prompt}
-              onChange={event => setPrompt(event.target.value)}
-              onFocus={() => setComposerFocused(true)}
-              onBlur={() => setComposerFocused(false)}
+              onChange={setPrompt}
+              onSubmit={submitPrompt}
+              busy={isSubmitting}
+              canSubmit={canSubmit}
               maxLength={QUESTION_MAX_CHARS}
-              rows={2}
-              aria-label="আপনার কাজ লিখুন…"
+              onFocusChange={setComposerFocused}
+              speechLang={language === "en" ? "en-US" : "bn-BD"}
               placeholder="কী জানতে বা করতে চান? বাংলায় লিখুন…"
-              className="max-h-40 min-h-[54px] min-w-0 flex-1 resize-y border-0 bg-white px-1 py-3 text-base leading-6 text-[#202020] outline-none placeholder:text-[#8e8e93] focus:ring-0"
+              actions={[
+                { id: "files", label: "ফাইল / ছবি যোগ করুন", description: "নথি বা ছবি থেকে লেখা বের করে সংযুক্ত করুন", icon: Paperclip, onSelect: () => setShowFiles(true) },
+                ...(onOpenTools ? [{ id: "tools", label: "সরকারি সেবা ও টুল", description: "সেবা, দক্ষতা ও সংযোগ", icon: LayoutGrid, onSelect: onOpenTools }] : []),
+                { id: "new-chat", label: "নতুন চ্যাট", icon: SquarePen, onSelect: startNewChat },
+              ]}
+              models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel
+                ? [{ id: "", label: "স্বয়ংক্রিয় Free routing" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
+                : []}
+              modelId={selectedModel}
+              onModelChange={setSelectedModel}
             />
-            <button type="button" onClick={() => startSpeechInput(false)} aria-label="কথা থেকে লেখা" aria-pressed={isListening} title="কথা লিখে নিন" className={`grid h-11 w-9 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
-              <Mic size={22} />
-            </button>
-            <button type="button" onClick={submitPrompt} disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "পাঠান"} title="পাঠান" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#176b4b] text-white transition hover:bg-[#10563b] disabled:cursor-not-allowed disabled:opacity-40 md:hidden">
-              {isSubmitting ? <Loader2 size={20} className="animate-spin" /> : <Send size={19} />}
-            </button>
-            {SHOW_LEGACY_CHROME && (
-<button type="button" onClick={() => startSpeechInput(true)} aria-label="ভয়েসে নির্দেশনা দিন" aria-pressed={isListening} title="ভয়েসে নির্দেশনা দিন" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#e1e8e1] bg-white transition ${isListening ? "border-[#9bbca7] bg-[#eaf4ee] text-[#176b4b]" : "text-[#647167] hover:bg-[#f4f7f4]"}`}>
-              <Activity size={22} />
-            </button>
-)}
-          </div>
 
           {prompt.length >= 240 && <p className="px-3 text-right text-[11px] text-[#8e8e93]">{prompt.length.toLocaleString("bn-BD")} / ৩০০</p>}
-          {isListening && <div className="flex items-center justify-between rounded-xl bg-[#f1f6f2] px-3 py-2 text-xs text-[#176b4b]" role="status">
-            <span className="inline-flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-[#176b4b]" /> শুনছি… কথা শেষ হলে মাইক্রোফোন বন্ধ করুন।</span>
-            <button type="button" onClick={stopSpeechInput} className="font-semibold underline">থামুন</button>
-          </div>}
 
           {showFiles && <div id="workdesk-tools" className="mx-1 rounded-2xl border border-[#e5ebe5] bg-[#f8faf8] p-3 sm:p-4">
             <FileUploadPanel
@@ -994,7 +935,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
 
           {documentExtractionPending && <p role="status" className="mx-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">নথির নিরাপত্তা যাচাই ও লেখা পড়া হচ্ছে। শেষ হলে নির্দেশনায় যোগ হবে; তার আগে পাঠানো বন্ধ থাকবে।</p>}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ed] px-2 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-2">
             {(SHOW_LEGACY_CHROME || hasPersonalConnector) && (
 <details open={showAdvanced} onToggle={event => setShowAdvanced(event.currentTarget.open)} className="min-w-0 flex-1">
               <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full px-3 text-xs font-semibold text-[#52675b] hover:bg-[#f5f7f5] [&::-webkit-details-marker]:hidden">
@@ -1019,9 +960,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               </div>
             </details>
 )}
-            <Button type="submit" disabled={!canSubmit} aria-label={isSubmitting ? "অনুরোধ পাঠানো হচ্ছে" : "AI-তে নির্দেশনা পাঠান"} className="hidden min-h-11 rounded-full bg-[#176b4b] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#10563b] md:inline-flex">
-              {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {start.isPending ? "AI-তে পাঠানো হচ্ছে…" : "পাঠানো হচ্ছে…"}</> : <><Send className="mr-2 h-4 w-4" /> পাঠান</>}
-            </Button>
+            {isSubmitting && <p role="status" className="inline-flex items-center gap-2 text-xs text-[#52675b]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {start.isPending ? "AI-তে পাঠানো হচ্ছে…" : "পাঠানো হচ্ছে…"}</p>}
           </div>
         {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && <p className="px-3 pb-1 text-xs text-amber-800" role="status">এখন ফ্রি সেবা চালু নেই। <a href="/workspace?view=tools&tab=connectors" className="font-semibold underline">নিজের AI key যুক্ত করুন</a>।</p>}
         </form>
