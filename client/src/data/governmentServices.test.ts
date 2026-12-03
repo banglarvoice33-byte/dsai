@@ -87,4 +87,8 @@ describe("government service directory", () => {
     expect(guidance).toContain("আগে প্রস্তুত করুন");
     expect(guidance).toContain("e-TIN");
   });
+  it("orders fire and import-export prerequisites correctly", () => {
+    expect(resolveServicePath("irc-erc").map(service => service.id)).toEqual(["etin", "trade-license", "irc-erc"]);
+    expect(resolveServicePath("fire-noc").map(service => service.id)).toEqual(["etin", "fire-noc"]);
+  });
 });
