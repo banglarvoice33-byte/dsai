@@ -43,7 +43,14 @@ export default function WorkDeskMarketplace({
   onSaveGovernmentService: (service: GovernmentService) => void;
   isAdmin: boolean;
 }) {
-  const [tab, setTab] = useState<MarketplaceTab>("government");
+  const initialTab = new URLSearchParams(window.location.search).get("tab");
+const [tab, setTab] = useState<MarketplaceTab>(
+  initialTab === "connectors"
+    ? "connectors"
+    : initialTab === "skills"
+      ? "skills"
+      : "government",
+);
   // AI Hub links directly to connector setup without auto-submitting or changing account state.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("panel") === "marketplace") setTab("connectors");

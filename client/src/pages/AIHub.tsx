@@ -84,7 +84,7 @@ export default function AIHub() {
               <p className="mt-1 text-xs leading-5 text-[#5d6d62]">{provider.id === "chatgpt" ? "ChatGPT অ্যাপ সরাসরি ব্যবহার করুন; এটি OpenAI-এর আলাদা developer service থেকে ভিন্ন।" : provider.id === "openai-platform" ? "OpenAI developer service আলাদা সংযোগ; provider-এর নিজস্ব billing প্রযোজ্য।" : `নিজস্ব ${provider.name} সংযোগ দিয়ে DSAI Work Desk-এ ব্যবহার করুন; provider billing আলাদা।`}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white">{index === 0 ? "ChatGPT খুলুন" : index === 1 ? "OpenAI Platform খুলুন" : "অফিসিয়াল সাইট খুলুন"} <ArrowUpRight size={12} /></a>}
-                {index > 0 && connected && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজস্ব সংযোগ সেটআপ <ArrowUpRight size={12} /></Link>}
+                {index > 0 && connected && <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a]">নিজস্ব সংযোগ সেটআপ <ArrowUpRight size={12} /></Link>}
               </div>
             </article>;
           })}
@@ -98,7 +98,7 @@ export default function AIHub() {
             <p className="mt-1 max-w-2xl text-sm leading-6 text-[#607166]">নিজের সংযোগ-তথ্য দিয়ে DSAI Work Desk-এ সমর্থিত AI সেবা ব্যবহার করুন, অথবা ChatGPT সরাসরি খুলুন। ChatGPT subscription এবং API billing আলাদা।</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
-            <Link href="/workspace?panel=marketplace" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ পরিচালনা <ArrowUpRight size={15} /></Link>
+            <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#176b4b] px-4 text-sm font-semibold text-white hover:bg-[#10563b]">নিজের AI সংযোগ পরিচালনা <ArrowUpRight size={15} /></Link>
             <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342] hover:bg-[#f5f8f5]">ChatGPT খুলুন <ArrowUpRight size={15} /></a>
           </div>
         </div>
@@ -170,7 +170,7 @@ export default function AIHub() {
                   <p className="mt-1 flex-1 text-xs leading-5 text-[#5d6d62]">{provider.purpose}</p>
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-[#edf1ed] pt-2">
                     {referralUrl && <a href={referralUrl} target="_blank" rel="noopener noreferrer" aria-label={provider.name + " অফিসিয়াল সাইট খুলুন (নতুন ট্যাবে)"} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#176b4b] px-3 text-[11px] font-semibold text-white hover:bg-[#10563b]">অফিসিয়াল সাইট <ArrowUpRight size={12} /></a>}
-                    {active && <Link href="/workspace?panel=marketplace" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a] hover:border-[#9bbca7]">DSAI-তে সংযোগ দিন <ArrowUpRight size={12} /></Link>}
+                    {active && <Link href="/workspace?panel=marketplace&tab=connectors" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#dce6dd] px-3 text-[11px] font-semibold text-[#52675a] hover:border-[#9bbca7]">DSAI-তে সংযোগ দিন <ArrowUpRight size={12} /></Link>}
                   </div>
                 </article>;
               })}
