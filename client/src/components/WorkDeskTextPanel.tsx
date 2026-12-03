@@ -750,7 +750,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       )}
 
       {conversationId && (
-        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white" aria-label="কথোপকথনের বার্তা" aria-live="polite">
+        <section className="order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white" aria-label="কথোপকথনের বার্তা" aria-live="polite">
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <div>
               <h2 className="text-sm font-semibold text-[#263c30]">কথোপকথন</h2>
@@ -839,7 +839,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       )}
 
       {activeTask && showCurrentResult && (!conversationId || conversationMessages.isError || !conversationMessageItems.length || isEditingResult) && (
-        <section className="order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite" hidden={!(selectedTaskId || tasks.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)))}>
+        <section className="order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white shadow-[0_8px_28px_rgba(22,55,38,.04)]" aria-label="আপনার কাজের ফলাফল" aria-live="polite" hidden={!(selectedTaskId || tasks.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)))}>
           <div className="flex items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-3">
             <span className="text-sm font-semibold text-[#344b3c]">আপনার কাজের ফলাফল</span>
             <span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[activeTask.status] ?? statusTone.cancelled)}>{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</span>
@@ -905,7 +905,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </section>
       )}
 
-      <section className="order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1 md:rounded-[28px] md:border-[#dfe7df] md:shadow-[0_18px_55px_rgba(22,55,38,.07)]" aria-label="নতুন কাজের নির্দেশনা">
+      <section className="order-4 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1 md:rounded-[28px] md:border-[#dfe7df] md:shadow-[0_18px_55px_rgba(22,55,38,.07)]" aria-label="নতুন কাজের নির্দেশনা">
         <form id="workdesk-compose-form" className="space-y-3 p-3 sm:p-5" onSubmit={event => {
           event.preventDefault();
           submitPrompt();

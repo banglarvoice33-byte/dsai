@@ -17,8 +17,8 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("সর্বশেষ কাজ:");
     expect(panel).toContain("কথোপকথন ও আলাদা কাজের একীভূত তালিকা");
     expect(panel).toContain('aria-label="কাজের অবস্থা দিয়ে ফিল্টার"');
-    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
-    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('order-4 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white');
+    expect(panel).toContain('order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
     expect(panel).toContain('aria-label="নতুন কাজের নির্দেশনা"');
     expect(panel).toContain('aria-label="কথোপকথনের বার্তা"');
     expect(panel).toContain('aria-label="আপনার কাজের ফলাফল"');
@@ -145,8 +145,8 @@ describe("Work Desk responsive information order", () => {
 });
 
   it("uses a conversation-first layout without hiding the user's prompt", () => {
-    expect(panel).toContain('order-3 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
-    expect(panel).toContain('order-4 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
+    expect(panel).toContain('order-4 relative z-10 overflow-hidden rounded-[28px] border border-[#e7e7e7] bg-white shadow-[0_8px_30px_rgba(0,0,0,.08)] md:order-1');
+    expect(panel).toContain('order-3 md:order-2 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white');
     expect(panel).toContain('!activeTask && !composerFocused');
     expect(panel).toContain('aria-label="কাজ শুরু করার পরিচিতি"');
     expect(panel).toContain("আজ কী করতে চান?");
