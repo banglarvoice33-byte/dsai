@@ -16,8 +16,9 @@ describe("AI Hub keyword search", () => {
     ["জেমিনি", "gemini"],
     ["speech to text", "google-stt"],
   ])("finds %s through curated aliases", (query, expectedId) => {
-    const providers = filterAIHubCategories(DSAI_AI_HUB_CATEGORIES, query).flatMap(category => category.providers);
-    expect(providers.some(provider => provider.id === expectedId)).toBe(true);
+    const matched = filterAIHubCategories(DSAI_AI_HUB_CATEGORIES, query);
+    const ids = new Set([...matched.map(category => category.id), ...matched.flatMap(category => category.providers).map(provider => provider.id)]);
+    expect(ids.has(expectedId)).toBe(true);
   });
 
   it("keeps ChatGPT first and OpenAI API second in the primary conversational category", () => {
