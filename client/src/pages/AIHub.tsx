@@ -68,6 +68,7 @@ export default function AIHub() {
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
       <section className="rounded-2xl border border-[#e1e8e1] bg-white p-3 shadow-sm sm:p-4" aria-labelledby="ai-hub-search-heading">
         <h1 id="ai-hub-search-heading" className="text-xl font-semibold text-[#20372c] sm:text-2xl">AI সেবা খুঁজুন</h1>
+        <p className="mt-1 text-xs leading-5 text-[#64746a]">ChatGPT প্রথম, OpenAI API দ্বিতীয়। অন্য সেবাগুলো সক্ষমতা অনুযায়ী শ্রেণিবদ্ধ।</p>
         <p className="mt-1 text-sm leading-6 text-[#607166]">কাজ, বিভাগ বা সেবার নাম দিয়ে খুঁজুন। তালিকাভুক্ত সেবা DSAI-তে সংযুক্ত বা চালু—এমন নয়।</p>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
