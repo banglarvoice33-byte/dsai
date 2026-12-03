@@ -296,7 +296,7 @@ export const governmentServices: GovernmentService[] = [
     description: "ব্যবসা পরিচালনার জন্য স্থানীয় সংস্থার ট্রেড লাইসেন্স আবেদন ও নবায়নের অনলাইন পোর্টাল।",
     officialUrl: "https://www.etradelicense.gov.bd/URegistration",
     workflow: "government",
-    aliases: ["trade license","trade licence","ট্রেড লাইসেন্স","ই-ট্রেড লাইসেন্স","ব্যবসার লাইসেন্স"],
+    aliases: ["trade license","trade licence","ট্রেড লাইসেন্স","ই-ট্রেড লাইসেন্স"],
     guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
     prerequisites: ["etin"],
     verifiedAt: "2026-12-03",
@@ -380,10 +380,27 @@ export function buildGovernmentServiceGuidance(service: GovernmentService): stri
     `আপনার অনুরোধ অনুযায়ী ${service.title} সেবাটি প্রাসঙ্গিক।`,
     `দায়িত্বপ্রাপ্ত সংস্থা: ${service.agency}`,
     `সরকারি পোর্টাল: ${service.officialUrl}`,
+    ...(resolveServicePath(service.id).length > 1 ? [`আগে প্রস্তুত করুন: ${resolveServicePath(service.id).map(item => item.title).join(" → ")}`] : []),
     ...(service.guidanceUrl ? [`NBR-এর সরকারি নির্দেশনা: ${service.guidanceUrl}`] : []),
     "শুরু করার আগে:",
     steps,
     `DSAI-এর সীমা: ${service.boundary}`,
     "সরকারি পোর্টালে দেখানো সর্বশেষ নিয়ম, ফি ও যোগ্যতা অনুসরণ করুন। কোনো OTP বা পাসওয়ার্ড এখানে শেয়ার করবেন না।"
   ].join("\n\n");
+}
+
+export function resolveServicePath(targetId: string): GovernmentService[] {
+  const byId = new Map(governmentServices.map(service => [service.id, service]));
+  const ordered: GovernmentService[] = [];
+  const seen = new Set<string>();
+  const visit = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const service = byId.get(id);
+    if (!service) return;
+    for (const prerequisite of service.prerequisites ?? []) visit(prerequisite);
+    ordered.push(service);
+  };
+  visit(targetId);
+  return ordered;
 }
