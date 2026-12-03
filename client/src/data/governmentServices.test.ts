@@ -52,4 +52,27 @@ describe("government service directory", () => {
       expect(service.boundary.trim().length).toBeGreaterThan(10);
     }
   });
+  it("keeps service prerequisites valid and acyclic", () => {
+    const byId = new Map(governmentServices.map(service => [service.id, service]));
+    const visiting = new Set<string>();
+    const done = new Set<string>();
+    const visit = (id: string) => {
+      if (done.has(id)) return;
+      expect(visiting.has(id), `cycle at ${id}`).toBe(false);
+      visiting.add(id);
+      for (const prerequisite of byId.get(id)?.prerequisites ?? []) {
+        expect(byId.has(prerequisite), `${id} -> ${prerequisite}`).toBe(true);
+        visit(prerequisite);
+      }
+      visiting.delete(id);
+      done.add(id);
+    };
+    for (const service of governmentServices) visit(service.id);
+  });
+
+  it("uses ISO dates for verifiedAt", () => {
+    for (const service of governmentServices) {
+      if (service.verifiedAt) expect(service.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
 });

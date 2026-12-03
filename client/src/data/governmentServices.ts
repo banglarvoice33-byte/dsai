@@ -13,6 +13,8 @@ export type GovernmentService = {
   boundary: string;
   aliases?: string[];
   guidanceUrl?: string;
+  prerequisites?: string[];
+  verifiedAt?: string;
 };
 
 /**
@@ -49,6 +51,8 @@ export const governmentServices: GovernmentService[] = [
   },
   {
     id: "egp",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
     title: "সরকারি টেন্ডার ও e-GP",
     agency: "Bangladesh Public Procurement Authority (BPPA)",
     category: "tender",
@@ -282,6 +286,53 @@ export const governmentServices: GovernmentService[] = [
     aliases: ["mygov", "মাইগভ", "মাই গভ", "সরকারি এক ঠিকানার সেবা", "সরকারি সেবা আবেদন"],
     preparation: ["সেবাগ্রহীতার ধরন ও প্রয়োজনীয় সেবা নির্বাচন করুন", "দপ্তরভিত্তিক নির্দেশনা, যোগ্যতা, ফি ও প্রয়োজনীয় নথি যাচাই করুন", "ব্যক্তিগত তথ্য বা পরিচয়পত্র কেবল সরকারি myGov পোর্টালেই দিন"],
     boundary: "DSAI myGov account-এ প্রবেশ, OTP, ফি প্রদান, আবেদন জমা বা সরকারি অনুমোদন করে না।"
+  },
+  {
+    id: "trade-license",
+    title: "ট্রেড লাইসেন্স (ই-ট্রেড লাইসেন্স)",
+    agency: "স্থানীয় সরকার বিভাগ / সিটি কর্পোরেশন ও পৌরসভা",
+    category: "business",
+    categoryLabel: "ব্যবসা",
+    description: "ব্যবসা পরিচালনার জন্য স্থানীয় সংস্থার ট্রেড লাইসেন্স আবেদন ও নবায়নের অনলাইন পোর্টাল।",
+    officialUrl: "https://www.etradelicense.gov.bd/URegistration",
+    workflow: "government",
+    aliases: ["trade license","trade licence","ট্রেড লাইসেন্স","ই-ট্রেড লাইসেন্স","ব্যবসার লাইসেন্স"],
+    guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
+    preparation: ["ব্যবসার ধরন, প্রতিষ্ঠানের নাম ও ঠিকানা এবং কোন সিটি কর্পোরেশন, পৌরসভা বা ইউনিয়ন পরিষদের আওতায় ব্যবসা, তা ঠিক করুন", "সিটি কর্পোরেশন বা পৌরসভা এলাকায় ট্রেড লাইসেন্স নেওয়া ও নবায়নে আয়কর রিটার্ন দাখিলের প্রমাণ লাগে; তাই e-TIN আগে প্রস্তুত রাখুন", "আবেদনকারীর NID, ছবি ও প্রতিষ্ঠানের ঠিকানার প্রমাণসহ স্থানীয় সংস্থার সর্বশেষ চেকলিস্ট মিলিয়ে নিন"],
+    boundary: "সব স্থানীয় সংস্থা এই পোর্টালে অন্তর্ভুক্ত কি না নিশ্চিত নয়; আবেদন, ফি ও লাইসেন্স ইস্যু সংশ্লিষ্ট স্থানীয় সংস্থার প্রক্রিয়াতেই হবে।"
+  },
+  {
+    id: "bin-vat",
+    title: "VAT নিবন্ধন (BIN)",
+    agency: "জাতীয় রাজস্ব বোর্ড (NBR)",
+    category: "tax",
+    categoryLabel: "কর",
+    description: "VAT আইন-বিধি, ফরম ও eVAT সেবার সরকারি পোর্টাল; BIN নিবন্ধনের তথ্যের প্রধান উৎস।",
+    officialUrl: "https://vat.gov.bd/",
+    workflow: "government",
+    aliases: ["bin","vat","vat registration","ভ্যাট","বিআইএন","ভ্যাট নিবন্ধন"],
+    prerequisites: ["etin","trade-license"],
+    verifiedAt: "2026-12-03",
+    preparation: ["ব্যবসার ধরন, ঠিকানা ও ব্যাংক হিসাবের তথ্য প্রস্তুত রাখুন", "e-TIN ও ট্রেড লাইসেন্স আগে নিশ্চিত করুন; কোন নথি লাগবে তা VAT Online-এর সর্বশেষ নির্দেশনায় মিলিয়ে নিন", "আপনার ব্যবসা VAT নিবন্ধনযোগ্য কি না এবং প্রযোজ্য টার্নওভার-সীমা NBR-এর সর্বশেষ নিয়মে যাচাই করুন"],
+    boundary: "BIN আবেদন, যাচাই ও ইস্যু NBR-এর VAT পোর্টালেই হবে। DSAI শুধু প্রস্তুতি ও নির্দেশনায় সহায়তা করে।"
+  },
+  {
+    id: "doe-clearance",
+    title: "পরিবেশগত ছাড়পত্র (DoE)",
+    agency: "পরিবেশ অধিদপ্তর (DoE)",
+    category: "business",
+    categoryLabel: "ব্যবসা",
+    description: "অবস্থানগত ও পরিবেশগত ছাড়পত্র, নবায়ন, ToR ও EIA অনুমোদন এবং ফি পরিশোধের সরকারি পোর্টাল।",
+    officialUrl: "https://doe.gov.bd/",
+    workflow: "government",
+    aliases: ["environment clearance","ecc","পরিবেশ ছাড়পত্র","পরিবেশগত ছাড়পত্র","পরিবেশ অধিদপ্তর"],
+    guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
+    preparation: ["শিল্প বা প্রকল্প কোন শ্রেণির (সবুজ, কমলা-ক, কমলা-খ, লাল) তা DoE-র তালিকায় যাচাই করুন", "অবস্থানগত ও পরিবেশগত ছাড়পত্রের ক্রম এবং প্রয়োজনীয় কাগজপত্র DoE-র সর্বশেষ নির্দেশনায় মিলিয়ে নিন", "পরিবেশ ছাড়পত্র নেওয়া ও নবায়নে আয়কর রিটার্ন দাখিলের প্রমাণ লাগে; e-TIN প্রস্তুত রাখুন", "বিনিয়োগ-সংক্রান্ত আবেদন BIDA ওয়ান স্টপ সার্ভিসের মাধ্যমে করার নির্দেশ DoE পাতায় আছে"],
+    boundary: "ছাড়পত্রের শ্রেণি, ফি ও প্রয়োজনীয় নথি DoE নির্ধারণ করে; DSAI আবেদন, ফি পরিশোধ বা ছাড়পত্র প্রাপ্তির নিশ্চয়তা দেয় না।"
   }
 ];
 
