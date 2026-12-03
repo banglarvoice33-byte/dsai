@@ -8,6 +8,10 @@ import { buildWorkDeskConversationContext } from "@shared/workDeskConversationCo
 const MAX_PROMPT_CHARS = 12_000;
 const LEASE_SECONDS = 90;
 const MAX_BATCH_SIZE = 3;
+/** Fair-use cap for the DSAI-funded free route. Personal connectors follow their own provider's limits. */
+export const FREE_ROUTE_DAILY_QUESTION_LIMIT = 20;
+/** Output ceiling (tokens) for the DSAI-funded free route. Personal connectors keep their own, larger budget. */
+export const FREE_ROUTE_MAX_OUTPUT_TOKENS = 500;
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
@@ -194,6 +198,24 @@ export async function createWorkDeskTextTask(input: {
   const conversationId = input.conversationId
     ?? (priorRequest as unknown as Array<{ conversation_id: string }>)[0]?.conversation_id
     ?? randomUUID();
+  // A replay of an existing idempotency key never consumes quota; only a new DSAI-funded question does.
+  if (!input.provider && !(priorRequest as unknown as unknown[]).length) {
+    const usage = await db.execute(sql`
+      SELECT count(*)::int AS used
+      FROM private.workdesk_text_tasks
+      WHERE user_id = ${input.userId}
+        AND requested_provider IS NULL
+        AND created_at > now() - interval '24 hours'
+        AND status NOT IN ('failed', 'cancelled')
+    `);
+    const used = Number((usage as unknown as Array<{ used: number }>)[0]?.used ?? 0);
+    if (used >= FREE_ROUTE_DAILY_QUESTION_LIMIT) {
+      throw Object.assign(
+        new Error("বিনামূল্যের সীমা শেষ: ২৪ ঘণ্টায় ২০টি প্রশ্ন করা যায়। নিজের AI সংযোগ যুক্ত করুন, অথবা কিছুক্ষণ পরে আবার চেষ্টা করুন।"),
+        { code: "TOO_MANY_REQUESTS" },
+      );
+    }
+  }
   const conversation = await db.execute(sql`
     INSERT INTO private.workdesk_text_conversations (id, user_id, title)
     VALUES (${conversationId}::uuid, ${input.userId}, ${prompt.slice(0, 160)})
@@ -626,7 +648,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               })
           : runAIProviderWithFallback({
               messages,
-              maxTokens: 1400,
+              maxTokens: FREE_ROUTE_MAX_OUTPUT_TOKENS,
               requestIdentity: String(row.user_id),
               preferredProvider: "openrouter",
               signal,
