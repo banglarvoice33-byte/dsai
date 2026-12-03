@@ -555,6 +555,22 @@ export function buildAIProviderFallbackOrder(options: {
   ]));
 }
 
+/**
+ * Optional ordered OpenRouter ":free" model preference for the DSAI-funded route, read from
+ * FREE_ROUTE_OPENROUTER_MODELS (comma separated). Without it the account-level "openrouter/free"
+ * router picks a different model on every request, which makes Bengali quality inconsistent.
+ * At most two pinned models are tried, then the default router as the final attempt.
+ */
+export function buildOpenRouterModelAttempts(raw: string | undefined, maxPinned = 2): Array<string | undefined> {
+  const pinned: string[] = [];
+  for (const candidate of (raw ?? "").split(",")) {
+    const id = candidate.trim();
+    if (id.length > 0 && id.length <= 160 && /^[A-Za-z0-9._~/-]+:free$/.test(id) && !pinned.includes(id)) pinned.push(id);
+    if (pinned.length >= maxPinned) break;
+  }
+  return [...pinned, undefined];
+}
+
 export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "provider"> & { preferredProvider?: AIProvider; allowGemini?: boolean }) {
   throwIfRequestAborted(input.signal);
   if (process.env.AI_PROVIDERS_ENABLED !== "true") throw Object.assign(new Error("ai_providers_disabled"), { code: "AI_PROVIDERS_DISABLED", status: 503 });
@@ -570,6 +586,19 @@ export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "
   const failures: string[] = [];
   for (const provider of order) {
     try {
+      if (provider === "openrouter" && !input.model) {
+        // A stale or failing pinned model fails fast (the catalogue check runs before any quota is spent).
+        let lastError: unknown;
+        for (const model of buildOpenRouterModelAttempts(process.env.FREE_ROUTE_OPENROUTER_MODELS)) {
+          try {
+            return await runAIProvider({ ...input, provider, model, requestIdentity: undefined }, { skipRateLimit: true });
+          } catch (attemptError) {
+            if (input.signal?.aborted) throw attemptError;
+            lastError = attemptError;
+          }
+        }
+        throw lastError;
+      }
       return await runAIProvider({ ...input, provider, requestIdentity: undefined }, { skipRateLimit: true });
     } catch (error) {
       // Cancellation is an owner action, not a provider outage: never spend quota on fallbacks.
