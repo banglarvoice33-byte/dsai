@@ -59,9 +59,9 @@ describe("Work Desk responsive information order", () => {
 
   it("keeps primary workspace controls connected to real handlers", () => {
     expect(panel).toContain("onClick={startNewChat}");
-    expect(panel).toContain("onClick={() => setShowFiles(value => !value)}");
-    expect(panel).toContain("onClick={() => startSpeechInput(false)}");
-    expect(panel).toContain("onClick={() => startSpeechInput(true)}");
+    expect(panel).toContain('onSelect: () => setShowFiles(true)');
+    expect(panel).toContain('speechLang={language === "en" ? "en-US" : "bn-BD"}');
+    expect(panel).not.toContain("startSpeechInput");
     expect(panel).toContain("create.mutate(submission)");
     expect(panel).toContain('href="/ai-hub"');
     expect(panel).toContain('onClick={() => setShowFiles(true)}');
@@ -71,9 +71,9 @@ describe("Work Desk responsive information order", () => {
 
   it("keeps one inline send action in the composer and the legacy chrome switched off", () => {
     expect(panel).toContain('id="workdesk-compose-form"');
-    expect(panel).toContain('onClick={submitPrompt}');
-    expect(panel).toContain('type="button" onClick={submitPrompt} disabled={!canSubmit}');
-    expect(panel).toContain('className="hidden min-h-11 rounded-full');
+    expect(panel).toContain("onSubmit={submitPrompt}");
+    expect(panel).toContain("canSubmit={canSubmit}");
+    expect(panel).not.toContain('<Button type="submit" disabled={!canSubmit}');
     expect(panel).toContain('aria-live="polite"');
     expect(panel).toContain("const SHOW_LEGACY_CHROME = false;");
     expect(panel).toContain("{SHOW_LEGACY_CHROME && !composerFocused && <nav className=\"order-7 fixed");
@@ -110,8 +110,8 @@ describe("Work Desk responsive information order", () => {
   it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
     expect(panel).toContain("OpenRouter API key প্রয়োজন");
     expect(panel).toContain("OpenRouter API key প্রয়োজন — DSAI Free route সক্রিয় নেই। নিজের OpenRouter API key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।");
-    expect(panel).toContain('onClick={() => startSpeechInput(true)}');
-    expect(panel).toContain('border border-[#e1e8e1] bg-white transition');
+    expect(panel).toContain("<WorkDeskComposer");
+    expect(panel).toContain('speechLang={language === "en" ? "en-US" : "bn-BD"}');
     expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
     expect(panel).toContain("দুঃখিত — উত্তর তৈরি করা যায়নি।");
   });

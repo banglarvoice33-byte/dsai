@@ -29,6 +29,9 @@ type WorkDeskComposerProps = {
   modelId: string;
   onModelChange: (id: string) => void;
   inputId?: string;
+  label?: string;
+  speechLang?: string;
+  canSubmit?: boolean;
   maxLength?: number;
   onFocusChange?: (focused: boolean) => void;
 };
@@ -48,14 +51,18 @@ export default function WorkDeskComposer({
   modelId,
   onModelChange,
   inputId = "workdesk-composer-input",
+  label = "আপনার কাজ লিখুন",
   maxLength,
   onFocusChange,
+  speechLang,
+  canSubmit,
 }: WorkDeskComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
   const speech = useSpeechInput({
+    lang: speechLang,
     onText: text => onChange(appendDictation(valueRef.current, text)),
     onError: message => toast.error(message),
   });
@@ -67,7 +74,7 @@ export default function WorkDeskComposer({
     element.style.height = Math.min(element.scrollHeight, MAX_HEIGHT_PX) + "px";
   }, [value]);
 
-  const canSend = !disabled && !busy && value.trim().length > 0;
+  const canSend = !disabled && !busy && (canSubmit ?? value.trim().length > 0);
   const submit = () => {
     if (canSend) onSubmit();
   };
@@ -87,7 +94,7 @@ export default function WorkDeskComposer({
       aria-label="বার্তা পাঠানোর ঘর"
       className="rounded-3xl border border-[#dce6dd] bg-white p-2 shadow-[0_8px_28px_rgba(22,55,38,.06)] focus-within:border-[#176b4b]"
     >
-      <label htmlFor={inputId} className="sr-only">আপনার কাজ লিখুন</label>
+      <label htmlFor={inputId} className="sr-only">{label}</label>
       <textarea
         id={inputId}
         ref={textareaRef}
