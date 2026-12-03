@@ -46,8 +46,7 @@ export function useAuth(options?: UseAuthOptions) {
       // backend cookie is cleared by the logout mutation.
       await signOutSupabase();
       try { sessionStorage.removeItem("manus-cookie"); } catch {}
-      try { localStorage.removeItem("manus-runtime-user-info"); } catch {}
-      try {
+            try {
         for (let i = localStorage.length - 1; i >= 0; i -= 1) {
           const key = localStorage.key(i);
           if (key?.startsWith("dsai:draft:v1:")) localStorage.removeItem(key);
