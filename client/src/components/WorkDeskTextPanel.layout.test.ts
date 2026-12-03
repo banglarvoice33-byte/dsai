@@ -72,7 +72,7 @@ describe("Work Desk responsive information order", () => {
   it("keeps a mobile send action fixed above navigation and submits the actual composer form", () => {
     expect(panel).toContain('id="workdesk-compose-form"');
     expect(panel).toContain('onClick={submitPrompt}');
-    expect(panel).toContain('type="button" onClick={submitPrompt} disabled={isSubmitting}');
+    expect(panel).toContain('type="button" onClick={submitPrompt} disabled={!canSubmit}');
     expect(panel).toContain('fixed inset-x-0 z-50');
     expect(panel).toContain('bottom-[calc(76px+env(safe-area-inset-bottom))]');
     expect(panel).toContain('className="hidden min-h-11 rounded-full');

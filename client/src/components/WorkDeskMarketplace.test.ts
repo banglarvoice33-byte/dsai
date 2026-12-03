@@ -22,7 +22,9 @@ describe("WorkDesk information architecture and real actions", () => {
   it("keeps AI Hub separate and limits WorkDesk marketplace to government services, skills and connectors", () => {
     expect(governmentServices).toHaveLength(20);
     expect(component).toContain('type MarketplaceTab = "government" | "skills" | "connectors"');
-    expect(component).toContain('useState<MarketplaceTab>("government")');
+    expect(component).toContain("useState<MarketplaceTab>(");
+    expect(component).toContain('"government"');
+    expect(component).toContain('initialTab === "connectors"');
     expect(component).toContain("governmentServices");
     expect(component).not.toContain("#963a28");
     expect(component).not.toContain("#176b4b");
