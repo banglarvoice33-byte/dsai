@@ -580,6 +580,7 @@ export function shouldRetryOpenRouterModelAttempt(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const candidate = error as { code?: unknown; providerStatus?: unknown };
   if (candidate.code === "MODEL_NOT_ALLOWED") return true;
+  if (candidate.code !== "PROVIDER_REQUEST_FAILED") return false;
   const status = typeof candidate.providerStatus === "number" ? candidate.providerStatus : Number.NaN;
   return status === 404 || status === 408 || status === 429 || (status >= 500 && status <= 599);
 }
@@ -602,18 +603,20 @@ export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "
       if (provider === "openrouter" && !input.model) {
         // A stale or failing pinned model fails fast (the catalogue check runs before any quota is spent).
         let lastError: unknown;
-        let attemptIndex = 0;
+        let providerQuotaReserved = false;
         for (const model of buildOpenRouterModelAttempts(process.env.FREE_ROUTE_OPENROUTER_MODELS)) {
           try {
             return await runAIProvider(
               { ...input, provider, model, requestIdentity: undefined },
-              { skipRateLimit: true, skipProviderQuota: attemptIndex > 0 },
+              { skipRateLimit: true, skipProviderQuota: providerQuotaReserved },
             );
           } catch (attemptError) {
             if (input.signal?.aborted || !shouldRetryOpenRouterModelAttempt(attemptError)) throw attemptError;
+            // A rejected model ID is a local preflight failure, before quota is charged.
+            // Upstream request failures occur after the single shared quota reservation.
+            if ((attemptError as { code?: string })?.code === "PROVIDER_REQUEST_FAILED") providerQuotaReserved = true;
             lastError = attemptError;
           }
-          attemptIndex += 1;
         }
         throw lastError;
       }
