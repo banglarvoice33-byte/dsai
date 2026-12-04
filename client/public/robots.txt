@@ -16,5 +16,6 @@ Disallow: /quality-gates
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /ai-hub
 
 Sitemap: https://dsai-hub.vercel.app/sitemap.xml
