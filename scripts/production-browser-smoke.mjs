@@ -171,6 +171,15 @@ try {
         await record("Creative Studio public copy privacy", { pass: true, detail: "No provider names, model retirement, global quotas or internal fallback details" });
       }
 
+      if (route === "/ai-hub") {
+        assert.ok(isPrivateRoute, "AI Hub must be treated as a non-indexable member route");
+        assert.ok(isProtectedRoute, "AI Hub must require an authenticated member");
+        assert.equal(seoState.robots, "noindex,nofollow", "AI Hub must not be indexed");
+        assert.equal(seoState.canonical, null, "AI Hub must not publish a public canonical URL");
+        await record("AI Hub member-only route and noindex", {
+          pass: true,
+          detail: "Unauthenticated access is gated; no public canonical or indexable metadata is emitted",
+        });
       if (route === "/ai-hub" && !isProtectedRoute) {
         const providerLinks = page.locator('a[aria-label$="খুলুন (নতুন ট্যাবে)"]');
         assert.ok(bodyText.includes("শুধু তালিকায়") && bodyText.includes("DSAI-তে চালু"), "AI Hub must clearly distinguish listed services from services enabled in DSAI");
