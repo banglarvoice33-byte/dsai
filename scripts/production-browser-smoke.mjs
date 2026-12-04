@@ -116,7 +116,8 @@ try {
       }
       if (route === "/about") {
         assert.match(bodyText, /DSAI কী করতে সাহায্য করে/);
-        assert.match(bodyText, /React 19/);
+        assert.doesNotMatch(bodyText, /React 19|Wouter|Vite 7|Express|tRPC/);
+        assert.match(bodyText, /DSAI একটি বাংলা-প্রথম/);
         assert.match(bodyText, /Wouter/);
         assert.match(await page.title(), /DSAI সম্পর্কে/);
         await record("About page factual content and metadata", { pass: true, detail: "Source-verified product and stack statements" });
