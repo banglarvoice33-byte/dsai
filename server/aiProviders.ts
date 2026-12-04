@@ -582,7 +582,7 @@ export function shouldRetryOpenRouterModelAttempt(error: unknown): boolean {
   if (candidate.code === "MODEL_NOT_ALLOWED") return true;
   if (candidate.code !== "PROVIDER_REQUEST_FAILED") return false;
   const status = typeof candidate.providerStatus === "number" ? candidate.providerStatus : Number.NaN;
-  return status === 404 || status === 408 || status === 429 || (status >= 500 && status <= 599);
+  return status === 404 || status === 408 || (status >= 500 && status <= 599);
 }
 
 export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "provider"> & { preferredProvider?: AIProvider; allowGemini?: boolean }) {
