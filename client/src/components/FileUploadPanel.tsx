@@ -259,7 +259,7 @@ export default function FileUploadPanel({ onOcrText, onExtractedText, onExtracti
           onExtractionPending?.(true);
           await handleOcr(file, true);
         } else {
-          toast.info("ZIP নথিটি নিরাপদে সংরক্ষিত হয়েছে; ZIP-এর ভেতরের ফাইল এখনো স্বয়ংক্রিয়ভাবে বিশ্লেষণ করা হয় না।");
+          toast.info("ZIP নথিটি নিরাপদে সংরক্ষিত হয়েছে। বিশ্লেষণের জন্য ভেতরের ফাইলগুলো আলাদাভাবে যোগ করুন।");
         }
       }
     } catch (error) {

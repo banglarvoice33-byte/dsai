@@ -38,7 +38,7 @@ export default function NotFound() {
             <div className="relative text-center text-[#f2eee4]">
               <p className="mb-2 text-[11px] uppercase tracking-[0.32em] text-[#d7a34b]">Signal 404</p>
               <p className="font-display text-7xl leading-none">৪০৪</p>
-              <p className="mt-3 text-xs tracking-[0.16em] text-[#f2eee4]/70">পথটি এখনো মানচিত্রে নেই</p>
+              <p className="mt-3 text-xs tracking-[0.16em] text-[#f2eee4]/70">পাতাটি পাওয়া যায়নি</p>
             </div>
           </div>
 
@@ -53,7 +53,7 @@ export default function NotFound() {
               <em className="text-[#963a28]">পাওয়া যায়নি।</em>
             </h1>
             <p className="mt-7 max-w-lg text-base leading-8 text-[#18241f]/72 sm:text-lg">
-              আপনি যে পথটি খুঁজছেন সেটি হয় সরানো হয়েছে, নয়তো এখনো প্রকাশিত হয়নি। DSAI-এর মূল মানচিত্রে ফিরে গিয়ে পরবর্তী দায়িত্বশীল ধাপটি বেছে নিন।
+              আপনি যে পথটি খুঁজছেন ঠিকানাটি বদলে থাকতে পারে। DSAI-এর মূল মানচিত্রে ফিরে গিয়ে পরবর্তী দায়িত্বশীল ধাপটি বেছে নিন।
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <button

@@ -188,7 +188,7 @@ export default function AIHub() {
           <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342] hover:bg-[#f5f8f5]">ChatGPT খুলুন <ArrowUpRight size={15} /></a>
         </div>
         <div className="mt-4 grid gap-2 border-t border-[#edf1ed] pt-3 text-xs leading-5 text-[#607166] sm:grid-cols-3">
-          <p><strong className="text-[#314b3a]">OpenAI API:</strong> নিজস্ব API সংযোগ ও আলাদা ব্যবহার-বিলিং প্রয়োজন; বর্তমান Free-only Work Desk policy-তে সংযোগ এখনো চালু নয়।</p>
+          <p><strong className="text-[#314b3a]">OpenAI API:</strong> নিজস্ব API সংযোগ ও আলাদা ব্যবহার-বিলিং প্রয়োজন; এই সংযোগ শীঘ্রই আসছে।</p>
           <p><strong className="text-[#314b3a]">ChatGPT:</strong> chatgpt.com-এ নিজের ChatGPT account দিয়ে সরাসরি ব্যবহার করুন; DSAI-তে ChatGPT login সংযুক্ত হয় না।</p>
           <p><strong className="text-[#314b3a]">চালু BYOK:</strong> OpenRouter এবং Gemini সংযোগের বর্তমান availability ও খরচের শর্ত Work Desk-এ দেখুন।</p>
         </div>
