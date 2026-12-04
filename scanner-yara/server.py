@@ -9,15 +9,17 @@ import os
 import resource
 import sys
 import tempfile
+import re
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import yara
 
 PORT = int(os.getenv("PORT", "8080"))
+SCANNER_VERSION = "dsai-yara/1"
 API_KEY = os.getenv("MALWARE_SCANNER_API_KEY", "")
 MAX_BYTES = int(os.getenv("MAX_SCAN_BYTES", str(10 * 1024 * 1024)))
 SCAN_TIMEOUT = int(os.getenv("YARA_SCAN_TIMEOUT", "12"))
@@ -95,6 +97,9 @@ class Handler(BaseHTTPRequestHandler):
         return
 
     def send_json(self, status: int, payload: dict) -> None:
+        request_id = self.headers.get("X-Request-ID", "")
+        if re.fullmatch(r"[A-Za-z0-9_-]{8,128}", request_id):
+            payload = {**payload, "requestId": request_id}
         body = json_bytes(payload)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -111,15 +116,9 @@ class Handler(BaseHTTPRequestHandler):
         if path not in {"/healthz", "/readyz"}:
             self.send_json(404, {"error": "not_found"})
             return
-        self.send_json(200, {
-            "status": "ok",
-            "ready": True,
-            "engine": "yara",
-            "yaraVersion": yara.__version__,
-            "rulesVersion": MANIFEST["signatureBaseCommit"],
-            "rulesCount": MANIFEST["compiledRuleCount"],
-            "apiKeyConfigured": True,
-        })
+        # Public health endpoints expose only readiness, never scanner configuration,
+        # rule inventory, versions, or authentication configuration.
+        self.send_json(200, {"status": "ok", "ready": True})
 
     def do_POST(self) -> None:
         if urlsplit(self.path).path != "/scan":
@@ -189,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(422, {
                     "clean": False,
                     "engine": "yara",
+                    "scannerVersion": SCANNER_VERSION,
+                    "yaraVersion": yara.__version__,
                     "verdict": "signature_match",
                     "sha256": sha256,
                     "rulesVersion": MANIFEST["signatureBaseCommit"],
@@ -202,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {
                 "clean": True,
                 "engine": "yara",
+                "scannerVersion": SCANNER_VERSION,
+                "yaraVersion": yara.__version__,
                 "verdict": "no_match",
                 "sha256": sha256,
                 "rulesVersion": MANIFEST["signatureBaseCommit"],
@@ -213,9 +216,11 @@ class Handler(BaseHTTPRequestHandler):
             SCAN_SLOT.release()
 
 
-class Server(HTTPServer):
-    # Synchronous request handling guarantees at most one in-flight scan and avoids unbounded threads.
+class Server(ThreadingHTTPServer):
+    # Threaded request handling lets the semaphore reject concurrent scans with a bounded 429 response.
     allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 16
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ import { checkDatabaseReady } from "../db";
 import { cleanupExpiredFileAssets, fileUploadAvailability, getCleanFileAsset, getUserFileAsset, malwareScannerStatus, markUserFileClean, markUserFileInfected, markUserFileRejected, registerQuarantinedFileAsset, sha256Hex, validateUploadMetadata } from "../fileSecurity";
 import { createSignedPrivateDownload, createSignedPrivateUpload, deletePrivateFile, readPrivateFile, scanWithYara, YaraSignatureMatchError } from "../fileUploadService";
 import { releaseR2StorageUsage } from "../r2Quota";
-import { checkMalwareHashIntelligence, recordYaraScan } from "../malwareHashIntelligence";
+import { isYaraScannerCircuitOpen, recordYaraScan } from "../yaraScanAudit";
 import { sdk } from "./sdk";
 import { serveStatic, setupVite } from "./vite";
 import { applySecurityHeaders } from "../securityPolicy";
@@ -204,31 +204,44 @@ const app = express();
         });
         return;
       }
-      const hashIntel = await checkMalwareHashIntelligence({ userId: user.id, fileAssetId: id, sha256: asset.sha256 });
-      if (hashIntel.blocked) {
-        await markUserFileInfected(user.id, id, hashIntel.source === "malwarebazaar" ? "malwarebazaar" : "hash-intel");
-        await deletePrivateFile(asset.storageKey);
-        if (asset.storageKey.startsWith("r2:")) await releaseR2StorageUsage(asset.byteSize);
-        res.status(422).json({ error: "known-malicious-hash" });
-        return;
-      }
+      const scanRequestId = typeof res.locals.requestId === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(res.locals.requestId)
+        ? res.locals.requestId
+        : crypto.randomUUID();
       let yaraResult: Awaited<ReturnType<typeof scanWithYara>>;
-      try { yaraResult = await scanWithYara(data); }
+      try {
+        if (await isYaraScannerCircuitOpen()) throw new Error("YARA scanner circuit is open");
+        yaraResult = await scanWithYara(data, scanRequestId);
+      }
       catch (error) {
         if (error instanceof YaraSignatureMatchError) {
           await recordYaraScan({
             userId: user.id, fileAssetId: id, sha256: asset.sha256, verdict: "malicious",
-            rulesVersion: error.rulesVersion, matchedRules: error.attributions,
+            requestId: scanRequestId, scannerVersion: error.scannerVersion, yaraVersion: error.yaraVersion,
+            durationMs: error.durationMs, rulesVersion: error.rulesVersion, matchedRules: error.attributions,
           });
+          // Keep matched bytes in the private quarantine namespace for the retention policy.
+          // The infected state is never eligible for download or processing.
           await markUserFileInfected(user.id, id);
-          await deletePrivateFile(asset.storageKey);
-          if (asset.storageKey.startsWith("r2:")) await releaseR2StorageUsage(asset.byteSize);
-          res.status(422).json({ error: "malware-detected", rulesVersion: error.rulesVersion, attributions: error.attributions });
+          res.status(422).json({ error: "malware-detected", requestId: scanRequestId });
           return;
         }
+        const failureCategory = error instanceof Error && /circuit is open/i.test(error.message)
+          ? "circuit_open"
+          : error instanceof Error && /unavailable|busy|timeout|abort|fetch failed/i.test(error.message)
+            ? "unavailable"
+            : "error";
+        await recordYaraScan({
+          userId: user.id, fileAssetId: id, sha256: asset.sha256,
+          verdict: failureCategory === "error" ? "error" : "unavailable",
+          requestId: scanRequestId, failureCategory,
+        });
         throw error;
       }
-      await recordYaraScan({ userId: user.id, fileAssetId: id, sha256: asset.sha256, verdict: "clean", rulesVersion: yaraResult.rulesVersion });
+      await recordYaraScan({
+        userId: user.id, fileAssetId: id, sha256: asset.sha256, verdict: "clean",
+        requestId: scanRequestId, scannerVersion: yaraResult.scannerVersion, yaraVersion: yaraResult.yaraVersion,
+        durationMs: yaraResult.durationMs, rulesVersion: yaraResult.rulesVersion,
+      });
       const clean = await markUserFileClean(user.id, id);
       if (!clean) { res.status(409).json({ error: "file-state-changed" }); return; }
       res.status(200).json({ id, status: "clean", scanProvider: "yara" });

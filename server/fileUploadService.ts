@@ -60,6 +60,10 @@ export class YaraSignatureMatchError extends Error {
     readonly sha256: string,
     readonly rulesVersion: string,
     readonly attributions: YaraRuleAttribution[],
+    readonly scannerVersion: string,
+    readonly yaraVersion: string,
+    readonly durationMs: number,
+    readonly requestId: string,
   ) {
     super("Malware detected");
     this.name = "YaraSignatureMatchError";
@@ -100,7 +104,10 @@ function parseYaraAttributions(value: unknown): YaraRuleAttribution[] {
 }
 
 /** Call the isolated YARA service. A no-match verdict is not proof of a virus-free file. */
-export async function scanWithYara(data: Buffer): Promise<{ clean: true; provider: "yara"; sha256: string; rulesVersion: string }> {
+export async function scanWithYara(data: Buffer, requestId?: string): Promise<{
+  clean: true; provider: "yara"; sha256: string; rulesVersion: string;
+  scannerVersion: string; yaraVersion: string; durationMs: number; requestId: string;
+}> {
   const url = process.env.MALWARE_SCANNER_URL;
   const apiKey = process.env.MALWARE_SCANNER_API_KEY;
   if (!url || !apiKey) throw new Error("Malware scanner URL/API key is not configured");
@@ -109,33 +116,66 @@ export async function scanWithYara(data: Buffer): Promise<{ clean: true; provide
       target.username || target.password || target.hash || target.search || target.pathname !== "/scan") {
     throw new Error("Production malware scanner URL is invalid or not HTTPS");
   }
+  const scanId = requestId && /^[A-Za-z0-9_-]{8,128}$/.test(requestId) ? requestId : randomUUID();
   const expectedSha256 = createHash("sha256").update(data).digest("hex");
-  const response = await fetch(target, {
-    method: "POST",
-    redirect: "error",
-    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/octet-stream" },
-    body: new Uint8Array(data),
-    signal: AbortSignal.timeout(55_000),
-  });
+  let response: Response | undefined;
+  for (let attempt = 0; attempt <= 2; attempt += 1) {
+    response = await fetch(target, {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/octet-stream",
+        "X-Request-ID": scanId,
+      },
+      body: new Uint8Array(data),
+      signal: AbortSignal.timeout(55_000),
+    });
+    if (response.status !== 429) break;
+    const busy = await readYaraJson(response) as { error?: string; retryable?: boolean; requestId?: string };
+    if (busy.error !== "scanner_busy" || busy.retryable !== true || busy.requestId !== scanId) {
+      throw new Error("YARA scanner returned an invalid busy response");
+    }
+    if (attempt === 2) throw new Error("Malware scanner remained busy after bounded retries");
+    await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
+  }
+  if (!response) throw new Error("Malware scanner did not return a response");
   if (response.status === 422) {
     const result = await readYaraJson(response) as {
       engine?: string; verdict?: string; sha256?: string; rulesVersion?: string; rules?: unknown;
+      scannerVersion?: string; yaraVersion?: string; durationMs?: number; requestId?: string;
     };
     if (result.engine !== "yara" || result.verdict !== "signature_match" ||
-        result.sha256 !== expectedSha256 || typeof result.rulesVersion !== "string" || !result.rulesVersion) {
+        result.sha256 !== expectedSha256 || typeof result.rulesVersion !== "string" || !result.rulesVersion ||
+        typeof result.scannerVersion !== "string" || !result.scannerVersion ||
+        typeof result.yaraVersion !== "string" || !result.yaraVersion ||
+        !Number.isFinite(result.durationMs) || (result.durationMs ?? -1) < 0 || result.requestId !== scanId) {
       throw new Error("YARA scanner returned an invalid signature-match response");
     }
     const attributions = parseYaraAttributions(result.rules);
     if (!attributions.length) throw new Error("YARA scanner match omitted required rule attribution");
-    throw new YaraSignatureMatchError(expectedSha256, result.rulesVersion, attributions);
+    throw new YaraSignatureMatchError(
+      expectedSha256, result.rulesVersion, attributions, result.scannerVersion,
+      result.yaraVersion, result.durationMs!, scanId,
+    );
   }
-  if (!response.ok) throw new Error("Malware scanner unavailable (" + response.status + ")");
-  const result = await readYaraJson(response) as { clean?: boolean; engine?: string; verdict?: string; sha256?: string; rulesVersion?: string };
+  if (response.status !== 200) throw new Error("Malware scanner unavailable (" + response.status + ")");
+  const result = await readYaraJson(response) as {
+    clean?: boolean; engine?: string; verdict?: string; sha256?: string; rulesVersion?: string;
+    scannerVersion?: string; yaraVersion?: string; durationMs?: number; requestId?: string;
+  };
   if (result.clean !== true || result.engine !== "yara" || result.verdict !== "no_match" ||
-      result.sha256 !== expectedSha256 || typeof result.rulesVersion !== "string" || !result.rulesVersion) {
+      result.sha256 !== expectedSha256 || typeof result.rulesVersion !== "string" || !result.rulesVersion ||
+      typeof result.scannerVersion !== "string" || !result.scannerVersion ||
+      typeof result.yaraVersion !== "string" || !result.yaraVersion ||
+      !Number.isFinite(result.durationMs) || (result.durationMs ?? -1) < 0 || result.requestId !== scanId) {
     throw new Error("YARA scanner returned an invalid or non-clean result");
   }
-  return { clean: true, provider: "yara", sha256: expectedSha256, rulesVersion: result.rulesVersion };
+  return {
+    clean: true, provider: "yara", sha256: expectedSha256, rulesVersion: result.rulesVersion,
+    scannerVersion: result.scannerVersion, yaraVersion: result.yaraVersion,
+    durationMs: result.durationMs!, requestId: scanId,
+  };
 }
 
 function r2Config() {

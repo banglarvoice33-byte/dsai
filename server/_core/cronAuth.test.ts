@@ -33,7 +33,7 @@ describe("isAuthorizedCronHmacRequest", () => {
   });
 
   it("rejects a signature for a different route", () => {
-    expect(isAuthorizedCronHmacRequest(timestamp, signature, secret, "/api/scheduled/syncMalwareBazaar", 1795171538000)).toBe(false);
+    expect(isAuthorizedCronHmacRequest(timestamp, signature, secret, "/api/scheduled/unknownRetiredRoute", 1795171538000)).toBe(false);
   });
 
   it("rejects stale and future timestamps outside the five-minute window", () => {

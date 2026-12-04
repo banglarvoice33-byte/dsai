@@ -20,7 +20,7 @@ import { cancelDocumentTask, createDocumentTask, getDocumentTask, listDocumentTa
 import { cancelWorkDeskTextTask, createWorkDeskTextTask, getWorkDeskTextTask, listWorkDeskTextTasks, retryWorkDeskTextTask, saveWorkDeskTextTaskResult, startWorkDeskTextTask } from "./workDeskTextTasks";
 import { contractAcknowledgmentEnabled, createContractAcknowledgment, listContractAcknowledgments, openContractAcknowledgment, markContractAcknowledgmentViewed, confirmContractAcknowledgment } from "./contractAcknowledgment";
 import { TRPCError } from "@trpc/server";
-import { getAdminOperationsSnapshot } from "./adminOperations";
+import { getAdminOperationsSnapshot, listRecentYaraScanAudit } from "./adminOperations";
 import { USER_CONNECTOR_PROVIDERS, connectUserConnector, disconnectUserConnector, listUserConnectors, testUserConnector } from "./userConnectors";
 import { toMcpTrpcError } from "./mcpErrorMap";
 import { addUserMcpServer, listUserMcpServers, refreshUserMcpServer, removeUserMcpServer, setUserMcpServerEnabled } from "./userMcpServers";
@@ -343,6 +343,8 @@ export const appRouter = router({
   admin: router({
     operations: router({
       snapshot: adminProcedure.query(() => getAdminOperationsSnapshot()),
+      recentYaraScans: adminProcedure.input(z.object({ limit: z.number().int().min(1).max(50).default(25) }).optional())
+        .query(({ input }) => listRecentYaraScanAudit(input?.limit ?? 25)),
     }),
     deletion: router({
       list: adminProcedure.query(() => listDeletionRequests()),
