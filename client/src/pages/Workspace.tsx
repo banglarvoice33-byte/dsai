@@ -16,6 +16,7 @@ const topBarItems: TopBarItem[] = [
   { id: "history", label: "সাম্প্রতিক কাজ", href: "#workdesk-history", icon: Clock3 },
   { id: "documents", label: "নথি", href: "/documents", icon: FileText },
   { id: "ai-hub", label: "AI সেবা খুঁজুন", href: "/ai-hub", icon: Compass },
+  { id: "lead", label: "গ্রাহক খুঁজুন (লিড)", href: "/lead-composer", icon: MessageSquare },
   { id: "creative", label: "ছবি ও সৃজনশীল কাজ", href: "/creative-studio", icon: ImagePlus },
   { id: "plans", label: "ব্যবহার ও পরিকল্পনা", href: "/plans", icon: CreditCard },
   { id: "learn", label: "সহায়তা ও নির্দেশিকা", href: "/learn", icon: BookOpen },

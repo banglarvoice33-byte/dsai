@@ -19,7 +19,7 @@ describe("Workspace shell", () => {
   });
 
   it("keeps every destination of the old sidebar reachable from the menu", () => {
-    for (const href of ["/documents", "/ai-hub", "/creative-studio", "/plans", "/learn", "#workdesk-title", "#workdesk-history"]) {
+    for (const href of ["/documents", "/ai-hub", "/creative-studio", "/plans", "/learn", "/lead-composer", "#workdesk-title", "#workdesk-history"]) {
       expect(page).toContain('href: "' + href + '"');
     }
     expect(bar).toContain('startsWith("#")');
