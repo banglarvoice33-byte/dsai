@@ -21,7 +21,7 @@ const AdminOverview = lazy(() => import("@/pages/AdminOverview"));
 const AdminOperations = lazy(() => import("@/pages/AdminOperations"));
 const AdminConnectors = lazy(() => import("@/pages/AdminConnectors"));
 const Learn = lazy(() => import("@/pages/Learn"));
-const Developer = lazy(() => import("@/pages/Developer"));
+const Developers = lazy(() => import("@/pages/Developers"));
 const Method = lazy(() => import("@/pages/Method"));
 const Workspace = lazy(() => import("@/pages/Workspace"));
 const AIHub = lazy(() => import("@/pages/AIHub"));
@@ -207,7 +207,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/learn" component={Learn} />
-      <Route path="/developer" component={Developer} />
+      <Route path="/developers" component={Developers} />
       <Route path="/method" component={Method} />
       <Route path="/platform" component={Platform} />
       <Route path="/workspace" component={Workspace} />
