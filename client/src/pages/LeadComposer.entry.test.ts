@@ -10,10 +10,6 @@ describe("Lead Composer instant entry", () => {
     expect(page).toContain('startLogin("/lead-composer")');
     expect(page).toContain("sessionStorage.setItem(PENDING_KEY");
     expect(page).toContain("sessionStorage.getItem(PENDING_KEY");
-    for (const field of ["contactName", "companyName", "contactEmail", "contactPhone"]) {
-      expect(page).toContain(`${field},`);
-      expect(page).toContain(`${field}: set${field[0].toUpperCase()}${field.slice(1)}`);
-    }
   });
   it("restores CRM contact fields as well as the draft brief after login", () => {
     for (const field of ["contactName", "companyName", "contactEmail", "contactPhone"]) {
