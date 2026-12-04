@@ -10,7 +10,7 @@ import { governmentServices, type GovernmentService, type GovernmentServiceCateg
 
 type MarketplaceTab = "government" | "skills" | "connectors";
 type Skill = { id: string; title: string; category: string; description: string; prompt: string };
-type UserConnectorId = "openrouter" | "gemini" | "openai" | "xai";
+type UserConnectorId = "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
 
 const skills: Skill[] = [
   { id: "bn-research", title: "বাংলা গবেষণা সহকারী", category: "গবেষণা", description: "একাধিক উৎস, দাবি, প্রমাণ ও অনিশ্চয়তা আলাদা করে গবেষণা সাজান", prompt: "আপনি একজন সতর্ক বাংলা গবেষণা সহকারী। আমার দেওয়া বিষয়টি বিশ্লেষণ করুন। তথ্য, অনুমান ও মতামত আলাদা রাখুন; যাচাইযোগ্য দাবির জন্য প্রাথমিক/সরকারি উৎসকে অগ্রাধিকার দিন; উৎস না থাকলে বানিয়ে দেবেন না। শেষে সংক্ষিপ্ত সারাংশ, মূল প্রমাণ, অনিশ্চয়তা এবং পরবর্তী যাচাইয়ের তালিকা দিন।\n\nবিষয়: " },
@@ -43,7 +43,14 @@ export default function WorkDeskMarketplace({
   onSaveGovernmentService: (service: GovernmentService) => void;
   isAdmin: boolean;
 }) {
-  const [tab, setTab] = useState<MarketplaceTab>("government");
+  const initialTab = new URLSearchParams(window.location.search).get("tab");
+const [tab, setTab] = useState<MarketplaceTab>(
+  initialTab === "connectors"
+    ? "connectors"
+    : initialTab === "skills"
+      ? "skills"
+      : "government",
+);
   // AI Hub links directly to connector setup without auto-submitting or changing account state.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("panel") === "marketplace") setTab("connectors");
@@ -52,9 +59,10 @@ export default function WorkDeskMarketplace({
   const [governmentCategory, setGovernmentCategory] = useState<"all" | GovernmentServiceCategory>("all");
   const [connectingProvider, setConnectingProvider] = useState<UserConnectorId | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
+  const [groqAgeConfirmed, setGroqAgeConfirmed] = useState(false);
   const userConnectors = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 20_000 });
   const connectConnector = trpc.userConnectors.connect.useMutation({
-    onSuccess: async () => { setApiKeyDraft(""); setConnectingProvider(null); await userConnectors.refetch(); toast.success("সংযোগ নিরাপদে যুক্ত হয়েছে।"); },
+    onSuccess: async () => { setApiKeyDraft(""); setConnectingProvider(null); setGroqAgeConfirmed(false); await userConnectors.refetch(); toast.success("সংযোগ নিরাপদে যুক্ত হয়েছে।"); },
     onError: error => toast.error("সংযোগ যুক্ত করা যায়নি। API key ও সেবাদাতার account যাচাই করুন।"),
   });
   const testConnector = trpc.userConnectors.test.useMutation({
@@ -76,8 +84,9 @@ export default function WorkDeskMarketplace({
   const connectorRows = [
     { id: "openrouter", name: "OpenRouter", detail: "একটি key দিয়ে OpenRouter-এর বিনামূল্যের মডেল ব্যবহার", note: "কোন মডেল পাওয়া যাবে ও ব্যবহারের সীমা—তা সেবাদাতা নির্ধারণ করে।", icon: Bot },
     { id: "gemini", name: "Google Gemini API", detail: "Google AI Studio-এর নিজস্ব API সংযোগ", note: "আপনার Google project-এর ব্যবহারসীমা ও মূল্য প্রযোজ্য; ব্যবহারের আগে সম্ভাব্য খরচ যাচাই করুন।", icon: Sparkles },
-    { id: "openai", name: "OpenAI API", detail: "নিজস্ব OpenAI API সংযোগ", note: "আপনার OpenAI account অনুযায়ী ব্যবহারের জন্য মূল্য লাগতে পারে।", icon: Bot },
-    { id: "xai", name: "xAI API", detail: "নিজস্ব xAI API সংযোগ", note: "আপনার xAI account অনুযায়ী ব্যবহারের জন্য মূল্য লাগতে পারে।", icon: Zap },
+    { id: "openai", name: "OpenAI API", detail: "নিজস্ব OpenAI API সংযোগ", note: "ChatGPT subscription ও API billing আলাদা; API usage আপনার OpenAI account-এ billable হতে পারে।", icon: Bot },
+    { id: "anthropic", name: "Anthropic Claude API", detail: "নিজস্ব Claude API সংযোগ", note: "API usage আপনার Anthropic Console account-এ billable হতে পারে; credit ও invoice শর্ত সেখানে দেখুন।", icon: Bot },
+    { id: "groq", name: "Groq API", detail: "GroqCloud-এর নিজস্ব API সংযোগ", note: "Free tier-এ rate limit আছে; Developer tier ও অতিরিক্ত usage billable হতে পারে। Groq Cloud Services ব্যবহারকারীর বয়স কমপক্ষে ১৮ বছর হতে হবে।", icon: Zap },
   ] as const;
 
   const tabs: Array<{ id: MarketplaceTab; label: string; count: number; icon: typeof Bot }> = [
@@ -131,8 +140,8 @@ export default function WorkDeskMarketplace({
           {connectorRows.map(row => {
             const saved = userConnectors.data?.find(item => item.id === row.id);
             const connected = Boolean(saved?.connected);
-            const canConnect = row.id === "openrouter" || row.id === "gemini";
-            const freeLabel = row.id === "openrouter" ? "বিনামূল্যের সংযোগ · Work Desk-এ ব্যবহারযোগ্য" : row.id === "gemini" ? "নিজস্ব API key · সেবাদাতার মূল্য প্রযোজ্য হতে পারে" : "পেইড API · বর্তমান বিনামূল্যের নীতিতে সংযোগ বন্ধ";
+            const canConnect = true;
+            const freeLabel = row.id === "openrouter" ? "Free route · Work Desk-এ ব্যবহারযোগ্য" : row.id === "gemini" ? "নিজস্ব API key · account quota ও billing" : row.id === "groq" ? "Free tier সীমা · paid Developer tier" : "নিজস্ব API key · paid usage হতে পারে";
             return <article key={row.id} className="flex min-w-0 flex-col rounded-2xl border border-[#e1e5dc] bg-white p-5 shadow-[0_10px_30px_rgba(27,42,34,.04)]">
               <div className="flex items-start gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f3eee4] text-primary"><row.icon size={20} /></span>
@@ -140,6 +149,7 @@ export default function WorkDeskMarketplace({
               </div>
               <span className="mt-3 w-fit rounded-full border border-[#e4e0d5] bg-[#faf9f5] px-3 py-1.5 text-xs font-semibold text-[#6b624f]">{freeLabel}</span>
               <p className="mt-3 text-sm leading-6 text-[#5f7065]">{row.note}</p>
+              {row.id === "groq" && <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={groqAgeConfirmed} onChange={event => setGroqAgeConfirmed(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" /><span>আমি নিশ্চিত করছি, আমার বয়স কমপক্ষে ১৮ বছর এবং Groq Cloud Services ব্যবহারের শর্তে আমি যোগ্য।</span></label>}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e6e9e2] pt-3">
                 <div className="min-w-0">
                   <span className={"inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (connected ? "border-emerald-200 bg-emerald-50 text-emerald-800" : saved?.status === "degraded" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-600")}>{connected ? "যুক্ত ও যাচাইকৃত" : saved?.status === "degraded" ? "মনোযোগ প্রয়োজন" : "যুক্ত নয়"}</span>
@@ -147,20 +157,25 @@ export default function WorkDeskMarketplace({
                   {saved?.lastTestedAt && <p className="mt-1 text-[10px] text-[#929b91]">শেষ পরীক্ষা: {new Date(saved.lastTestedAt).toLocaleString("bn-BD", { timeZone: "Asia/Dhaka" })}</p>}
                 </div>
                 {row.id === "gemini" && <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">Google AI Studio থেকে key নিন <ExternalLink size={12} /></a>}
+                {row.id === "openai" && <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">OpenAI Platform থেকে key নিন <ExternalLink size={12} /></a>}
+                {row.id === "anthropic" && <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">Anthropic Console থেকে key নিন <ExternalLink size={12} /></a>}
+                {row.id === "groq" && <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">Groq Console থেকে key নিন <ExternalLink size={12} /></a>}
                 {row.id === "openrouter" && <a href="https://openrouter.ai/keys"
                   target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">বিনামূল্যের API key নিন <ExternalLink size={12} /></a>}
               </div>
-              {canConnect && connectingProvider === row.id ? <form className="mt-4 space-y-3 rounded-xl border border-[#e6e9e2] bg-[#fbfaf6] p-3" onSubmit={event => { event.preventDefault(); connectConnector.mutate({ provider: row.id, apiKey: apiKeyDraft.trim() }); }}>
+              {canConnect && connectingProvider === row.id ? <form className="mt-4 space-y-3 rounded-xl border border-[#e6e9e2] bg-[#fbfaf6] p-3" onSubmit={event => { event.preventDefault(); connectConnector.mutate({ provider: row.id, apiKey: apiKeyDraft.trim(), ...(row.id === "groq" ? { ageConfirmed: groqAgeConfirmed } : {}) }); }}>
                 <label className="block text-xs font-semibold text-[#405246]" htmlFor={"connector-key-" + row.id}>সেবাদাতার API key</label>
                 <input id={"connector-key-" + row.id} type="password" autoComplete="off" spellCheck={false} required minLength={12} maxLength={4096} value={apiKeyDraft} onChange={event => setApiKeyDraft(event.target.value)} placeholder="এখানে API key দিন" className="h-11 w-full rounded-xl border border-[#d9ded5] bg-white px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
                 <p className="text-[10px] leading-5 text-[#7a867c]">API key শুধু এই নিরাপদ অনুরোধে পাঠানো হবে। সংরক্ষণের পরে আর দেখানো হবে না।</p>
-                <div className="flex flex-wrap gap-2"><Button type="submit" disabled={connectConnector.isPending || apiKeyDraft.trim().length < 12} className="bg-primary text-white hover:bg-primary/90">{connectConnector.isPending ? "যাচাই হচ্ছে…" : "যাচাই করে সংযোগ দিন"}</Button><Button type="button" variant="outline" onClick={() => { setConnectingProvider(null); setApiKeyDraft(""); }}>বাতিল</Button></div>
+                
+                <div className="flex flex-wrap gap-2"><Button type="submit" disabled={connectConnector.isPending || apiKeyDraft.trim().length < 12 || (row.id === "groq" && !groqAgeConfirmed)} className="bg-primary text-white hover:bg-primary/90">{connectConnector.isPending ? "যাচাই হচ্ছে…" : "যাচাই করে সংযোগ দিন"}</Button><Button type="button" variant="outline" onClick={() => { setConnectingProvider(null); setApiKeyDraft(""); setGroqAgeConfirmed(false); }}>বাতিল</Button></div>
               </form> : <div className="mt-4 flex flex-wrap gap-2">
-                {!connected && canConnect && <Button type="button" onClick={() => { setConnectingProvider(row.id); setApiKeyDraft(""); }} className="bg-primary text-white hover:bg-primary/90"><Link2 size={14} className="mr-2" /> সংযোগ দিন</Button>}
+                {!connected && canConnect && <Button type="button" onClick={() => { setConnectingProvider(row.id); setApiKeyDraft(""); if (row.id === "groq") setGroqAgeConfirmed(false); }} className="bg-primary text-white hover:bg-primary/90"><Link2 size={14} className="mr-2" /> সংযোগ দিন</Button>}
                 {!connected && !canConnect && <span className="self-center text-xs text-[#7a867c]">বর্তমান বিনামূল্যের নীতিতে key যোগ করা যাচ্ছে না</span>}
-                {connected && <>{canConnect && <Button type="button" variant="outline" disabled={testConnector.isPending} onClick={() => testConnector.mutate({ provider: row.id })}>সংযোগ পরীক্ষা</Button>}<Button type="button" variant="outline" disabled={disconnectConnector.isPending} onClick={() => disconnectConnector.mutate({ provider: row.id })}>সংযোগ বিচ্ছিন্ন</Button>{!canConnect && <span className="self-center text-xs text-amber-700">পুরোনো সংরক্ষিত key সরাতে সংযোগ বিচ্ছিন্ন করুন</span>}</>}
+                {connected && <>{canConnect && <Button type="button" variant="outline" disabled={testConnector.isPending || (row.id === "groq" && !groqAgeConfirmed)} onClick={() => testConnector.mutate({ provider: row.id, ...(row.id === "groq" ? { ageConfirmed: groqAgeConfirmed } : {}) })}>সংযোগ পরীক্ষা</Button>}<Button type="button" variant="outline" disabled={disconnectConnector.isPending} onClick={() => disconnectConnector.mutate({ provider: row.id })}>সংযোগ বিচ্ছিন্ন</Button>{!canConnect && <span className="self-center text-xs text-amber-700">পুরোনো সংরক্ষিত key সরাতে সংযোগ বিচ্ছিন্ন করুন</span>}</>}
               </div>}
               {row.id === "openrouter" && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] leading-5 text-emerald-800">সংযুক্ত হলে Work Desk-এর লেখার ঘর থেকে “আমার OpenRouter বিনামূল্যের সংযোগ” বেছে নিজের key দিয়ে কাজ চালাতে পারবেন।</p>}
+              {row.id === "groq" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">Groq-এর শর্তে API ব্যবহারকারীর বয়স কমপক্ষে ১৮ বছর হতে হবে। প্রতি Work Desk request-এর আগে আলাদা billing consent দিতে হবে; Groq Free tier-এর rate limits ও Developer tier-এর usage charges আপনার Groq account-এ প্রযোজ্য।</p>}
               {row.id === "gemini" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">Google AI Studio-এর বিনামূল্যের ব্যবহারসীমা account ও model অনুযায়ী বদলায়। সীমা শেষ হলে Google আপনার project-এ খরচ যোগ করতে পারে। DSAI সেই খরচ নিয়ন্ত্রণ বা পরিশোধ করে না; DSAI Free Credit কাটবে না, তবে ব্যবহারের আলাদা সীমা থাকবে। আপনার key এনক্রিপ্ট করে সার্ভারে রাখা হয়। সংযোগ পরীক্ষা করলে কোনো AI উত্তর তৈরি করা হয় না।</p>}
             </article>;
           })}

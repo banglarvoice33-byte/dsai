@@ -1,12 +1,51 @@
+Deno.test("uses the production domain when no explicit image origin is configured", () => {
+  if (resolveImageAllowedOrigin(undefined) !== "https://dsai-hub.vercel.app") {
+    throw new Error("incorrect default image origin");
+  }
+  if (resolveImageAllowedOrigin("   ") !== "https://dsai-hub.vercel.app") {
+    throw new Error("blank image origin did not use the production default");
+  }
+  if (resolveImageAllowedOrigin("https://preview.example.com") !== "https://preview.example.com") {
+    throw new Error("explicit image origin was not preserved");
+  }
+});
+
 import {
   assertFreeImageModelAvailable,
   assertZeroCostUsage,
+  isVerifiedImageMember,
+  resolveImageAllowedOrigin,
 } from "./imagePolicy.ts";
 import {
   toPublicImageError,
   toPublicImageQuota,
   toPublicImageRecord,
 } from "./publicResponse.ts";
+
+Deno.test("requires a verified non-anonymous member for image operations", () => {
+  if (!isVerifiedImageMember({
+    is_anonymous: false,
+    email: "member@example.com",
+    email_confirmed_at: "2026-11-01T00:00:00.000Z",
+  })) throw new Error("verified member was rejected");
+});
+
+Deno.test("rejects anonymous Auth users even when they have a valid JWT", () => {
+  if (isVerifiedImageMember({
+    is_anonymous: true,
+    email: null,
+    email_confirmed_at: null,
+  })) throw new Error("anonymous user was accepted as a member");
+});
+
+Deno.test("rejects users without a confirmed email", () => {
+  for (const user of [
+    { is_anonymous: false, email: "member@example.com", email_confirmed_at: null },
+    { is_anonymous: false, email: null, email_confirmed_at: "2026-11-01T00:00:00.000Z" },
+  ]) {
+    if (isVerifiedImageMember(user)) throw new Error("unverified user was accepted");
+  }
+});
 
 Deno.test("accepts an explicitly free image model before retirement", () => {
   assertFreeImageModelAvailable(

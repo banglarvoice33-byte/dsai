@@ -1,0 +1,31 @@
+name: Supabase Migration Verification (manual only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check migration filenames
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/migrations/*.sql)
+          if (( ${#files[@]} == 0 )); then
+            echo "No Supabase migration files found."
+            exit 1
+          fi
+          printf 'Found %s migration source files. No database changes were made.\n' "${#files[@]}"
+          for file in "${files[@]}"; do
+            name=${file##*/}
+            if [[ ! "$name" =~ ^[0-9]{14}_[a-z0-9_]+\.sql$ ]]; then
+              echo "Invalid migration filename: $name"
+              exit 1
+            fi
+          done
