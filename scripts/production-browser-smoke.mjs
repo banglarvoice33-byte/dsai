@@ -118,9 +118,8 @@ try {
         assert.match(bodyText, /DSAI কী করতে সাহায্য করে/);
         assert.doesNotMatch(bodyText, /React 19|Wouter|Vite 7|Express|tRPC/);
         assert.match(bodyText, /DSAI একটি বাংলা-প্রথম/);
-        assert.match(bodyText, /Wouter/);
         assert.match(await page.title(), /DSAI সম্পর্কে/);
-        await record("About page factual content and metadata", { pass: true, detail: "Source-verified product and stack statements" });
+        await record("About page factual content and metadata", { pass: true, detail: "Product description visible; no technical stack disclosure" });
       }
       if (route === "/contact") {
         assert.match(bodyText, /info@banglarvoice24news\.com/, "Contact must show the canonical support address");
