@@ -12,8 +12,12 @@
   <url><loc>https://dsai-hub.vercel.app/evidence</loc><lastmod>2026-11-16</lastmod></url>
   <url><loc>https://dsai-hub.vercel.app/privacy</loc><lastmod>2026-11-16</lastmod></url>
   <url><loc>https://dsai-hub.vercel.app/changelog</loc><lastmod>2026-11-16</lastmod></url>
+<<<<<<< HEAD
   <url><loc>https://dsai-hub.vercel.app/safety</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://dsai-hub.vercel.app/terms</loc><lastmod>2026-12-02</lastmod></url>
+=======
+  <url><loc>https://dsai-hub.vercel.app/terms</loc><lastmod>2026-11-24</lastmod></url>
+>>>>>>> origin/main
   <url><loc>https://dsai-hub.vercel.app/about</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://dsai-hub.vercel.app/contact</loc><lastmod>2026-12-02</lastmod></url>
 </urlset>

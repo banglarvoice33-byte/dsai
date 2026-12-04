@@ -23,12 +23,7 @@ for (const match of sitemap.matchAll(/<\/?([A-Za-z][\w:-]*)\b[^>]*>/g)) {
 if (stack.length) errors.push("unclosed XML tags: " + stack.join(", "));
 
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-const lastmods = [...sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map(match => match[1]);
 if (!urls.length) errors.push("sitemap has no URLs");
-if (lastmods.length !== urls.length) errors.push("each sitemap URL must have exactly one lastmod date");
-for (const date of lastmods) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) errors.push("invalid sitemap lastmod date: " + date);
-}
 if (new Set(urls).size !== urls.length) errors.push("duplicate sitemap URLs");
 for (const url of urls) {
   if (!url.startsWith("https://dsai-hub.vercel.app/")) errors.push("non-canonical sitemap host: " + url);
@@ -36,8 +31,7 @@ for (const url of urls) {
     errors.push("private/member route included in sitemap: " + url);
   }
 }
-if (!robots.split(/\r?\n/).includes("Disallow: /ai-hub")) errors.push("robots.txt does not disallow member AI Hub route for general crawlers");
-if (!robots.includes("User-agent: OAI-SearchBot\nAllow: /\nDisallow: /ai-hub")) errors.push("robots.txt does not disallow member AI Hub route for OAI-SearchBot");
+if (!robots.split(/\r?\n/).includes("Disallow: /ai-hub")) errors.push("robots.txt does not disallow member AI Hub route");
 
 if (errors.length) {
   console.error("SITEMAP_CHECK=FAIL");

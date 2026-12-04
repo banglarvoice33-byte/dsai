@@ -8,8 +8,9 @@
 export type WorkDeskTaskSubmissionDraft = {
   prompt: string;
   language: "bn" | "en" | "auto";
-  provider?: "openrouter" | "gemini";
+  provider?: "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
   providerConsent?: boolean;
+  ageConfirmed?: boolean;
   requestedModel?: string;
   conversationId?: string;
 };
@@ -26,6 +27,7 @@ export function resolveWorkDeskTaskSubmission(
   const prompt = draft.prompt.normalize("NFC").trim();
   const provider = draft.provider ?? undefined;
   const providerConsent = draft.providerConsent === true;
+  const ageConfirmed = draft.ageConfirmed === true;
   const requestedModel = draft.requestedModel?.trim() || undefined;
   const conversationId = draft.conversationId?.trim() || undefined;
 
@@ -46,6 +48,7 @@ export function resolveWorkDeskTaskSubmission(
     language: draft.language,
     ...(provider ? { provider } : {}),
     ...(providerConsent ? { providerConsent: true } : {}),
+    ...(ageConfirmed ? { ageConfirmed: true } : {}),
     ...(requestedModel ? { requestedModel } : {}),
     ...(conversationId ? { conversationId } : {}),
     idempotencyKey: createIdempotencyKey(),

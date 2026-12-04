@@ -1,15 +1,35 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AI_HUB_CONNECTOR_SETUP_IDS, isAiHubConnectorSetupAvailable } from "./aiHubCapabilities";
+import {
+  AI_HUB_BYOK_CONNECTOR_MAP,
+  AI_HUB_CONNECTOR_SETUP_IDS,
+  isAiHubConnectorSetupAvailable,
+} from "./aiHubCapabilities";
+
+const serverSource = readFileSync(new URL("../server/userConnectors.ts", import.meta.url), "utf8");
+const serverProviders = [...serverSource.match(/USER_CONNECTOR_PROVIDERS = \[([^\]]*)\]/)![1].matchAll(/"([^"]+)"/g)].map(m => m[1]);
+const workDeskEnabled = new Set(
+  [...serverSource.matchAll(/id: "([a-z0-9-]+)",[\s\S]*?workDeskEnabled: (true|false)/g)]
+    .filter(m => m[2] === "true")
+    .map(m => m[1]),
+);
 
 describe("AI Hub connector setup capability", () => {
-  it("exposes setup only for connectors with an authenticated Work Desk credential lifecycle", () => {
-    expect(AI_HUB_CONNECTOR_SETUP_IDS).toEqual(["openrouter", "gemini"]);
-    expect(isAiHubConnectorSetupAvailable("openrouter")).toBe(true);
-    expect(isAiHubConnectorSetupAvailable("gemini")).toBe(true);
+  it("maps every setup id to a server provider that is enabled for Work Desk", () => {
+    for (const hubId of AI_HUB_CONNECTOR_SETUP_IDS) {
+      const serverId = AI_HUB_BYOK_CONNECTOR_MAP[hubId];
+      expect(serverProviders, hubId).toContain(serverId);
+      expect(workDeskEnabled.has(serverId), hubId).toBe(true);
+    }
   });
 
-  it.each(["openai-platform", "openai", "xai", "claude", "unknown-provider"])(
-    "keeps %s discoverable without exposing Work Desk setup",
+  it.each(["openrouter", "gemini", "openai-platform", "claude", "groq"])(
+    "exposes Work Desk setup for %s on equal terms",
+    providerId => expect(isAiHubConnectorSetupAvailable(providerId)).toBe(true),
+  );
+
+  it.each(["openai", "xai", "unknown-provider"])(
+    "does not expose Work Desk setup for %s",
     providerId => expect(isAiHubConnectorSetupAvailable(providerId)).toBe(false),
   );
 });
