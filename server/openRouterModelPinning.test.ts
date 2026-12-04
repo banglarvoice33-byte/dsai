@@ -23,10 +23,10 @@ describe("OpenRouter free-route model pinning", () => {
 
   it("retries only model-scoped and transient upstream failures", () => {
     expect(shouldRetryOpenRouterModelAttempt({ code: "MODEL_NOT_ALLOWED", status: 400 })).toBe(true);
-    for (const status of [404, 408, 429, 500, 502, 503]) {
+    for (const status of [404, 408, 500, 502, 503]) {
       expect(shouldRetryOpenRouterModelAttempt({ code: "PROVIDER_REQUEST_FAILED", providerStatus: status })).toBe(true);
     }
-    for (const status of [400, 401, 402, 403]) {
+    for (const status of [400, 401, 402, 403, 429]) {
       expect(shouldRetryOpenRouterModelAttempt({ code: "PROVIDER_REQUEST_FAILED", providerStatus: status })).toBe(false);
     }
     expect(shouldRetryOpenRouterModelAttempt({ code: "AI_PROVIDER_QUOTA_EXCEEDED", providerStatus: 429 })).toBe(false);
