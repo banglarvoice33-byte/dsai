@@ -16,6 +16,7 @@ export const ROUTE_ACCESS: Record<string, Access> = {
   "/advertising": "public",
   "/evidence": "public",
   "/security": "public",
+  "/cookies": "public",
   "/governance": "public",
   "/changelog": "public",
   "/privacy": "public",

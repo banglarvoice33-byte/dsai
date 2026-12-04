@@ -66,7 +66,7 @@ const navItems = [
 
 const primaryNavItems = [
   ["হোম", "/"],
-  ["শিখুন", "/learn"],
+  ["শিখুন", "/learn"], ["গ্রাহক খুঁজুন", "/lead-composer"],
   ["গোপনীয়তা", "/privacy"],
   ["যোগাযোগ", "/contact"],
 ] as const;
@@ -182,7 +182,7 @@ export default function Home() {
   const localizedNavItems = navItems.map(([fallbackLabel, href], index) => [copy.nav[index] || fallbackLabel, href] as const);
   const localizedPrimaryNavItems = (lang === "bn"
     ? primaryNavItems
-    : [["Home", "/"], ["Learn", "/learn"], ["Privacy", "/privacy"], ["Contact", "/contact"]] as const);
+    : [["Home", "/"], ["Learn", "/learn"], ["Find customers", "/lead-composer"], ["Privacy", "/privacy"], ["Contact", "/contact"]] as const);
 
   const searchResults = useMemo(() => {
     const query = searchQuery.trim();

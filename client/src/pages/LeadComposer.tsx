@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Link } from "wouter";
+import { startLogin } from "@/const";
 import { BUSINESS_INDUSTRIES, BUSINESS_MARKETS, BUSINESS_STAGES, LEAD_GOALS } from "@shared/businessMarkets";
 import { buildLeadExportRows } from "@shared/leadExport";
 import { LEAD_DRAFT_STORAGE_KEY, type SavedLeadDraft, parseSavedLeadDrafts, removeLeadDraft, saveLeadDraft, serializeSavedLeadDrafts } from "@shared/leadDraftStorage";
@@ -63,6 +64,7 @@ const channels: Array<{ value: Channel; label: string }> = [
   { value: "phone-script", label: "ফোনে কথা বলার খসড়া" },
 ];
 
+const PENDING_KEY = "dsai-lead-pending-brief";
 export default function LeadComposer() {
   const [brief, setBrief] = useState("");
   const [sourceLanguage, setSourceLanguage] = useState("স্বয়ংক্রিয়");
@@ -90,6 +92,26 @@ export default function LeadComposer() {
   const [savedPreview, setSavedPreview] = useState<LocalizedLeadDraft | null>(null);
   const compose = trpc.lead.compose.useMutation();
   const auth = trpc.auth.me.useQuery();
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(PENDING_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(PENDING_KEY);
+      const d = JSON.parse(raw);
+      const setters: Record<string, (v: string) => void> = {
+        brief: setBrief, sourceLanguage: setSourceLanguage, marketId: setMarketId,
+        targetCountry: setTargetCountry, targetLanguage: setTargetLanguage,
+        audience: setAudience, industry: setIndustry, businessStage: setBusinessStage,
+        leadGoal: setLeadGoal, offer: setOffer, workingRegion: setWorkingRegion,
+        tone: (v) => setTone(v as Tone), channel: (v) => setChannel(v as Channel),
+      };
+      for (const [k, set] of Object.entries(setters)) {
+        if (typeof d[k] === "string") set(d[k]);
+      }
+    } catch {
+      /* malformed or unavailable storage: start empty */
+    }
+  }, []);
   const crmLeads = trpc.lead.list.useQuery({ limit: 50 }, { enabled: Boolean(auth.data) });
   const saveLead = trpc.lead.save.useMutation();
   const updateLead = trpc.lead.update.useMutation();
@@ -117,7 +139,12 @@ export default function LeadComposer() {
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!consentToDraft || !auth.data) return;
+    if (!consentToDraft || auth.isLoading) return;
+    if (!auth.data) {
+      try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ brief, sourceLanguage, marketId, targetCountry, targetLanguage, audience, industry, businessStage, leadGoal, offer, workingRegion, tone, channel })); } catch { /* ignore */ }
+      startLogin("/lead-composer");
+      return;
+    }
     setSavedPreview(null);
     compose.reset();
     compose.mutate({ requestId: crypto.randomUUID(), brief, sourceLanguage, targetCountry, targetLanguage, audience, industry, businessStage, leadGoal, offer, workingRegion, tone, channel, consentToDraft: true });
@@ -242,9 +269,9 @@ export default function LeadComposer() {
             </label>
           </div>
           <label className="consent-row"><input type="checkbox" checked={consentToDraft} onChange={(event) => setConsentToDraft(event.target.checked)} required /> আমি বুঝেছি, এখানে শুধু বার্তার খসড়া তৈরি হবে; কাউকে বার্তা পাঠানো হবে না।</label>
-          <button className="btn-primary composer-submit" type="submit" disabled={compose.isPending || !consentToDraft || !auth.data}>{compose.isPending ? "খসড়া তৈরি হচ্ছে…" : "বাংলায় নির্দেশনা দিয়ে খসড়া তৈরি করুন →"}</button>
-          {!auth.data && <p className="form-boundary">দৈনিক AI সীমা ও আপনার ব্যবহারের হিসাব সঠিকভাবে রাখতে আগে <Link href="/auth/login">প্রবেশ করুন</Link>।</p>}
-          <p id="composer-boundary" className="form-boundary">ব্যবহারের আগে মানুষের যাচাই প্রয়োজন · স্বয়ংক্রিয়ভাবে বার্তা পাঠানো হয় না · যোগাযোগ বন্ধের অনুরোধের ভাষা যুক্ত থাকে।</p>
+          <button className="btn-primary composer-submit" type="submit" disabled={compose.isPending || !consentToDraft}>{compose.isPending ? "খসড়া তৈরি হচ্ছে…" : "বাংলায় নির্দেশনা দিয়ে খসড়া তৈরি করুন →"}</button>
+          {!auth.data && <p className="form-boundary">প্রবেশ পাতায় গিয়ে ফিরলে আপনার লেখা যেমন ছিল তেমনই পাবেন।</p>}
+          <p id="composer-boundary" className="form-boundary">খসড়া ব্যবহারের আগে একবার দেখে নিন; কিছুই নিজে নিজে পাঠানো হয় না।</p>
         </form>
 
         {preview ? <section className="composer-result live-preview" aria-live="polite" aria-label="AI তৈরি করা খসড়া">
