@@ -180,6 +180,61 @@ try {
           pass: true,
           detail: "Unauthenticated access is gated; no public canonical or indexable metadata is emitted",
         });
+      if (route === "/ai-hub" && !isProtectedRoute) {
+        const providerLinks = page.locator('a[aria-label$="খুলুন (নতুন ট্যাবে)"]');
+        assert.ok(bodyText.includes("শুধু তালিকায়") && bodyText.includes("DSAI-তে চালু"), "AI Hub must clearly distinguish listed services from services enabled in DSAI");
+        assert.equal(await page.getByText("শুধু তালিকায়:", { exact: true }).count(), 1, "AI Hub should explain listing-only status once, not repeat it on every provider card");
+        await providerLinks.first().waitFor({ state: "visible", timeout: 10_000 });
+        const expectedProviderCount = 140;
+        const expectedOfficialLinkCount = 140;
+        const providerCards = page.locator('section[aria-label="এআই সেবার তালিকা"] article');
+        const providerCardCount = await providerCards.count();
+        const providerLinkCount = await providerLinks.count();
+        if (providerCardCount !== expectedProviderCount || providerLinkCount !== expectedOfficialLinkCount) {
+          const diagnostic = await providerCards.evaluateAll(cards => cards.map(card => ({
+            name: card.querySelector("h3")?.textContent?.trim() || "unknown",
+            hasOfficialLink: Boolean(card.querySelector('a[aria-label$="খুলুন (নতুন ট্যাবে)"]')),
+          })));
+          console.log("AI_HUB_PRODUCTION_DIAGNOSTIC=" + JSON.stringify({
+            providerCardCount,
+            providerLinkCount,
+            cardsWithoutOfficialLink: diagnostic.filter(item => !item.hasOfficialLink),
+            visibleProviderNames: diagnostic.map(item => item.name),
+          }));
+        }
+        assert.equal(providerCardCount, expectedProviderCount, "AI Hub must render all 140 provider cards");
+        assert.equal(providerLinkCount, expectedOfficialLinkCount, "Every provider with an official URL must have a link");
+        const unsafeLinks = await providerLinks.evaluateAll(links => links.filter(link => {
+          const anchor = link;
+          return !anchor.href.startsWith("https://") || anchor.target !== "_blank" || !anchor.rel.includes("noopener") || !anchor.rel.includes("noreferrer");
+        }).map(link => link.getAttribute("aria-label")));
+        assert.deepEqual(unsafeLinks, [], "Provider links must use HTTPS and safe new-tab attributes");
+        await record("AI Hub official provider links", { pass: true, detail: `${expectedOfficialLinkCount} HTTPS official-site links across ${expectedProviderCount} cards; safe new-tab attributes` });
+        const providerSearch = page.getByRole("textbox", { name: "এআই সেবা খুঁজুন" });
+        if (browserMode === "preview" || browserMode === "production") {
+          const discoveryTerms = ["ChatGPT", "Claude", "Kimi", "DeepSeek", "Meta AI", "Qwen", "Agnes AI", "Genspark", "Manus", "Canva", "Adobe Firefly", "Microsoft Designer", "NotebookLM", "Gamma", "Fish Audio", "Google Cloud Text-to-Speech", "Suno", "Udio", "MusicGen", "Google Vids", "Wan 2.2", "Bolt.new", "Lovable", "Replit", "v0", "Netlify", "Cloudflare Pages", "Mureka", "Felo", "Doubao"];
+          for (const term of discoveryTerms) {
+            await providerSearch.fill(term);
+            await providerLinks.first().waitFor({ state: "visible", timeout: 10_000 });
+            assert.ok(await providerLinks.count() >= 1, `AI Hub search must find newly added provider: ${term}`);
+          }
+          await record("AI Hub priority provider discovery", { pass: true, detail: `${discoveryTerms.length} provider searches return matching cards` });
+        }
+        await providerSearch.fill("Cerebras");
+        await page.getByRole("heading", { name: /Cerebras/ }).waitFor({ state: "visible", timeout: 10_000 });
+        assert.equal(await providerLinks.count(), 1, "Provider search must narrow results to matching providers");
+        if (browserMode === "preview") {
+          await providerSearch.fill("dsai-no-such-provider-should-exist");
+          await page.getByRole("heading", { name: "কোনো সেবা পাওয়া যায়নি" }).waitFor({ state: "visible", timeout: 10_000 });
+          await page.getByRole("button", { name: "আবার খুঁজুন" }).click();
+          assert.equal(await providerLinks.count(), expectedOfficialLinkCount, "Clear filters must restore all 140 official website links");
+        } else {
+          await providerSearch.fill("");
+        }
+        await page.getByRole("combobox", { name: "ক্যাটাগরি নির্বাচন" }).selectOption("vector-knowledge");
+        await page.getByRole("heading", { name: /PostgreSQL pgvector/ }).waitFor({ state: "visible", timeout: 10_000 });
+        assert.equal(await providerLinks.count(), 10, "Category filter must show the selected category only");
+        await record("AI Hub search and category filter", { pass: true, detail: browserMode === "preview" ? "search → no results → reset → vector category" : "search → vector category" });
       }
 
       if (route === "/auth/login") {

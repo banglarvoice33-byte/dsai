@@ -55,7 +55,7 @@ describe("AI provider cancellation guard", () => {
 describe("AI provider fail-closed defaults", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["openrouter", "xai", "openai", "gemini", "cloudflare"] as const)(
+  it.each(["openrouter", "xai", "openai", "anthropic", "gemini", "cloudflare", "groq"] as const)(
     "%s rejects calls while the global provider flag is disabled",
     async provider => {
       vi.stubEnv("AI_PROVIDERS_ENABLED", "false");
@@ -71,7 +71,7 @@ describe("AI provider fail-closed defaults", () => {
     vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
     vi.stubEnv("DATABASE_URL", "");
     await expect(runAIProvider({
-      provider: "openai",
+      provider: "openrouter",
       messages: [{ role: "user", content: "health check" }],
     })).rejects.toThrow("database is not configured");
   });
@@ -84,12 +84,17 @@ describe("AI provider free-only routing policy", () => {
     expect(isProviderAllowedInFreeOnlyMode("cloudflare", true, true)).toBe(true);
     expect(isProviderAllowedInFreeOnlyMode("xai", true)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("openai", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("openai", false)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("anthropic", false)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("anthropic", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("groq", true)).toBe(false);
+    expect(isProviderAllowedInFreeOnlyMode("groq", false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, false)).toBe(false);
     expect(isProviderAllowedInFreeOnlyMode("gemini", true, false, true)).toBe(true);
   });
 
   it("does not restrict providers when free-only mode is disabled", () => {
-    for (const provider of ["openrouter", "cloudflare", "xai", "openai", "gemini"] as const) {
+    for (const provider of ["openrouter", "cloudflare", "xai", "gemini"] as const) {
       expect(isProviderAllowedInFreeOnlyMode(provider, false)).toBe(true);
     }
   });
@@ -151,6 +156,13 @@ describe("free-only fallback order and Gemini consent", () => {
       cloudflareFreeQuotaConfirmed: false,
       allowGemini: false,
     })).toEqual(["openrouter"]);
+  });
+
+  it("never includes platform-owned paid OpenAI or Anthropic credentials in fallback routes", () => {
+    expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false })).not.toContain("openai");
+    expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false })).not.toContain("anthropic");
+    expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false, preferredProvider: "groq" })).not.toContain("groq");
+    expect(buildAIProviderFallbackOrder({ freeOnlyMode: false, geminiFreeQuotaConfirmed: false, cloudflareFreeQuotaConfirmed: false, preferredProvider: "openai" })).not.toContain("openai");
   });
 
   it("adds Gemini only when both account Free-tier gate and per-request consent are true", () => {
@@ -249,6 +261,90 @@ describe("AI provider status exposure contract", () => {
     expect(providerSource).toContain("configured,");
     expect(providerSource).toContain("enabled: process.env.AI_PROVIDERS_ENABLED");
     expect(providerSource).not.toContain("decrypted_secret: key");
+  });
+});
+
+describe("OpenAI, Anthropic and Groq direct BYOK adapters", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sends Anthropic Messages API headers and extracts text plus provider-reported usage", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "msg_fixture",
+      model: "claude-sonnet-5-5",
+      content: [{ type: "text", text: "Claude response" }],
+      usage: { input_tokens: 12, output_tokens: 8 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "anthropic",
+      apiKeyOverride: "test-fixture-anthropic-key-not-real",
+      messages: [{ role: "system", content: "Be concise" }, { role: "user", content: "Hello" }],
+      maxTokens: 256,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.anthropic.com/v1/messages", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ "x-api-key": "test-fixture-anthropic-key-not-real", "anthropic-version": "2023-06-01" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toEqual({ model: "claude-sonnet-5-5", system: "Be concise", messages: [{ role: "user", content: "Hello" }], max_tokens: 256, stream: false });
+    expect(result.text).toBe("Claude response");
+    expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 8, totalTokens: null, providerCostUsd: null });
+    expect(JSON.stringify(result)).not.toContain("test-fixture-anthropic-key-not-real");
+  });
+
+
+  it("sends Groq OpenAI-compatible chat requests with the owner's key and does not estimate cost", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "chatcmpl_groq_fixture",
+      model: "openai/gpt-oss-120b",
+      choices: [{ message: { content: "Groq response" } }],
+      usage: { prompt_tokens: 18, completion_tokens: 9, total_tokens: 27 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "groq",
+      apiKeyOverride: "test-fixture-groq-api-key-not-real",
+      messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
+      maxTokens: 256,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.groq.com/openai/v1/chat/completions", expect.objectContaining({
+      method: "POST",
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-groq-api-key-not-real" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toEqual({
+      model: "openai/gpt-oss-120b",
+      messages: [{ role: "system", content: "বাংলায় উত্তর দিন" }, { role: "user", content: "বাংলাদেশের রাজধানী কী?" }],
+      max_tokens: 256,
+      stream: false,
+    });
+    expect(result.text).toBe("Groq response");
+    expect(result.usage).toEqual({ inputTokens: 18, outputTokens: 9, totalTokens: 27, providerCostUsd: null });
+    expect(JSON.stringify(result)).not.toContain("test-fixture-groq-api-key-not-real");
+  });
+
+  it("uses OpenAI's current Chat Completions token budget field with the owner's key", async () => {
+    vi.stubEnv("AI_PROVIDERS_ENABLED", "true");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      id: "chatcmpl_fixture",
+      model: "gpt-5.6-luna",
+      choices: [{ message: { content: "GPT response" } }],
+      usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const result = await runAIProvider({
+      provider: "openai",
+      apiKeyOverride: "test-fixture-openai-key-not-real",
+      messages: [{ role: "user", content: "Hello" }],
+      maxTokens: 128,
+    }, { skipRateLimit: true });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.openai.com/v1/chat/completions", expect.objectContaining({
+      headers: expect.objectContaining({ authorization: "Bearer test-fixture-openai-key-not-real" }),
+    }));
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.model).toBe("gpt-5.6-luna");
+    expect(body.max_completion_tokens).toBe(128);
+    expect(body).not.toHaveProperty("max_tokens");
+    expect(result.text).toBe("GPT response");
   });
 });
 

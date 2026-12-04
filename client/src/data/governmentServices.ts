@@ -13,6 +13,8 @@ export type GovernmentService = {
   boundary: string;
   aliases?: string[];
   guidanceUrl?: string;
+  prerequisites?: string[];
+  verifiedAt?: string;
 };
 
 /**
@@ -49,6 +51,8 @@ export const governmentServices: GovernmentService[] = [
   },
   {
     id: "egp",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
     title: "সরকারি টেন্ডার ও e-GP",
     agency: "Bangladesh Public Procurement Authority (BPPA)",
     category: "tender",
@@ -282,6 +286,85 @@ export const governmentServices: GovernmentService[] = [
     aliases: ["mygov", "মাইগভ", "মাই গভ", "সরকারি এক ঠিকানার সেবা", "সরকারি সেবা আবেদন"],
     preparation: ["সেবাগ্রহীতার ধরন ও প্রয়োজনীয় সেবা নির্বাচন করুন", "দপ্তরভিত্তিক নির্দেশনা, যোগ্যতা, ফি ও প্রয়োজনীয় নথি যাচাই করুন", "ব্যক্তিগত তথ্য বা পরিচয়পত্র কেবল সরকারি myGov পোর্টালেই দিন"],
     boundary: "DSAI myGov account-এ প্রবেশ, OTP, ফি প্রদান, আবেদন জমা বা সরকারি অনুমোদন করে না।"
+  },
+  {
+    id: "trade-license",
+    title: "ট্রেড লাইসেন্স (ই-ট্রেড লাইসেন্স)",
+    agency: "স্থানীয় সরকার বিভাগ / সিটি কর্পোরেশন ও পৌরসভা",
+    category: "business",
+    categoryLabel: "ব্যবসা",
+    description: "ব্যবসা পরিচালনার জন্য স্থানীয় সংস্থার ট্রেড লাইসেন্স আবেদন ও নবায়নের অনলাইন পোর্টাল।",
+    officialUrl: "https://www.etradelicense.gov.bd/URegistration",
+    workflow: "government",
+    aliases: ["trade license","trade licence","ট্রেড লাইসেন্স","ই-ট্রেড লাইসেন্স"],
+    guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
+    preparation: ["ব্যবসার ধরন, প্রতিষ্ঠানের নাম ও ঠিকানা এবং কোন সিটি কর্পোরেশন, পৌরসভা বা ইউনিয়ন পরিষদের আওতায় ব্যবসা, তা ঠিক করুন", "সিটি কর্পোরেশন বা পৌরসভা এলাকায় ট্রেড লাইসেন্স নেওয়া ও নবায়নে আয়কর রিটার্ন দাখিলের প্রমাণ লাগে; তাই e-TIN আগে প্রস্তুত রাখুন", "আবেদনকারীর NID, ছবি ও প্রতিষ্ঠানের ঠিকানার প্রমাণসহ স্থানীয় সংস্থার সর্বশেষ চেকলিস্ট মিলিয়ে নিন"],
+    boundary: "সব স্থানীয় সংস্থা এই পোর্টালে অন্তর্ভুক্ত কি না নিশ্চিত নয়; আবেদন, ফি ও লাইসেন্স ইস্যু সংশ্লিষ্ট স্থানীয় সংস্থার প্রক্রিয়াতেই হবে।"
+  },
+  {
+    id: "bin-vat",
+    title: "VAT নিবন্ধন (BIN)",
+    agency: "জাতীয় রাজস্ব বোর্ড (NBR)",
+    category: "tax",
+    categoryLabel: "কর",
+    description: "VAT আইন-বিধি, ফরম ও eVAT সেবার সরকারি পোর্টাল; BIN নিবন্ধনের তথ্যের প্রধান উৎস।",
+    officialUrl: "https://vat.gov.bd/",
+    workflow: "government",
+    aliases: ["bin","vat","vat registration","ভ্যাট","বিআইএন","ভ্যাট নিবন্ধন"],
+    prerequisites: ["etin","trade-license"],
+    verifiedAt: "2026-12-03",
+    preparation: ["ব্যবসার ধরন, ঠিকানা ও ব্যাংক হিসাবের তথ্য প্রস্তুত রাখুন", "e-TIN ও ট্রেড লাইসেন্স আগে নিশ্চিত করুন; কোন নথি লাগবে তা VAT Online-এর সর্বশেষ নির্দেশনায় মিলিয়ে নিন", "আপনার ব্যবসা VAT নিবন্ধনযোগ্য কি না এবং প্রযোজ্য টার্নওভার-সীমা NBR-এর সর্বশেষ নিয়মে যাচাই করুন"],
+    boundary: "BIN আবেদন, যাচাই ও ইস্যু NBR-এর VAT পোর্টালেই হবে। DSAI শুধু প্রস্তুতি ও নির্দেশনায় সহায়তা করে।"
+  },
+  {
+    id: "doe-clearance",
+    title: "পরিবেশগত ছাড়পত্র (DoE)",
+    agency: "পরিবেশ অধিদপ্তর (DoE)",
+    category: "business",
+    categoryLabel: "ব্যবসা",
+    description: "অবস্থানগত ও পরিবেশগত ছাড়পত্র, নবায়ন, ToR ও EIA অনুমোদন এবং ফি পরিশোধের সরকারি পোর্টাল।",
+    officialUrl: "https://doe.gov.bd/",
+    workflow: "government",
+    aliases: ["environment clearance","ecc","পরিবেশ ছাড়পত্র","পরিবেশগত ছাড়পত্র","পরিবেশ অধিদপ্তর"],
+    guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
+    preparation: ["শিল্প বা প্রকল্প কোন শ্রেণির (সবুজ, কমলা-ক, কমলা-খ, লাল) তা DoE-র তালিকায় যাচাই করুন", "অবস্থানগত ও পরিবেশগত ছাড়পত্রের ক্রম এবং প্রয়োজনীয় কাগজপত্র DoE-র সর্বশেষ নির্দেশনায় মিলিয়ে নিন", "পরিবেশ ছাড়পত্র নেওয়া ও নবায়নে আয়কর রিটার্ন দাখিলের প্রমাণ লাগে; e-TIN প্রস্তুত রাখুন", "বিনিয়োগ-সংক্রান্ত আবেদন BIDA ওয়ান স্টপ সার্ভিসের মাধ্যমে করার নির্দেশ DoE পাতায় আছে"],
+    boundary: "ছাড়পত্রের শ্রেণি, ফি ও প্রয়োজনীয় নথি DoE নির্ধারণ করে; DSAI আবেদন, ফি পরিশোধ বা ছাড়পত্র প্রাপ্তির নিশ্চয়তা দেয় না।"
+  },
+  {
+    id: "fire-noc",
+    title: "ফায়ার সার্ভিস NOC ও লাইসেন্স",
+    agency: "ফায়ার সার্ভিস ও সিভিল ডিফেন্স অধিদপ্তর",
+    category: "business",
+    categoryLabel: "ব্যবসা",
+    description: "প্রস্তাবিত ও বিদ্যমান ভবন বা প্রতিষ্ঠানের জন্য ফায়ার সার্ভিসের অনাপত্তি সনদ (NOC) ও লাইসেন্স-সংক্রান্ত সরকারি তথ্য।",
+    officialUrl: "https://fireservice.gov.bd/",
+    workflow: "government",
+    aliases: ["fire noc","fire license","fire licence","ফায়ার লাইসেন্স","ফায়ার এনওসি","ফায়ার সার্ভিস অনুমোদন"],
+    guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
+    prerequisites: ["etin"],
+    verifiedAt: "2026-12-03",
+    preparation: ["ভবন বা প্রতিষ্ঠান প্রস্তাবিত নাকি বিদ্যমান, তা ঠিক করুন; দুই ক্ষেত্রের NOC আলাদা", "ভবনের ব্যবহার, উচ্চতা ও আয়তন অনুযায়ী প্রয়োজনীয় নথি ও অগ্নিনিরাপত্তা-শর্ত ফায়ার সার্ভিসের সর্বশেষ নির্দেশনায় মিলিয়ে নিন", "ফায়ার লাইসেন্স নেওয়া ও নবায়নে আয়কর রিটার্ন দাখিলের প্রমাণ লাগে; e-TIN প্রস্তুত রাখুন", "BIDA ওয়ান স্টপ সার্ভিস পোর্টালে ফায়ার NOC সেবা তালিকাভুক্ত; আপনার ক্ষেত্রে প্রযোজ্য কি না যাচাই করুন"],
+    boundary: "NOC-এর শর্ত, পরিদর্শন ও ইস্যু ফায়ার সার্ভিসই নির্ধারণ করে; DSAI আবেদন বা অনুমোদনের নিশ্চয়তা দেয় না।"
+  },
+  {
+    id: "irc-erc",
+    title: "আমদানি-রপ্তানি নিবন্ধন (IRC/ERC)",
+    agency: "আমদানি ও রপ্তানি প্রধান নিয়ন্ত্রকের দপ্তর (CCI&E)",
+    category: "business",
+    categoryLabel: "ব্যবসা",
+    description: "আমদানিকারক (IRC) ও রপ্তানিকারক (ERC) নিবন্ধন সনদ-সংক্রান্ত সরকারি সেবা ও বিজ্ঞপ্তি।",
+    officialUrl: "https://ccie.gov.bd/",
+    workflow: "government",
+    aliases: ["irc","erc","irc erc","আইআরসি","ইআরসি","আমদানি নিবন্ধন","রপ্তানি নিবন্ধন","আমদানি রপ্তানি নিবন্ধন"],
+    guidanceUrl: "https://nbr.gov.bd/faq/income-tax-faq/eng",
+    prerequisites: ["etin","trade-license"],
+    verifiedAt: "2026-12-03",
+    preparation: ["আপনি আমদানিকারক (IRC), রপ্তানিকারক (ERC) নাকি দুটোই, তা ঠিক করুন; শিল্প প্রকল্পের ক্ষেত্রে শিল্প IRC-এর সুপারিশ BIDA-র মাধ্যমে হতে পারে", "e-TIN ও ট্রেড লাইসেন্স আগে প্রস্তুত রাখুন; IRC/ERC নেওয়া ও বহাল রাখতে আয়কর রিটার্ন দাখিলের প্রমাণ লাগে", "প্রয়োজনীয় নথি এবং চেম্বার ও ব্যাংক-সংক্রান্ত শর্ত CCI&E-র সর্বশেষ চেকলিস্টে মিলিয়ে নিন"],
+    boundary: "IRC/ERC ইস্যু, নবায়ন ও বিজ্ঞপ্তি CCI&E নির্ধারণ করে; পোর্টালের সাম্প্রতিক নোটিশ সীমিত থাকতে পারে, তাই সংশ্লিষ্ট দপ্তরে যাচাই করুন। DSAI আবেদন বা অনুমোদনের নিশ্চয়তা দেয় না।"
   }
 ];
 
@@ -329,10 +412,27 @@ export function buildGovernmentServiceGuidance(service: GovernmentService): stri
     `আপনার অনুরোধ অনুযায়ী ${service.title} সেবাটি প্রাসঙ্গিক।`,
     `দায়িত্বপ্রাপ্ত সংস্থা: ${service.agency}`,
     `সরকারি পোর্টাল: ${service.officialUrl}`,
+    ...(resolveServicePath(service.id).length > 1 ? [`আগে প্রস্তুত করুন: ${resolveServicePath(service.id).map(item => item.title).join(" → ")}`] : []),
     ...(service.guidanceUrl ? [`NBR-এর সরকারি নির্দেশনা: ${service.guidanceUrl}`] : []),
     "শুরু করার আগে:",
     steps,
     `DSAI-এর সীমা: ${service.boundary}`,
     "সরকারি পোর্টালে দেখানো সর্বশেষ নিয়ম, ফি ও যোগ্যতা অনুসরণ করুন। কোনো OTP বা পাসওয়ার্ড এখানে শেয়ার করবেন না।"
   ].join("\n\n");
+}
+
+export function resolveServicePath(targetId: string): GovernmentService[] {
+  const byId = new Map(governmentServices.map(service => [service.id, service]));
+  const ordered: GovernmentService[] = [];
+  const seen = new Set<string>();
+  const visit = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const service = byId.get(id);
+    if (!service) return;
+    for (const prerequisite of service.prerequisites ?? []) visit(prerequisite);
+    ordered.push(service);
+  };
+  visit(targetId);
+  return ordered;
 }
