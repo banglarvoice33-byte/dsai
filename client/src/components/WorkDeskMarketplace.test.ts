@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { governmentServices } from "@/data/governmentServices";
 const component = readFileSync(new URL("./WorkDeskMarketplace.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("../pages/Workspace.tsx", import.meta.url), "utf8");
+const topBar = readFileSync(new URL("./WorkDeskTopBar.tsx", import.meta.url), "utf8");
 const workdesk = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 const aiHub = readFileSync(new URL("../pages/AIHub.tsx", import.meta.url), "utf8");
 const router = readFileSync(new URL("../../../server/routers.ts", import.meta.url), "utf8");
@@ -10,7 +11,7 @@ const router = readFileSync(new URL("../../../server/routers.ts", import.meta.ur
 describe("WorkDesk information architecture and real actions", () => {
   it("keeps Work Desk navigation focused and uses progressive disclosure for separate catalogs", () => {
     expect(workspace).not.toContain('href="/privacy#deletion-request"');
-    expect(workspace).toContain('href="/workspace"');
+    expect(topBar).toContain('href="/workspace"');
     expect(workspace).toContain("<WorkDeskMarketplace");
     // Government, skills and connectors are distinct catalogs; the component
     // owns one query state rather than rendering three nested search dashboards.
@@ -29,8 +30,8 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("#963a28");
     expect(component).not.toContain("#176b4b");
     expect(component).not.toContain("#10563b");
-    expect(workspace).toContain("bg-[#176b4b]");
-    expect(workspace).toContain("bg-[#176b4b]");
+    expect(topBar).toContain("bg-[#176b4b]");
+    expect(topBar).toContain("bg-[#176b4b]");
     expect(component).not.toContain("#7e3023");
     expect(component).toContain("onUseSkill(skill.prompt)");
     expect(component).toContain("trpc.userConnectors.list.useQuery");
@@ -38,7 +39,7 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("AI সেবা");
     expect(component).not.toContain("allProviders");
     expect(workspace).not.toContain("workspace-ai-hub-title");
-    expect(workspace).toContain('href="/ai-hub"');
+    expect(workspace).toContain('href: "/ai-hub"');
     expect(aiHub).toContain("DSAI_AI_HUB_CATEGORIES");
   });
   it("routes skills into the authenticated durable WorkDesk task composer", () => {
