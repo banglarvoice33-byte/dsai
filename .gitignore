@@ -117,3 +117,4 @@ ocr_test.json
 package-lock.json
 !desktop/package-lock.json
 supabase/.temp/
+dsai/

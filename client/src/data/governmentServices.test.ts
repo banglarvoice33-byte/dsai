@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGovernmentServiceAssistantPrompt, governmentServices } from "./governmentServices";
+import { buildGovernmentServiceAssistantPrompt, buildGovernmentServiceGuidance, governmentServices, resolveServicePath } from "./governmentServices";
 
 describe("government service directory", () => {
   it("uses unique stable service ids", () => {
@@ -51,5 +51,44 @@ describe("government service directory", () => {
       expect(service.preparation.length).toBeGreaterThan(0);
       expect(service.boundary.trim().length).toBeGreaterThan(10);
     }
+  });
+  it("keeps service prerequisites valid and acyclic", () => {
+    const byId = new Map(governmentServices.map(service => [service.id, service]));
+    const visiting = new Set<string>();
+    const done = new Set<string>();
+    const visit = (id: string) => {
+      if (done.has(id)) return;
+      expect(visiting.has(id), `cycle at ${id}`).toBe(false);
+      visiting.add(id);
+      for (const prerequisite of byId.get(id)?.prerequisites ?? []) {
+        expect(byId.has(prerequisite), `${id} -> ${prerequisite}`).toBe(true);
+        visit(prerequisite);
+      }
+      visiting.delete(id);
+      done.add(id);
+    };
+    for (const service of governmentServices) visit(service.id);
+  });
+
+  it("uses ISO dates for verifiedAt", () => {
+    for (const service of governmentServices) {
+      if (service.verifiedAt) expect(service.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+  it("orders prerequisites before the requested service", () => {
+    expect(resolveServicePath("bin-vat").map(service => service.id)).toEqual(["etin", "trade-license", "bin-vat"]);
+    expect(resolveServicePath("etin").map(service => service.id)).toEqual(["etin"]);
+    expect(resolveServicePath("unknown-service")).toEqual([]);
+  });
+
+  it("tells the user what to prepare first in the guidance", () => {
+    const service = governmentServices.find(item => item.id === "bin-vat")!;
+    const guidance = buildGovernmentServiceGuidance(service);
+    expect(guidance).toContain("আগে প্রস্তুত করুন");
+    expect(guidance).toContain("e-TIN");
+  });
+  it("orders fire and import-export prerequisites correctly", () => {
+    expect(resolveServicePath("irc-erc").map(service => service.id)).toEqual(["etin", "trade-license", "irc-erc"]);
+    expect(resolveServicePath("fire-noc").map(service => service.id)).toEqual(["etin", "fire-noc"]);
   });
 });
