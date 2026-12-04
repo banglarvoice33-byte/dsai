@@ -551,12 +551,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           </summary>
           <nav className="absolute left-0 top-12 z-50 min-w-56 rounded-2xl border border-[#e8e8e8] bg-white p-2 shadow-xl" aria-label="কর্মক্ষেত্রের নেভিগেশন">
             <button type="button" onClick={startNewChat} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#24372c] hover:bg-[#f5f7f5]"><MessageSquare size={17} /> নতুন চ্যাট</button>
-            <a href="/ai-hub" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Lightbulb size={17} /> AI Hub / সেবা খুঁজুন</a>
-            <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> ফাইল ও নথি যোগ করুন</button>
-          <button type="button" onClick={() => document.getElementById("workdesk-history")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> আগের কাজ ও কথোপকথন</button>
-          {onOpenTools && <button type="button" onClick={onOpenTools} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> সেবা, টুল ও সংযোগ</button>}
+            <a href="/ai-hub" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Lightbulb size={17} /> AI Hub</a>
+            <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> নথি</button>
+          <button type="button" onClick={() => document.getElementById("workdesk-history")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> ইতিহাস</button>
+          {onOpenTools && <button type="button" onClick={onOpenTools} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> টুল</button>}
             <a href="/documents" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><FileText size={17} /> নথি</a>
-          <a href="/plans" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Sparkles size={17} /> ব্যবহারসীমা</a>
+          <a href="/plans" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Sparkles size={17} /> প্ল্যান</a>
           </nav>
         </details>
 
@@ -871,7 +871,16 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
               {["queued", "running", "retry_wait"].includes(activeTask.status) ? <Loader2 className="h-7 w-7 animate-spin text-[#27805b]" /> : <Activity className="h-7 w-7 text-amber-600" />}
               <p className="text-sm font-semibold text-[#2c4235]">{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</p>
-              <p className="max-w-lg text-sm leading-6 text-[#718078]">{activeTask.errorMessage || "ফলাফল প্রস্তুত হলে এখানে দেখা যাবে।"}</p>
+              <p className="max-w-lg text-sm leading-6 text-[#718078]">{(() => {
+                const code = activeTask.errorCode || activeTask.errorMessage || "";
+                if (code.includes("AI_PROVIDER_FALLBACK_FAILED") || code.includes("FALLBACK_FAILED")) {
+                  return "এখন বিনামূল্যের AI সেবায় সাময়িক সমস্যা হচ্ছে। কিছুক্ষণ পর আবার চেষ্টা করুন, অথবা নিজের API কী যোগ করুন।";
+                }
+                if (code.includes("AI_RATE_LIMITED") || code.includes("QUOTA")) {
+                  return "আজকের বিনামূল্যের সীমা শেষ হয়েছে বা রেট লিমিট লেগেছে। পরে আবার চেষ্টা করুন।";
+                }
+                return activeTask.errorMessage || "ফলাফল প্রস্তুত হলে এখানে দেখা যাবে।";
+              })()}</p>
                {activeTask.requestedProvider && activeTask.providerChargeStatus === "unknown" && <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} অনুরোধ গ্রহণ বা বিল করেছে কি না নিশ্চিত হওয়া যায়নি। provider-এর usage history পরীক্ষা না করে আবার চালাবেন না। পুনরায় চেষ্টা করলে নতুন provider charge হতে পারে।</p>}
               <div className="flex flex-wrap justify-center gap-2">
                 {["queued", "running", "retry_wait"].includes(activeTask.status) && <Button type="button" variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: activeTask.id })} disabled={cancel.isPending}>কাজ বাতিল</Button>}

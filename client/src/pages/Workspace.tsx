@@ -12,14 +12,14 @@ import ContractAcknowledgmentPanel from "@/components/ContractAcknowledgmentPane
 import { buildGovernmentServiceGuidance, type GovernmentService } from "@/data/governmentServices";
 
 const topBarItems: TopBarItem[] = [
-  { id: "new-task", label: "প্রশ্ন লিখুন", href: "#workdesk-title", icon: MessageSquare },
-  { id: "history", label: "সাম্প্রতিক কাজ", href: "#workdesk-history", icon: Clock3 },
+  { id: "new-task", label: "নতুন", href: "#workdesk-title", icon: MessageSquare },
+  { id: "history", label: "ইতিহাস", href: "#workdesk-history", icon: Clock3 },
   { id: "documents", label: "নথি", href: "/documents", icon: FileText },
-  { id: "ai-hub", label: "AI সেবা খুঁজুন", href: "/ai-hub", icon: Compass },
-  { id: "lead", label: "গ্রাহক খুঁজুন (লিড)", href: "/lead-composer", icon: MessageSquare },
-  { id: "creative", label: "ছবি ও সৃজনশীল কাজ", href: "/creative-studio", icon: ImagePlus },
-  { id: "plans", label: "ব্যবহার ও পরিকল্পনা", href: "/plans", icon: CreditCard },
-  { id: "learn", label: "সহায়তা ও নির্দেশিকা", href: "/learn", icon: BookOpen },
+  { id: "ai-hub", label: "AI Hub", href: "/ai-hub", icon: Compass },
+  { id: "lead", label: "লিড", href: "/lead-composer", icon: MessageSquare },
+  { id: "creative", label: "সৃজনশীল", href: "/creative-studio", icon: ImagePlus },
+  { id: "plans", label: "প্ল্যান", href: "/plans", icon: CreditCard },
+  { id: "learn", label: "সহায়তা", href: "/learn", icon: BookOpen },
 ];
 
 export default function Workspace() {
