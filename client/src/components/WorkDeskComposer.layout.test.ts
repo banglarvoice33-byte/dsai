@@ -8,7 +8,7 @@ const topBar = read("WorkDeskTopBar.tsx");
 
 describe("WorkDeskComposer", () => {
   it("sends on Enter but never while an input method is composing, and keeps Shift+Enter for a new line", () => {
-    expect(composer).toContain("event.nativeEvent.isComposing");
+    expect(composer).toContain("isImeComposing(event)");
     expect(composer).toContain("event.shiftKey");
     expect(composer).toContain('(pointer: coarse)');
   });
@@ -16,7 +16,7 @@ describe("WorkDeskComposer", () => {
   it("offers the plus menu, the model picker, the microphone and send/stop with accessible names", () => {
     for (const label of ["কাজের অপশন যুক্ত করুন", "ভয়েসে লিখুন", "পাঠান", "থামান"]) expect(composer).toContain(label);
     expect(composer).toContain("DropdownMenuRadioGroup");
-    expect(composer).toContain("onClick={submit}");
+    expect(composer).toContain("onClick={triggerSubmit}");
     expect(composer).not.toContain("<form");
   });
 

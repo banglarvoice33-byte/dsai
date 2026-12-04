@@ -1,3 +1,5 @@
+import { WorkDeskProviderSelector, PAID_PROVIDERS, type WorkDeskProvider } from "@/components/WorkDeskProviderSelector";
+import { ProviderConsentGate } from "@/components/ProviderConsentGate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import WorkDeskComposer from "@/components/WorkDeskComposer";
 import { trpc } from "@/lib/trpc";
@@ -140,7 +142,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [editedResult, setEditedResult] = useState("");
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
-  const [selectedProvider, setSelectedProvider] = useState<"auto" | "openrouter" | "gemini" | "openai" | "anthropic" | "groq">("auto");
+  const [selectedProvider, setSelectedProvider] = useState<"auto" | WorkDeskProvider>("auto");
+  const [providerAgeConfirmed, setProviderAgeConfirmed] = useState(false);
   const [selectedModel, setSelectedModel] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [usagePeriodDays, setUsagePeriodDays] = useState<7 | 30 | 90 | null>(30);
@@ -191,6 +194,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const personalOpenAIReady = Boolean(connectorList.data?.some(item => item.id === "openai" && item.connected && item.workDeskEnabled));
   const personalAnthropicReady = Boolean(connectorList.data?.some(item => item.id === "anthropic" && item.connected && item.workDeskEnabled));
   const personalGroqReady = Boolean(connectorList.data?.some(item => item.id === "groq" && item.connected && item.workDeskEnabled));
+  const personalXaiReady = Boolean(connectorList.data?.some(item => item.id === "xai" && item.connected && item.workDeskEnabled));
+  const personalCloudflareReady = false;
+  const personalDeepSeekReady = Boolean(connectorList.data?.some(item => item.id === "deepseek" && item.connected && item.workDeskEnabled));
   const hasPersonalConnector = Boolean(connectorList.data?.some(item => item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
     enabled: true,
@@ -529,7 +535,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     try {
       const submission = resolveWorkDeskTaskSubmission(
         pendingSubmission,
-        { prompt: fullPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter" ? { provider: "openrouter" as const } : selectedProvider !== "auto" ? { provider: selectedProvider, providerConsent: providerBillingConsent } : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
+        { prompt: fullPrompt, language, conversationId: conversationId ?? createWorkDeskRequestId(), ...(selectedProvider === "openrouter"
+    ? { provider: "openrouter" as const }
+    : selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq"
+      ? { provider: selectedProvider, providerConsent: providerBillingConsent }
+      : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setConversationId(submission.conversationId ?? null);
@@ -908,7 +918,29 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <span className="min-w-0 truncate">সংযুক্ত: {attachment.label} ({attachment.text.length.toLocaleString("bn-BD")} অক্ষর)</span>
               <button type="button" onClick={() => setAttachment(null)} aria-label="সংযুক্তি সরান" className="shrink-0 font-semibold underline">সরান</button>
             </div>}
-            <WorkDeskComposer
+                            <div id="workdesk-provider-gate-bar" className="flex flex-col gap-2 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-3">
+                  <WorkDeskProviderSelector
+                    value={selectedProvider === "auto" ? "openrouter" : selectedProvider}
+                    disabled={isSubmitting}
+                    onChange={(nextProvider) => {
+                      setSelectedProvider(nextProvider);
+                      if (nextProvider !== "groq") {
+                        setProviderAgeConfirmed(false);
+                      }
+                    }}
+                  />
+                  {selectedProvider !== "auto" && (
+                    <ProviderConsentGate
+                      provider={selectedProvider}
+                      consent={providerBillingConsent}
+                      ageConfirmed={providerAgeConfirmed}
+                      disabled={isSubmitting}
+                      onConsentChange={setProviderBillingConsent}
+                      onAgeChange={setProviderAgeConfirmed}
+                    />
+                  )}
+                </div>
+                <WorkDeskComposer
               inputId="workdesk-text-prompt"
               label="আপনার কাজ লিখুন…"
               value={prompt}

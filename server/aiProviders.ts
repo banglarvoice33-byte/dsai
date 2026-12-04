@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 
-export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare" | "groq";
+export type AIProvider = "openrouter" | "xai" | "openai" | "anthropic" | "gemini" | "cloudflare" | "groq" | "deepseek" | "deepseek";
 
 // Free-only mode must never fall back to a paid provider or model.
 const FREE_ONLY_MODE = process.env.AI_FREE_ONLY_MODE === "true";
@@ -15,6 +15,7 @@ const SECRET_NAMES: Record<AIProvider, string> = {
   openrouter: "OPENROUTER_API_KEY",
   xai: "XAI_API_KEY",
   openai: "OPENAI_API_KEY",
+  deepseek: "DEEPSEEK_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   gemini: "GEMINI_API_KEY",
   cloudflare: "CLOUDFLARE_API_TOKEN",
@@ -24,6 +25,7 @@ const DEFAULT_MODELS: Record<AIProvider, string> = {
   openrouter: "openrouter/free",
   xai: "grok-3-mini",
   openai: "gpt-5.6-luna",
+  deepseek: "deepseek-chat",
   anthropic: "claude-sonnet-5-5",
   // Gemini 3.8 Flash is listed in Google's Free tier; account and per-request privacy gates still apply.
   gemini: "gemini-3.8-flash",
@@ -277,6 +279,8 @@ function endpoint(provider: AIProvider) {
   if (provider === "openrouter") return "https://openrouter.ai/api/v1/chat/completions";
   if (provider === "xai") return "https://api.x.ai/v1/chat/completions";
   if (provider === "openai") return "https://api.openai.com/v1/chat/completions";
+  if ((provider as string) === "deepseek") return "https://api.deepseek.com/chat/completions";
+  if ((provider as string) === "deepseek") return "https://api.deepseek.com/chat/completions";
   if (provider === "anthropic") return "https://api.anthropic.com/v1/messages";
   if (provider === "groq") return "https://api.groq.com/openai/v1/chat/completions";
   return "";
@@ -323,7 +327,7 @@ export function isProviderAllowedInFreeOnlyMode(
   cloudflareFreeQuotaConfirmed = CLOUDFLARE_FREE_QUOTA_CONFIRMED,
   geminiFreeQuotaConfirmed = GEMINI_FREE_QUOTA_CONFIRMED,
 ): boolean {
-  if (provider === "openai" || provider === "anthropic" || provider === "groq") return false;
+  if (provider === "openai" || provider === "anthropic" || provider === "groq" || provider === "deepseek") return false;
   return !freeOnlyMode
     || provider === "openrouter"
     || (provider === "cloudflare" && cloudflareFreeQuotaConfirmed)
@@ -425,7 +429,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   if (input.model && !(await isOpenRouterFreeModelAllowed(input.model))) {
     throw Object.assign(new Error("openrouter_model_not_in_verified_free_catalog"), { code: "MODEL_NOT_ALLOWED", status: 400 });
   }
-  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic", "groq"].includes(input.provider));
+  const personalByokProvider = Boolean(input.apiKeyOverride && ["gemini", "openai", "anthropic", "groq", "deepseek"].includes(input.provider));
   if (input.apiKeyOverride && input.provider !== "openrouter" && !personalByokProvider) throw Object.assign(new Error("personal_connector_provider_not_allowed"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   if (!personalByokProvider && !isProviderAllowedInFreeOnlyMode(input.provider)) throw Object.assign(new Error("paid_provider_blocked_in_free_only_mode"), { code: "PAID_PROVIDER_BLOCKED", status: 503 });
   const key = input.apiKeyOverride !== undefined ? input.apiKeyOverride.trim() : await readVaultSecret(SECRET_NAMES[input.provider]);
@@ -481,7 +485,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       ? { contents: input.messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })), systemInstruction: input.messages.find(m => m.role === "system") ? { parts: [{ text: input.messages.find(m => m.role === "system")!.content }] } : undefined, generationConfig: { maxOutputTokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { responseMimeType: "application/json" } : {}) } }
       : input.provider === "cloudflare"
         ? buildCloudflareRequestBody(input.messages, input.maxTokens)
-        : input.provider === "openai"
+        : input.provider === "openai" || input.provider === "deepseek"
           ? { model, messages: input.messages, max_completion_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), ...(input.responseFormat ? { response_format: input.responseFormat } : {}), stream: false }
           : input.provider === "anthropic"
           ? { model, system: input.messages.find(message => message.role === "system")?.content, messages: input.messages.filter(message => message.role !== "system").map(message => ({ role: message.role, content: message.content })), max_tokens: Math.min(Math.max(input.maxTokens || 1024, 1), 4096), stream: false }

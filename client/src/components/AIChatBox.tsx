@@ -1,3 +1,5 @@
+import { useAutoResize } from "@/hooks/use-auto-resize";
+import { isImeComposing } from "@/lib/ime";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -125,6 +127,7 @@ export function AIChatBox({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputAreaRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const resizeTextarea = useAutoResize(textareaRef, 150);
 
   // Filter out system messages
   const displayMessages = messages.filter((msg) => msg.role !== "system");
@@ -182,6 +185,7 @@ export function AIChatBox({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
+      if (isImeComposing(e)) return;
       e.preventDefault();
       handleSubmit(e);
     }
@@ -311,7 +315,8 @@ export function AIChatBox({
         <Textarea
           ref={textareaRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onInput={resizeTextarea}
+          onChange={(e) => { setInput(e.target.value); resizeTextarea(); }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           className="flex-1 max-h-32 resize-none min-h-9"

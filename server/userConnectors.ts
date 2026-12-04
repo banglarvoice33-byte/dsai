@@ -1,8 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
 
-export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "xai"] as const;
-export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number];
+export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "xai", "deepseek",
+] as const;
+export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number] | "deepseek";
 
 type ConnectorSecret = { apiKey: string };
 type ConnectorDefinition = {
@@ -212,6 +213,8 @@ export async function consumeConnectorAttempt(userId: number) {
   }
 }
 function connectorEndpoint(provider: UserConnectorProvider) {
+  if (provider === "deepseek") return "https://api.deepseek.com/user/balance";
+
   switch (provider) {
     case "openrouter": return "https://openrouter.ai/api/v1/key";
     case "gemini": return "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1";
@@ -227,6 +230,11 @@ export async function verifyConnectorCredential(
   provider: UserConnectorProvider,
   apiKey: string,
 ): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+  if (provider === "deepseek") {
+    const { verifyDeepSeekCredential } = await import("./providers/deepseek");
+    return verifyDeepSeekCredential(apiKey);
+  }
+
   const key = apiKey.trim();
   if (key.length < 12 || key.length > 4096) {
     return { ok: false, code: "INVALID_KEY_FORMAT", message: "API key-এর দৈর্ঘ্য বা format সঠিক নয়।" };
@@ -535,7 +543,7 @@ export async function rotateUserConnectorCredentials(limit = 100) {
   return { scanned: rows.length, rotated, skipped, failed, activeKeyId };
 }
 /** Returns an owner-scoped personal connector credential; never a platform secret. */
-export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq"): Promise<string> {
+export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq" | "deepseek"): Promise<string> {
   if (!["openrouter", "gemini", "openai", "anthropic", "groq"].includes(provider)) {
     throw Object.assign(new Error("connector_not_allowed_for_workdesk"), {
       code: "PAID_PROVIDER_BLOCKED",
