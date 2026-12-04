@@ -93,7 +93,7 @@ describe("DSAI discovery layer", () => {
     expect(app).toContain('path="/contact" component={Contact}');
     expect(app).toContain('"/about": {');
     expect(app).toContain('"/contact": {');
-    expect(app).toContain('"/ai-hub": {');
+    expect(accessOf("/ai-hub")).toBe("member");
     expect(app).toContain('"/platform": {');
     expect(app).toContain('"/privacy": {');
     expect(app).toContain('"/terms": {');
@@ -112,12 +112,13 @@ describe("DSAI discovery layer", () => {
     expect(workDeskTextPanel).toContain("আবার পাঠালে দ্বৈত চার্জ হতে পারে");
     expect(workDeskTextPanel).not.toContain("Provider request status");
     expect(workDeskTextPanel).not.toContain("প্রযুক্তিগত তথ্য");
-    expect(aiHub).toContain("নিজস্ব Gemini সংযোগের চাবি");
-    expect(aiHub).toContain("নিজস্ব OpenRouter সংযোগের চাবি");
-    expect(aiHub).toContain("শুধু তালিকায়");
-    expect(aiHub).toContain("DSAI-তে চালু");
-    expect(aiHub).toContain("নিজের সংযোগের চাবি");
-    expect(aiHub).not.toContain("API key");
+    expect(aiHub).toContain("ChatGPT প্রথম, OpenAI API দ্বিতীয়");
+    expect(aiHub).toContain("BYOK সংযোগযোগ্য");
+    expect(aiHub).toContain("সরাসরি ব্যবহার");
+    expect(aiHub).toContain("DSAI integration দাবি করা হচ্ছে না");
+    expect(aiHub).toContain("নিজস্ব সংযোগ সেটআপ");
+    expect(aiHub).not.toContain("OPENAI_API_KEY");
+    expect(aiHub).not.toContain("ANTHROPIC_API_KEY");
     expect(app).toContain('import RequireAuth from "./components/RequireAuth";');
     expect(app).toContain('const access = accessOf(pathname);');
     for (const route of ["/agents", "/traces", "/integration-pilot"]) expect(accessOf(route)).toBe("admin");
@@ -176,7 +177,8 @@ describe("DSAI discovery layer", () => {
     expect(sitemap).toContain("https://dsai-hub.vercel.app/privacy");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/changelog");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/platform");
-    expect(sitemap).toContain("https://dsai-hub.vercel.app/ai-hub");
+    expect(sitemap).not.toContain("https://dsai-hub.vercel.app/ai-hub");
+    expect(robots).toContain("Disallow: /ai-hub");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/try-first");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/capabilities");
     expect(sitemap).toContain("https://dsai-hub.vercel.app/governance");

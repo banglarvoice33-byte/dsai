@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { governmentServices } from "@/data/governmentServices";
 const component = readFileSync(new URL("./WorkDeskMarketplace.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("../pages/Workspace.tsx", import.meta.url), "utf8");
+const topBar = readFileSync(new URL("./WorkDeskTopBar.tsx", import.meta.url), "utf8");
 const workdesk = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 const aiHub = readFileSync(new URL("../pages/AIHub.tsx", import.meta.url), "utf8");
 const router = readFileSync(new URL("../../../server/routers.ts", import.meta.url), "utf8");
@@ -10,7 +11,7 @@ const router = readFileSync(new URL("../../../server/routers.ts", import.meta.ur
 describe("WorkDesk information architecture and real actions", () => {
   it("keeps Work Desk navigation focused and uses progressive disclosure for separate catalogs", () => {
     expect(workspace).not.toContain('href="/privacy#deletion-request"');
-    expect(workspace).toContain('href="/workspace"');
+    expect(topBar).toContain('href="/workspace"');
     expect(workspace).toContain("<WorkDeskMarketplace");
     // Government, skills and connectors are distinct catalogs; the component
     // owns one query state rather than rendering three nested search dashboards.
@@ -20,15 +21,17 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("connectorQuery");
   });
   it("keeps AI Hub separate and limits WorkDesk marketplace to government services, skills and connectors", () => {
-    expect(governmentServices).toHaveLength(20);
+    expect(governmentServices).toHaveLength(25);
     expect(component).toContain('type MarketplaceTab = "government" | "skills" | "connectors"');
-    expect(component).toContain('useState<MarketplaceTab>("government")');
+    expect(component).toContain("useState<MarketplaceTab>(");
+    expect(component).toContain('"government"');
+    expect(component).toContain('initialTab === "connectors"');
     expect(component).toContain("governmentServices");
     expect(component).not.toContain("#963a28");
     expect(component).not.toContain("#176b4b");
     expect(component).not.toContain("#10563b");
-    expect(workspace).toContain("bg-[#176b4b]");
-    expect(workspace).toContain("bg-[#176b4b]");
+    expect(topBar).toContain("bg-[#176b4b]");
+    expect(topBar).toContain("bg-[#176b4b]");
     expect(component).not.toContain("#7e3023");
     expect(component).toContain("onUseSkill(skill.prompt)");
     expect(component).toContain("trpc.userConnectors.list.useQuery");
@@ -36,7 +39,7 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("AI সেবা");
     expect(component).not.toContain("allProviders");
     expect(workspace).not.toContain("workspace-ai-hub-title");
-    expect(workspace).toContain('href="/ai-hub"');
+    expect(workspace).toContain('href: "/ai-hub"');
     expect(aiHub).toContain("DSAI_AI_HUB_CATEGORIES");
   });
   it("routes skills into the authenticated durable WorkDesk task composer", () => {
@@ -55,7 +58,7 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(workdesk).toContain("prose prose-base max-w-none");
     expect(workdesk).toContain("sm:prose-lg");
     expect(workdesk).toContain('aria-label="DSAI উত্তর"');
-    expect(workdesk).toContain("max-w-7xl flex-col gap-y-4 pb-28 md:min-h-0 md:gap-y-8 md:pb-0");
+    expect(workdesk).toContain("max-w-7xl flex-col gap-y-4 pb-6 md:min-h-0 md:gap-y-8 md:pb-0");
     expect(workdesk).toContain("min-h-72 rounded-2xl border");
     expect(workdesk).not.toContain("max-h-[min(68vh,820px)]");
     expect(workdesk).toContain('isEditingResult ? (');
@@ -92,8 +95,13 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("Not connected");
     expect(component).not.toContain("Free-only policy");
   });
-  it("exposes only the Free-policy-approved OpenRouter connector for credential setup", () => {
-    expect(component).toContain('const canConnect = row.id === "openrouter"');
+  it("exposes verified personal BYOK connectors with provider-specific safeguards", () => {
+    expect(component).toContain("const canConnect = true");
+    expect(component).toContain('id: "openai"');
+    expect(component).toContain('id: "anthropic"');
+    expect(component).toContain('id: "groq"');
+    expect(component).toContain("ageConfirmed: groqAgeConfirmed");
+    expect(component).toContain("আমার বয়স কমপক্ষে ১৮ বছর");
     expect(component).toContain("যাচাই করে সংযোগ দিন");
     expect(component).toContain("সংযোগ পরীক্ষা");
     expect(component).toContain("সংযোগ বিচ্ছিন্ন");

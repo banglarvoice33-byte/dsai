@@ -44,6 +44,10 @@ export function normalizeWorkDeskUsagePeriodDays(value?: number | null): WorkDes
 
 export type WorkDeskUsageSummary = {
   requestCount: number;
+  pendingCount: number;
+  failedCount: number;
+  inFlightRequestCount: number;
+  failedRequestCount: number;
   byokRequestCount: number;
   platformRequestCount: number;
   reportedUsageCount: number;
@@ -204,7 +208,14 @@ export async function listWorkDeskConversationMessages(
       CASE message.role WHEN 'user' THEN 0 ELSE 1 END DESC
     LIMIT ${limit + 1}
   `);
-  const descending = rows as unknown as WorkDeskConversationMessage[];
+  const descending = (rows as unknown as WorkDeskConversationMessage[])
+    // Defense in depth: legacy rows may still hold partial output on failed
+    // messages; strip it before the content ever reaches the client.
+    .map(message =>
+      message.role === "assistant" && message.status === "failed"
+        ? { ...message, status: "failed" as const, content: "" }
+        : message,
+    );
   const hasMore = descending.length > limit;
   const items = descending.slice(0, limit);
   const oldest = items[items.length - 1];
@@ -344,10 +355,27 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
   const rows = await db.execute(sql`
     SELECT
       COUNT(*)::integer AS "requestCount",
+      -- Count each task once even when it is both in-flight and awaiting usage reconciliation.
+      (SELECT COUNT(DISTINCT task.id)::integer
+       FROM private.workdesk_text_tasks AS task
+       WHERE task.user_id = ${userId}
+         AND (
+           task.status IN ('queued', 'running', 'retry_wait')
+) AS "pendingCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'byok'))::integer AS "byokRequestCount",
       (COUNT(*) FILTER (WHERE billing_scope = 'platform'))::integer AS "platformRequestCount",
       (COUNT(*) FILTER (WHERE reported))::integer AS "reportedUsageCount",
       (COUNT(*) FILTER (WHERE NOT reported))::integer AS "unreportedUsageCount",
+      (SELECT COUNT(*)::integer
+       FROM private.workdesk_text_tasks AS task
+       WHERE task.user_id = ${userId}
+         AND task.status IN ('queued', 'running', 'retry_wait')
+         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "inFlightRequestCount",
+      (SELECT COUNT(*)::integer
+       FROM private.workdesk_text_tasks AS task
+       WHERE task.user_id = ${userId}
+         AND task.status = 'failed'
+         AND (${periodDays}::integer IS NULL OR task.created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))) AS "failedRequestCount",
       (SELECT COUNT(*)::integer
        FROM private.workdesk_text_tasks AS task
        WHERE task.user_id = ${userId}
@@ -383,22 +411,31 @@ export async function getWorkDeskUsageSummary(userId: number, requestedPeriodDay
     WHERE user_id = ${userId}
       AND (${periodDays}::integer IS NULL OR created_at >= now() - (${periodDays}::integer * INTERVAL '1 day'))
   `);
-  return ((rows as unknown as WorkDeskUsageSummary[])[0] ?? {
-    requestCount: 0,
-    byokRequestCount: 0,
-    platformRequestCount: 0,
-    reportedUsageCount: 0,
-    unreportedUsageCount: 0,
-    unreconciledByokRequestCount: 0,
-    unreconciledPlatformRequestCount: 0,
-    reportedTotalTokens: null,
-    byokReportedTokens: null,
-    platformReportedTokens: null,
-    byokProviderCostUsd: null,
-    byokCostReportedCount: 0,
-    platformProviderCostUsd: null,
-    platformCostReportedCount: 0,
-  }) as WorkDeskUsageSummary;
+  const summary = (rows as unknown as WorkDeskUsageSummary[])[0];
+  if (!summary) {
+    return {
+      requestCount: 0,
+      pendingCount: 0,
+      failedCount: 0,
+      byokRequestCount: 0,
+      platformRequestCount: 0,
+      reportedUsageCount: 0,
+      unreportedUsageCount: 0,
+      unreconciledByokRequestCount: 0,
+      unreconciledPlatformRequestCount: 0,
+      reportedTotalTokens: null,
+      byokReportedTokens: null,
+      platformReportedTokens: null,
+      byokProviderCostUsd: null,
+      byokCostReportedCount: 0,
+      platformProviderCostUsd: null,
+      platformCostReportedCount: 0,
+    } as WorkDeskUsageSummary;
+  }
+  // pendingCount is computed from distinct task IDs in SQL so a task that is
+  // both running and unreconciled is never counted twice.
+  summary.failedCount = summary.failedRequestCount ?? 0;
+  return summary;
 }
 
 /** Recent per-user usage observations, never a wallet or an estimated invoice. */

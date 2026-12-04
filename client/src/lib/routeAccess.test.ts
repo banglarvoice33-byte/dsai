@@ -10,7 +10,7 @@ describe("routeAccess", () => {
   });
   it("services are member-only", () => {
     for (const p of ["/workspace", "/documents", "/creative-studio", "/lead-composer"]) expect(accessOf(p)).toBe("member");
-    expect(accessOf("/ai-hub")).toBe("public");
+    expect(accessOf("/ai-hub")).toBe("member");
   });
   it("admin prefixes cover nested paths and token links stay public", () => {
     expect(accessOf("/admin/payments")).toBe("admin");

@@ -22,6 +22,7 @@ const AdminOperations = lazy(() => import("@/pages/AdminOperations"));
 const AdminConnectors = lazy(() => import("@/pages/AdminConnectors"));
 const Learn = lazy(() => import("@/pages/Learn"));
 const Developer = lazy(() => import("@/pages/Developer"));
+const Developers = lazy(() => import("@/pages/Developers"));
 const Method = lazy(() => import("@/pages/Method"));
 const Workspace = lazy(() => import("@/pages/Workspace"));
 const AIHub = lazy(() => import("@/pages/AIHub"));
@@ -53,6 +54,8 @@ const TryFirst = lazy(() => import("@/pages/TryFirst"));
 const LeadComposer = lazy(() => import("@/pages/LeadComposer"));
 const ConfirmAcknowledgment = lazy(() => import("@/pages/ConfirmAcknowledgment"));
 const Terms = lazy(() => import("@/pages/Terms"));
+const Security = lazy(() => import("@/pages/Security"));
+const Cookies = lazy(() => import("@/pages/Cookies"));
 const About = lazy(() => import("@/pages/About"));
 const Contact = lazy(() => import("@/pages/Contact"));
 
@@ -69,6 +72,10 @@ const PUBLIC_PAGE_METADATA: Record<string, { title: string; description: string 
     title: "সহজ ব্যবহার নির্দেশিকা | DSAI",
     description: "DSAI-তে কাজ শুরু, AI Hub থেকে সেবা খোঁজা এবং Work Desk-এ ফলাফল ব্যবহারের সহজ নির্দেশনা দেখুন।",
   },
+  "/developers": {
+    title: "ডেভেলপার | DSAI",
+    description: "DSAI ডেভেলপার API শীঘ্রই আসছে। নিজের অ্যাপ ও কর্মপ্রবাহে বাংলা ভাষার AI-সুবিধা যুক্ত করার প্রস্তুতি এখানে প্রকাশিত হবে।",
+  },
   "/method": {
     title: "কাজের পদ্ধতি | DSAI",
     description: "DSAI কীভাবে AI সহায়তা, যাচাইযোগ্য ফল এবং ব্যবহারকারীর নিয়ন্ত্রণ একসঙ্গে কাজে লাগায় জানুন।",
@@ -76,10 +83,6 @@ const PUBLIC_PAGE_METADATA: Record<string, { title: string; description: string 
   "/platform": {
     title: "প্ল্যাটফর্ম পরিচিতি | DSAI",
     description: "DSAI-এর Work Desk, AI Hub, Creative Studio এবং সহায়ক সেবাগুলোর পরিচিতি দেখুন।",
-  },
-  "/ai-hub": {
-    title: "AI Hub | DSAI — AI সেবা খুঁজুন",
-    description: "কাজ অনুযায়ী AI সেবা খুঁজুন, বাংলা ও English-এ বিভাগ ও সেবা ফিল্টার করুন এবং কোন connector DSAI-তে চালু তা দেখুন।",
   },
   "/scholarship": {
     title: "বৃত্তি ও শিক্ষা সহায়তা | DSAI",
@@ -211,6 +214,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/learn" component={Learn} />
       <Route path="/developer" component={Developer} />
+      <Route path="/developers" component={Developers} />
       <Route path="/method" component={Method} />
       <Route path="/platform" component={Platform} />
       <Route path="/workspace" component={Workspace} />
@@ -237,6 +241,8 @@ function Router() {
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
       <Route path="/privacy" component={Privacy} />
+      <Route path="/security" component={Security} />
+      <Route path="/cookies" component={Cookies} />
       <Route path="/governance" component={Governance} />
       <Route path="/changelog" component={Changelog} />
       <Route path="/404" component={NotFound} />
