@@ -103,6 +103,8 @@ export default function LeadComposer() {
         targetCountry: setTargetCountry, targetLanguage: setTargetLanguage,
         audience: setAudience, industry: setIndustry, businessStage: setBusinessStage,
         leadGoal: setLeadGoal, offer: setOffer, workingRegion: setWorkingRegion,
+        contactName: setContactName, companyName: setCompanyName,
+        contactEmail: setContactEmail, contactPhone: setContactPhone,
         tone: (v) => setTone(v as Tone), channel: (v) => setChannel(v as Channel),
       };
       for (const [k, set] of Object.entries(setters)) {
@@ -141,7 +143,7 @@ export default function LeadComposer() {
     event.preventDefault();
     if (!consentToDraft || auth.isLoading) return;
     if (!auth.data) {
-      try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ brief, sourceLanguage, marketId, targetCountry, targetLanguage, audience, industry, businessStage, leadGoal, offer, workingRegion, tone, channel })); } catch { /* ignore */ }
+      try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ brief, sourceLanguage, marketId, targetCountry, targetLanguage, audience, industry, businessStage, leadGoal, offer, workingRegion, tone, channel, contactName, companyName, contactEmail, contactPhone })); } catch { /* ignore */ }
       startLogin("/lead-composer");
       return;
     }
