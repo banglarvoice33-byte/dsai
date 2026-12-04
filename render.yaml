@@ -1,7 +1,7 @@
 # Isolated DSAI YARA scanner. The Vercel app remains the canonical user-facing API.
 services:
   - type: web
-    name: dsai-yara-scanner
+    name: dsai-yara-free
     runtime: docker
     plan: free
     region: singapore

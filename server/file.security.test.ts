@@ -1,4 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { scanWithYara } from "./fileUploadService";
+import { shouldOpenYaraScannerCircuit } from "./yaraScanAudit";
+const userFileUploadPanel = readFileSync(new URL("../client/src/components/FileUploadPanel.tsx", import.meta.url), "utf8");
+const adminOperationsPage = readFileSync(new URL("../client/src/pages/AdminOperations.tsx", import.meta.url), "utf8");
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 import { readFileSync } from "node:fs";
 import { FILE_MAX_BYTES, FILE_RETENTION_DAYS, fileUploadAvailability, isFileAssetAvailableForUse, malwareScannerStatus, normalizeUploadName, quarantineStorageKey, toUserFileAssetView, validateUploadMetadata } from "./fileSecurity";
 import { DSAI_R2_LIMITS } from "./r2Quota";
@@ -7,6 +18,9 @@ const server = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8"
 const vercelServer = readFileSync(new URL("./_core/vercelApp.ts", import.meta.url), "utf8");
 const routers = readFileSync(new URL("./routers.ts", import.meta.url), "utf8");
 const storageService = readFileSync(new URL("./fileUploadService.ts", import.meta.url), "utf8");
+const yaraAuditSource = readFileSync(new URL("./yaraScanAudit.ts", import.meta.url), "utf8");
+const disableMalwareBazaarCronMigration = readFileSync(new URL("../supabase/migrations/20261202110000_disable_malwarebazaar_cron.sql", import.meta.url), "utf8");
+const yaraCircuitBreakerMigration = readFileSync(new URL("../supabase/migrations/20261202110100_yara_circuit_breaker_index.sql", import.meta.url), "utf8");
 const vercelConfig = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")) as { crons?: Array<{ path: string; schedule: string }> };
 const securitySource = readFileSync(new URL("./fileSecurity.ts", import.meta.url), "utf8");
 const vercelFileRoutes = readFileSync(new URL("./_core/fileUploadRoutes.ts", import.meta.url), "utf8");
@@ -186,23 +200,24 @@ describe("DSAI file security pipeline", () => {
       expect(runtime).toContain("registerQuarantinedFileAsset");
       expect(runtime).toContain("getCleanFileAsset(user.id, id)");
       expect(runtime).toContain("isSameOriginFileRequest");
-      expect(runtime).toContain("scanWithYara(data)");
+      expect(runtime).toContain("scanWithYara(data, scanRequestId)");
     }
     expect(vercelServer).not.toContain('app.post("/api/files/upload",');
     expect(vercelFileRoutes).toContain('app.use("/api/files", createRateLimit');
     expect(vercelFileRoutes).toContain('app.get("/api/scheduled/cleanupFileAssets"');
   });
 
-  it("preserves YARA rule authorship, source and license from scanner to user and audit log", () => {
+  it("keeps YARA rule authorship, source and license in the admin audit only", () => {
     expect(yaraScannerServer).toContain("def rule_attribution");
     expect(yaraScannerServer).toContain("licenseUrl");
     expect(storageService).toContain("class YaraSignatureMatchError");
     expect(storageService).toContain("parseYaraAttributions");
     expect(storageService).toContain("licenseUrl");
     expect(vercelFileRoutes).toContain("matchedRules: error.attributions");
-    expect(vercelFileRoutes).toContain("attributions: error.attributions");
-    expect(fileUploadPanel).toContain("YARA signature attribution");
-    expect(fileUploadPanel).toContain("item.licenseUrl");
+    expect(vercelFileRoutes).toContain('res.status(422).json({ error: "malware-detected", requestId: scanRequestId })');
+    expect(userFileUploadPanel).not.toMatch(/YARA|attributions|scanAttributions/);
+    expect(adminOperationsPage).toContain("scan.matchedRules.join");
+    expect(adminOperationsPage).toContain("scan.scannerVersion");
   });
 
   it("keeps internal task error codes and backend exception text out of Bengali file UX", () => {
@@ -243,7 +258,7 @@ describe("DSAI file security pipeline", () => {
     expect(storageService).toContain("/storage/v1/object/sign/");
     expect(storageService).toContain('downloadUrl.searchParams.set("download", safeName)');
     expect(server).not.toContain("res.status(200).send(data)");
-    expect(server).toContain("scanWithYara(data)");
+    expect(server).toContain("scanWithYara(data, scanRequestId)");
     expect(vercelFileRoutes).not.toContain("markUserFileValidated(user.id, id)");
     expect(server).toContain('mime === "application/zip"');
     expect(server).toContain("app.post(\"/api/files/:id/finalize\"");
@@ -266,5 +281,140 @@ describe("DSAI file security pipeline", () => {
     expect(vercelFileRoutes).toContain('app.get("/api/scheduled/cleanupFileAssets"');
     expect(vercelFileRoutes).toContain("req.headers.authorization !== `Bearer ${cronSecret}`");
     expect(vercelFileRoutes).not.toContain('app.post("/api/files/upload",');
+  });
+  it("uses Render-hosted YARA as the sole active malware provider and disables the legacy feed scheduler", () => {
+    expect(vercelFileRoutes).not.toContain("checkMalwareHashIntelligence");
+    expect(server).not.toContain("checkMalwareHashIntelligence");
+    expect(vercelApp).not.toContain("syncMalwareBazaar");
+    expect(vercelApp).not.toContain("/api/scheduled/syncMalwareBazaar");
+    expect(yaraAuditSource).toContain("INSERT INTO private.file_scan_history");
+    expect(yaraAuditSource).toContain('"yara"');
+    expect(securitySource).not.toContain('"hash-intel"');
+    expect(securitySource).not.toContain('"malwarebazaar"');
+    expect(disableMalwareBazaarCronMigration).toContain("cron.alter_job");
+    expect(disableMalwareBazaarCronMigration).toContain("active := false");
+  });
+
+
+  it("opens the shared YARA circuit only after the failure threshold", () => {
+    expect(shouldOpenYaraScannerCircuit(0)).toBe(false);
+    expect(shouldOpenYaraScannerCircuit(4)).toBe(false);
+    expect(shouldOpenYaraScannerCircuit(5)).toBe(true);
+    expect(shouldOpenYaraScannerCircuit("6")).toBe(true);
+    expect(shouldOpenYaraScannerCircuit("invalid")).toBe(false);
+  });
+
+  it("retries only explicitly retryable scanner-busy responses and binds the scan request ID", async () => {
+    const scanId = "scan-test-12345678";
+    const bytes = Buffer.from("DSAI bounded retry fixture");
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    vi.stubEnv("MALWARE_SCANNER_URL", "https://scanner.example/scan");
+    vi.stubEnv("MALWARE_SCANNER_API_KEY", "x".repeat(48));
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: "scanner_busy", retryable: true, requestId: scanId,
+      }), { status: 429, headers: { "content-type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        clean: true, engine: "yara", verdict: "no_match", sha256,
+        rulesVersion: "rules-test-1", scannerVersion: "dsai-yara/1",
+        yaraVersion: "4.5.4", durationMs: 4, requestId: scanId,
+      }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await scanWithYara(bytes, scanId);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ "X-Request-ID": scanId });
+    expect(result).toMatchObject({
+      clean: true, sha256, scannerVersion: "dsai-yara/1", yaraVersion: "4.5.4",
+      durationMs: 4, requestId: scanId,
+    });
+  });
+
+  it("fails closed on scanner outage, timeout, malformed JSON and hash mismatch", async () => {
+    const scanId = "scan-failure-12345678";
+    const bytes = Buffer.from("DSAI failure-path fixture");
+    vi.stubEnv("MALWARE_SCANNER_URL", "https://scanner.example/scan");
+    vi.stubEnv("MALWARE_SCANNER_API_KEY", "x".repeat(48));
+    const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), {
+      status, headers: { "content-type": "application/json" },
+    });
+    const failures: Array<Response | Error> = [
+      json({ error: "scan_timeout", retryable: true, requestId: scanId }, 503),
+      new Response("not-json", { status: 200, headers: { "content-type": "application/json" } }),
+      json({
+        clean: true, engine: "yara", verdict: "no_match", sha256: "0".repeat(64),
+        rulesVersion: "rules-test-1", scannerVersion: "dsai-yara/1",
+        yaraVersion: "4.5.4", durationMs: 1, requestId: scanId,
+      }),
+    ];
+    for (const failure of failures) {
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+        if (failure instanceof Error) throw failure;
+        return failure;
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(scanWithYara(bytes, scanId)).rejects.toThrow();
+      vi.unstubAllGlobals();
+    }
+    const timeoutFetch = vi.fn<typeof fetch>().mockRejectedValue(
+      Object.assign(new Error("The operation timed out"), { name: "TimeoutError" }),
+    );
+    vi.stubGlobal("fetch", timeoutFetch);
+    await expect(scanWithYara(bytes, scanId)).rejects.toThrow(/timed out/i);
+  });
+
+  it("stops after the configured maximum number of busy responses", async () => {
+    const scanId = "scan-busy-12345678";
+    vi.stubEnv("MALWARE_SCANNER_URL", "https://scanner.example/scan");
+    vi.stubEnv("MALWARE_SCANNER_API_KEY", "x".repeat(48));
+    const busy = () => new Response(JSON.stringify({
+      error: "scanner_busy", retryable: true, requestId: scanId,
+    }), { status: 429, headers: { "content-type": "application/json" } });
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => busy());
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(scanWithYara(Buffer.from("busy fixture"), scanId)).rejects.toThrow(/bounded retries/i);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("retains YARA matches in private quarantine and records bounded scan diagnostics", () => {
+    const matchBranch = vercelFileRoutes.slice(
+      vercelFileRoutes.indexOf("if (error instanceof YaraSignatureMatchError)"),
+      vercelFileRoutes.indexOf("const clean = await markUserFileClean"),
+    );
+    const nodeMatchBranch = server.slice(
+      server.indexOf("if (error instanceof YaraSignatureMatchError)"),
+      server.indexOf("const clean = await markUserFileClean"),
+    );
+    expect(nodeMatchBranch).toContain("markUserFileInfected(user.id, id)");
+    expect(nodeMatchBranch).not.toContain("deletePrivateFile");
+    expect(nodeMatchBranch).not.toContain("releaseR2StorageUsage");
+    expect(securitySource).not.toContain("registerCleanFileAsset");
+    expect(matchBranch).toContain("markUserFileInfected(user.id, id)");
+    expect(matchBranch).not.toContain("deletePrivateFile");
+    expect(matchBranch).not.toContain("releaseR2StorageUsage");
+    expect(matchBranch).toContain("requestId: scanRequestId");
+    expect(matchBranch).toContain('res.status(422).json({ error: "malware-detected", requestId: scanRequestId })');
+    expect(matchBranch).not.toContain("attributions:");
+    expect(userFileUploadPanel).not.toMatch(/YARA|scanAttributions|attributions/);
+    expect(userFileUploadPanel).toContain("নিরাপত্তা যাচাই সম্পন্ন");
+    expect(matchBranch).toContain("durationMs: error.durationMs");
+    expect(securitySource).toContain('eq(fileAssets.scanStatus, "clean")');
+    expect(securitySource).not.toContain('eq(fileAssets.scanStatus, "infected")');
+    expect(storageService).toContain('"X-Request-ID": scanId');
+    expect(storageService).toContain("attempt <= 2");
+    expect(storageService).toContain("busy.retryable !== true");
+    expect(storageService).toContain("scannerVersion");
+    expect(storageService).toContain("yaraVersion");
+    expect(yaraAuditSource).toContain("requestId: input.requestId");
+    expect(yaraAuditSource).toContain("durationMs: Number.isFinite(input.durationMs)");
+    expect(yaraAuditSource).toContain("YARA_CIRCUIT_FAILURE_THRESHOLD = 5");
+    expect(yaraAuditSource).toContain("interval '60 seconds'");
+    expect(yaraCircuitBreakerMigration).toContain("CREATE INDEX IF NOT EXISTS file_scan_history_yara_failure_window_idx");
+    expect(yaraCircuitBreakerMigration).toContain("stage = 'yara'");
+    expect(server).toContain("isYaraScannerCircuitOpen()");
+    expect(vercelFileRoutes).toContain("isYaraScannerCircuitOpen()");
+    expect(yaraScannerServer).toContain("SCANNER_VERSION =");
+    expect(yaraScannerServer).toContain('"requestId": request_id');
+    expect(yaraScannerServer).toContain('"scannerVersion": SCANNER_VERSION');
   });
 });
