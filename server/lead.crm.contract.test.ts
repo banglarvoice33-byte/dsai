@@ -84,7 +84,7 @@ describe("persistent lead CRM security contract", () => {
     expect(composer).not.toContain("invokeLLM");
     expect(tests).toContain("does not invent a fallback");
     expect(page).toContain('compose.data?.source === "ai"');
-    expect(page).toContain("কোনো নমুনা খসড়া তৈরি করা হয়নি");
+    expect(page).toContain("কোনো নমুনা খসড়া দেখানো হয়নি");
   });
 
   it("requires real contact data before saving a CRM lead", () => {
