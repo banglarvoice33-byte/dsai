@@ -54,8 +54,7 @@ describe("DSAI discovery layer", () => {
     expect(contact).toContain('import { CONTACT_EMAIL } from "@shared/contact";');
     expect(contact).toContain("mailto:${CONTACT_EMAIL}");
     expect(contact).not.toMatch(/<form|useMutation/);
-    expect(about).toContain("React 19");
-    expect(about).toContain("Wouter");
+    expect(about).not.toMatch(/React 19|Wouter|Vite 7|Express|tRPC/);
     expect(home).toContain("aria-autocomplete=\"list\"");
     expect(home).toContain("home-search-results");
     expect(home).toContain("এই বিষয়ে এখনো কোনো তথ্য পাওয়া যায়নি।");
