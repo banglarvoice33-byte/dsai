@@ -180,6 +180,7 @@ try {
           pass: true,
           detail: "Unauthenticated access is gated; no public canonical or indexable metadata is emitted",
         });
+        }
       if (route === "/ai-hub" && !isProtectedRoute) {
         const providerLinks = page.locator('a[aria-label$="খুলুন (নতুন ট্যাবে)"]');
         assert.ok(bodyText.includes("শুধু তালিকায়") && bodyText.includes("DSAI-তে চালু"), "AI Hub must clearly distinguish listed services from services enabled in DSAI");
