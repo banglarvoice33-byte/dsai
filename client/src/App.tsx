@@ -53,6 +53,7 @@ const TryFirst = lazy(() => import("@/pages/TryFirst"));
 const LeadComposer = lazy(() => import("@/pages/LeadComposer"));
 const ConfirmAcknowledgment = lazy(() => import("@/pages/ConfirmAcknowledgment"));
 const Terms = lazy(() => import("@/pages/Terms"));
+const Security = lazy(() => import("@/pages/Security"));
 const About = lazy(() => import("@/pages/About"));
 const Contact = lazy(() => import("@/pages/Contact"));
 
@@ -233,6 +234,7 @@ function Router() {
       <Route path="/about" component={About} />
       <Route path="/contact" component={Contact} />
       <Route path="/privacy" component={Privacy} />
+      <Route path="/security" component={Security} />
       <Route path="/governance" component={Governance} />
       <Route path="/changelog" component={Changelog} />
       <Route path="/404" component={NotFound} />
