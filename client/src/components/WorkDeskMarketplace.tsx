@@ -59,10 +59,9 @@ const [tab, setTab] = useState<MarketplaceTab>(
   const [governmentCategory, setGovernmentCategory] = useState<"all" | GovernmentServiceCategory>("all");
   const [connectingProvider, setConnectingProvider] = useState<UserConnectorId | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
-  const [groqAgeConfirmed, setGroqAgeConfirmed] = useState(false);
   const userConnectors = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 20_000 });
   const connectConnector = trpc.userConnectors.connect.useMutation({
-    onSuccess: async () => { setApiKeyDraft(""); setConnectingProvider(null); setGroqAgeConfirmed(false); await userConnectors.refetch(); toast.success("সংযোগ নিরাপদে যুক্ত হয়েছে।"); },
+    onSuccess: async () => { setApiKeyDraft(""); setConnectingProvider(null);  await userConnectors.refetch(); toast.success("সংযোগ নিরাপদে যুক্ত হয়েছে।"); },
     onError: error => toast.error("সংযোগ যুক্ত করা যায়নি। API key ও সেবাদাতার account যাচাই করুন।"),
   });
   const testConnector = trpc.userConnectors.test.useMutation({
@@ -150,7 +149,6 @@ const [tab, setTab] = useState<MarketplaceTab>(
               </div>
               <span className="mt-3 w-fit rounded-full border border-[#e4e0d5] bg-[#faf9f5] px-3 py-1.5 text-xs font-semibold text-[#6b624f]">{freeLabel}</span>
               <p className="mt-3 text-sm leading-6 text-[#5f7065]">{canConnect ? row.note : "বর্তমান DSAI নীতিতে এই provider Work Desk-এ সংযুক্ত বা ব্যবহার করা যাবে না।"}</p>
-              {row.id === "groq" && canConnect && <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={groqAgeConfirmed} onChange={event => setGroqAgeConfirmed(event.target.checked)} className="mt-1 h-4 w-4 shrink-0" /><span>আমি নিশ্চিত করছি, আমার বয়স কমপক্ষে ১৮ বছর এবং Groq Cloud Services ব্যবহারের শর্তে আমি যোগ্য।</span></label>}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e6e9e2] pt-3">
                 <div className="min-w-0">
                   <span className={"inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold " + (connected && canConnect ? "border-emerald-200 bg-emerald-50 text-emerald-800" : connected ? "border-amber-200 bg-amber-50 text-amber-800" : saved?.status === "degraded" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-slate-200 bg-slate-50 text-slate-600")}>{connected && canConnect ? "যুক্ত ও যাচাইকৃত" : connected ? "সংরক্ষিত · ব্যবহার বন্ধ" : saved?.status === "degraded" ? "মনোযোগ প্রয়োজন" : "যুক্ত নয়"}</span>
@@ -164,19 +162,18 @@ const [tab, setTab] = useState<MarketplaceTab>(
                 {canConnect && row.id === "openrouter" && <a href="https://openrouter.ai/keys"
                   target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-primary hover:bg-[#fff8f1]">বিনামূল্যের API key নিন <ExternalLink size={12} /></a>}
               </div>
-              {canConnect && connectingProvider === row.id ? <form className="mt-4 space-y-3 rounded-xl border border-[#e6e9e2] bg-[#fbfaf6] p-3" onSubmit={event => { event.preventDefault(); connectConnector.mutate({ provider: row.id, apiKey: apiKeyDraft.trim(), ...(row.id === "groq" ? { ageConfirmed: groqAgeConfirmed } : {}) }); }}>
+              {canConnect && connectingProvider === row.id ? <form className="mt-4 space-y-3 rounded-xl border border-[#e6e9e2] bg-[#fbfaf6] p-3" onSubmit={event => { event.preventDefault(); connectConnector.mutate({ provider: row.id, apiKey: apiKeyDraft.trim(),  }); }}>
                 <label className="block text-xs font-semibold text-[#405246]" htmlFor={"connector-key-" + row.id}>সেবাদাতার API key</label>
                 <input id={"connector-key-" + row.id} type="password" autoComplete="off" spellCheck={false} required minLength={12} maxLength={4096} value={apiKeyDraft} onChange={event => setApiKeyDraft(event.target.value)} placeholder="এখানে API key দিন" className="h-11 w-full rounded-xl border border-[#d9ded5] bg-white px-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10" />
                 <p className="text-[10px] leading-5 text-[#7a867c]">API key শুধু এই নিরাপদ অনুরোধে পাঠানো হবে। সংরক্ষণের পরে আর দেখানো হবে না।</p>
                 
-                <div className="flex flex-wrap gap-2"><Button type="submit" disabled={connectConnector.isPending || apiKeyDraft.trim().length < 12 || (row.id === "groq" && !groqAgeConfirmed)} className="bg-primary text-white hover:bg-primary/90">{connectConnector.isPending ? "যাচাই হচ্ছে…" : "যাচাই করে সংযোগ দিন"}</Button><Button type="button" variant="outline" onClick={() => { setConnectingProvider(null); setApiKeyDraft(""); setGroqAgeConfirmed(false); }}>বাতিল</Button></div>
+                <div className="flex flex-wrap gap-2"><Button type="submit" disabled={connectConnector.isPending || apiKeyDraft.trim().length < 12} className="bg-primary text-white hover:bg-primary/90">{connectConnector.isPending ? "যাচাই হচ্ছে…" : "যাচাই করে সংযোগ দিন"}</Button><Button type="button" variant="outline" onClick={() => { setConnectingProvider(null); setApiKeyDraft("");  }}>বাতিল</Button></div>
               </form> : <div className="mt-4 flex flex-wrap gap-2">
-                {!connected && canConnect && <Button type="button" onClick={() => { setConnectingProvider(row.id); setApiKeyDraft(""); if (row.id === "groq") setGroqAgeConfirmed(false); }} className="bg-primary text-white hover:bg-primary/90"><Link2 size={14} className="mr-2" /> সংযোগ দিন</Button>}
+                {!connected && canConnect && <Button type="button" onClick={() => { setConnectingProvider(row.id); setApiKeyDraft("");  }} className="bg-primary text-white hover:bg-primary/90"><Link2 size={14} className="mr-2" /> সংযোগ দিন</Button>}
                 {!connected && !canConnect && <span className="self-center text-xs text-[#7a867c]">বর্তমান DSAI নীতিতে key যোগ করা যাচ্ছে না</span>}
-                {connected && <>{canConnect && <Button type="button" variant="outline" disabled={testConnector.isPending || (row.id === "groq" && !groqAgeConfirmed)} onClick={() => testConnector.mutate({ provider: row.id, ...(row.id === "groq" ? { ageConfirmed: groqAgeConfirmed } : {}) })}>সংযোগ পরীক্ষা</Button>}<Button type="button" variant="outline" disabled={disconnectConnector.isPending} onClick={() => disconnectConnector.mutate({ provider: row.id })}>সংযোগ বিচ্ছিন্ন</Button>{!canConnect && <span className="self-center text-xs text-amber-700">পুরোনো সংরক্ষিত key সরাতে সংযোগ বিচ্ছিন্ন করুন</span>}</>}
+                {connected && <>{canConnect && <Button type="button" variant="outline" disabled={testConnector.isPending} onClick={() => testConnector.mutate({ provider: row.id,  })}>সংযোগ পরীক্ষা</Button>}<Button type="button" variant="outline" disabled={disconnectConnector.isPending} onClick={() => disconnectConnector.mutate({ provider: row.id })}>সংযোগ বিচ্ছিন্ন</Button>{!canConnect && <span className="self-center text-xs text-amber-700">পুরোনো সংরক্ষিত key সরাতে সংযোগ বিচ্ছিন্ন করুন</span>}</>}
               </div>}
               {row.id === "openrouter" && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] leading-5 text-emerald-800">সংযুক্ত হলে Work Desk-এর লেখার ঘর থেকে “আমার OpenRouter বিনামূল্যের সংযোগ” বেছে নিজের key দিয়ে কাজ চালাতে পারবেন।</p>}
-              {row.id === "groq" && canConnect && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">Groq-এর শর্তে API ব্যবহারকারীর বয়স কমপক্ষে ১৮ বছর হতে হবে। প্রতি Work Desk request-এর আগে আলাদা billing consent দিতে হবে; Groq Free tier-এর rate limits ও Developer tier-এর usage charges আপনার Groq account-এ প্রযোজ্য।</p>}
               {row.id === "gemini" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">Google AI Studio-এর বিনামূল্যের ব্যবহারসীমা account ও model অনুযায়ী বদলায়। সীমা শেষ হলে Google আপনার project-এ খরচ যোগ করতে পারে। DSAI সেই খরচ নিয়ন্ত্রণ বা পরিশোধ করে না; DSAI Free Credit কাটবে না, তবে ব্যবহারের আলাদা সীমা থাকবে। আপনার key এনক্রিপ্ট করে সার্ভারে রাখা হয়। সংযোগ পরীক্ষা করলে কোনো AI উত্তর তৈরি করা হয় না।</p>}
             </article>;
           })}
