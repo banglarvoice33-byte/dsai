@@ -112,8 +112,8 @@ describe("Work Desk responsive information order", () => {
   });
 
   it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
-    expect(panel).toContain("DSAI Free route এখন অনুপলব্ধ");
-    expect(panel).toContain("এই provider-এর model configured allowlist থেকে স্বয়ংক্রিয়ভাবে নেওয়া হবে");
+    expect(panel).toContain("DSAI-এর বিনামূল্যের সেবা এখন পাওয়া যাচ্ছে না");
+    expect(panel).toContain("এই সংযোগে মডেল স্বয়ংক্রিয়ভাবে বেছে নেওয়া হবে");
     expect(panel).toContain("<WorkDeskComposer");
     expect(panel).toContain('speechLang={language === "en" ? "en-US" : "bn-BD"}');
     expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
@@ -146,7 +146,7 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("(!isPaidProviderSelected || providerBillingConsent)");
     expect(panel).toContain("(selectedProvider !== \"groq\" || providerAgeConfirmed)");
     expect(panel).toContain("selectedProvider === \"openai\" ? personalOpenAIReady : selectedProvider === \"anthropic\" ? personalAnthropicReady");
-    expect(panel).toContain('{ value: "auto", label: "DSAI Free route", disabled: !canUseFreeRoute }');
+    expect(panel).toContain('{ value: "auto", label: "DSAI-এর বিনামূল্যের সেবা", disabled: !canUseFreeRoute }');
     expect(panel).toContain('value={selectedProvider}');
     expect(panel).not.toContain('value={selectedProvider === "auto" ? "openrouter" : selectedProvider}');
     expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
