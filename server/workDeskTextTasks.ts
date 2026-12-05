@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { isOpenRouterFreeModelAllowed, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { getUserWorkDeskConnectorKey } from "./userConnectors";
+import { emitTelemetry } from "./telemetry";
 import { buildWorkDeskConversationContext } from "@shared/workDeskConversationContext";
 
 const MAX_PROMPT_CHARS = 12_000;
@@ -12,6 +13,32 @@ const MAX_BATCH_SIZE = 3;
 export const FREE_ROUTE_DAILY_QUESTION_LIMIT = 20;
 /** Output ceiling (tokens) for the DSAI-funded free route. Personal connectors keep their own, larger budget. */
 export const FREE_ROUTE_MAX_OUTPUT_TOKENS = 500;
+const SAFE_PROVIDER_FAILURE_PROVIDERS = new Set(["openrouter", "gemini", "openai", "anthropic", "groq", "cloudflare", "xai", "deepseek"]);
+const SAFE_PROVIDER_FAILURE_REASONS = new Set(["not_configured", "model_not_allowed", "rate_limited", "auth_rejected", "timeout", "model_unavailable", "upstream_unavailable", "empty_response", "providers_disabled", "timeout_budget_exhausted", "provider_error"]);
+const SAFE_PROVIDER_FAILURE_CODES = new Set(["PROVIDER_NOT_CONFIGURED", "MODEL_NOT_ALLOWED", "PROVIDER_REQUEST_FAILED", "PROVIDER_TIMEOUT", "PROVIDER_EMPTY_RESPONSE", "AI_PROVIDERS_DISABLED", "AI_FALLBACK_BUDGET_EXHAUSTED", "UNKNOWN_PROVIDER_ERROR"]);
+
+function getSafeProviderFailureReasons(error: unknown): Array<{
+  provider: string;
+  reason: string;
+  code: string;
+  providerStatus: number | null;
+  requestStarted: boolean;
+}> {
+  const raw = (error as { providerFailureReasons?: unknown })?.providerFailureReasons;
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 6).map(reason => {
+    const item = reason && typeof reason === "object" ? reason as Record<string, unknown> : {};
+    const status = Number(item.providerStatus);
+    return {
+      provider: typeof item.provider === "string" && SAFE_PROVIDER_FAILURE_PROVIDERS.has(item.provider) ? item.provider : "unknown",
+      reason: typeof item.reason === "string" && SAFE_PROVIDER_FAILURE_REASONS.has(item.reason) ? item.reason : "provider_error",
+      code: typeof item.code === "string" && SAFE_PROVIDER_FAILURE_CODES.has(item.code) ? item.code : "UNKNOWN_PROVIDER_ERROR",
+      providerStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+      requestStarted: item.requestStarted === true,
+    };
+  });
+}
+
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
@@ -262,20 +289,43 @@ export async function createWorkDeskTextTask(input: {
     attemptCount: 0,
     detail: { language: input.language, requestedProvider: input.provider ?? "automatic", requestedModel, conversationId, billingConsent: Boolean(input.provider && input.provider !== "openrouter") },
   });
-  // Return the durable task ID before provider I/O. The UI starts the worker
-  // in a second authenticated request so the owner can cancel during execution.
+  // Return the durable task ID before provider I/O. The UI then requests a
+  // private worker dispatch and polls this owner-scoped task while it runs.
   return toPublic(row, true);
 }
 
 /**
- * Start only a task belonging to the authenticated owner. Atomic SKIP LOCKED
- * claiming makes duplicate start requests safe; running/terminal tasks are no-ops.
+ * Dispatch only an owner-scoped queued task. Provider I/O runs in the existing
+ * HMAC-authenticated worker invocation, not in this client-facing request.
+ * The minute-level Supabase worker remains the durable fallback if dispatch fails.
  */
+async function dispatchWorkDeskTextWorker(): Promise<number | null> {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  // The SECURITY DEFINER function signs an internal pg_net request with the
+  // existing Vault secret. The long-lived secret never enters app logs or SQL args.
+  const rows = await db.execute(sql`SELECT private.dispatch_workdesk_text_worker() AS request_id`);
+  const requestId = Number((rows as unknown as Array<{ request_id?: number | string | null }>)[0]?.request_id);
+  return Number.isSafeInteger(requestId) && requestId > 0 ? requestId : null;
+}
+
 export async function startWorkDeskTextTask(userId: number, taskId: string) {
   const current = await getWorkDeskTextTask(userId, taskId);
   if (!current) return null;
   if (current.status === "queued" || current.status === "retry_wait") {
-    await runWorkDeskTextTaskBatch(1, userId, taskId);
+    try {
+      const dispatchRequestId = await dispatchWorkDeskTextWorker();
+      if (!dispatchRequestId) {
+        // The existing minute-level Supabase worker remains the durable fallback.
+        emitTelemetry("workdesk.worker.dispatch_deferred", { reason: "dispatch_not_enqueued" });
+      }
+    } catch (error) {
+      // A missing/unapplied dispatch function must not turn a durable queued task
+      // into a failed task. The existing scheduled worker will pick it up shortly.
+      emitTelemetry("workdesk.worker.dispatch_deferred", {
+        reason: error instanceof Error ? error.name : "unknown",
+      });
+    }
   }
   return (await getWorkDeskTextTask(userId, taskId)) ?? current;
 }
@@ -613,9 +663,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "")
         ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider as WorkDeskProvider)
         : undefined;
-      providerRequestStarted = true;
-      const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
-        row.requested_model
+      const completion = await runWithTaskCancellation(db, row, leaseToken, async signal => {
+        const result = await (row.requested_model
           ? runAIProvider({
               provider: "openrouter",
               model: row.requested_model,
@@ -652,8 +701,10 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               requestIdentity: String(row.user_id),
               preferredProvider: "openrouter",
               signal,
-            }),
-      );
+            }));
+        providerRequestStarted = true;
+        return result;
+      });
       providerCompletionReceived = true;
 
       // Commit task completion, transcript messages, provider usage, and audit event
@@ -737,6 +788,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
         return completedTask;
       });
     } catch (error) {
+      const reportedRequestStarted = (error as { providerRequestStarted?: unknown })?.providerRequestStarted;
+      if (typeof reportedRequestStarted === "boolean") providerRequestStarted = reportedRequestStarted;
       const code = String((error as { code?: string })?.code || "AI_TASK_FAILED").slice(0, 80);
       const permanent = ["BAD_REQUEST", "INVALID_PROMPT", "UNAUTHORIZED", "FORBIDDEN"].includes(code);
       const { chargeStatus, retry } = resolveWorkDeskFailureDisposition({
@@ -787,7 +840,11 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           userId: row.user_id,
           eventType: retry ? "retry_scheduled" : "failed",
           attemptCount: Number(row.attempt_count),
-          detail: { errorCode: code, retryInSeconds: retry ? delaySeconds : null },
+          detail: {
+            errorCode: code,
+            providerFailureReasons: getSafeProviderFailureReasons(error),
+            retryInSeconds: retry ? delaySeconds : null,
+          },
         });
       }
     }
