@@ -933,7 +933,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <WorkDeskProviderSelector
                     value={selectedProvider}
                     options={[
-                      { value: "auto", label: "DSAI Free route", disabled: !canUseFreeRoute },
+                      { value: "auto", label: "DSAI-এর বিনামূল্যের সেবা", disabled: !canUseFreeRoute },
                       ...(personalOpenRouterReady ? [{ value: "openrouter" as const, label: "আমার OpenRouter Free" }] : []),
                       ...(personalGeminiReady ? [{ value: "gemini" as const, label: "আমার Google Gemini" }] : []),
                       ...(personalOpenAIReady ? [{ value: "openai" as const, label: "আমার OpenAI API" }] : []),
@@ -948,10 +948,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                       setProviderAgeConfirmed(false);
                     }}
                   />
-                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">Free model তালিকা লোড হচ্ছে…</p>}
-                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
-                  {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && !modelCatalog.isError && <p className="text-xs text-amber-800" role="status">DSAI Free route এখন অনুপলব্ধ। নিজের OpenRouter Free সংযোগ থাকলে সেটি নির্বাচন করুন; অন্যথায় পরে আবার চেষ্টা করুন।</p>}
-                  {selectedProvider !== "auto" && selectedProvider !== "openrouter" && <p className="text-xs text-[#718078]">এই provider-এর model configured allowlist থেকে স্বয়ংক্রিয়ভাবে নেওয়া হবে; উত্তরের সঙ্গে প্রকৃত model দেখানো হবে।</p>}
+                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">ফ্রি মডেলের তালিকা লোড হচ্ছে…</p>}
+                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">ফ্রি মডেলের তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && !modelCatalog.isError && <p className="text-xs text-amber-800" role="status">DSAI-এর বিনামূল্যের সেবা এখন পাওয়া যাচ্ছে না। নিজের OpenRouter Free সংযোগ থাকলে সেটি নির্বাচন করুন; অন্যথায় পরে আবার চেষ্টা করুন।</p>}
+                  {selectedProvider !== "auto" && selectedProvider !== "openrouter" && <p className="text-xs text-[#718078]">এই সংযোগে মডেল স্বয়ংক্রিয়ভাবে বেছে নেওয়া হবে; উত্তরের শেষে ব্যবহৃত মডেলের নাম দেখবেন।</p>}
                   {selectedProvider !== "auto" && selectedProvider !== "openrouter" && (
                     <ProviderConsentGate
                       provider={selectedProvider}
@@ -980,7 +980,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 ...(onOpenTools ? [{ id: "tools", label: "সরকারি সেবা ও টুল", description: "সেবা, দক্ষতা ও সংযোগ", icon: LayoutGrid, onSelect: onOpenTools }] : []),
               ]}
               models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel
-                ? [{ id: "", label: "স্বয়ংক্রিয় Free routing" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
+                ? [{ id: "", label: "স্বয়ংক্রিয় নির্বাচন" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
                 : []}
               modelId={selectedModel}
               onModelChange={setSelectedModel}
