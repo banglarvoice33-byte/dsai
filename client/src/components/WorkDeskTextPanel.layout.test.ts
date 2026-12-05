@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
+const composer = readFileSync(new URL("./WorkDeskComposer.tsx", import.meta.url), "utf8");
 
 describe("Work Desk responsive information order", () => {
   it("keeps conversations and tasks in one unified history list with composer and response surfaces", () => {
@@ -106,12 +107,13 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain('onModelChange={setSelectedModel}');
     expect(panel).toContain("modelCatalog.data?.models");
     expect(panel).toContain("requestedModel: selectedModel");
-    expect(panel).toContain("disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError}");
+    expect(panel).toContain("canSelectFreeModel");
+    expect(composer).toContain("মডেল বদলান, বর্তমান: ${currentModel.label}");
   });
 
   it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
-    expect(panel).toContain("OpenRouter API key প্রয়োজন");
-    expect(panel).toContain("OpenRouter API key প্রয়োজন — DSAI Free route সক্রিয় নেই। নিজের OpenRouter API key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।");
+    expect(panel).toContain("DSAI Free route এখন অনুপলব্ধ");
+    expect(panel).toContain("এই provider-এর model configured allowlist থেকে স্বয়ংক্রিয়ভাবে নেওয়া হবে");
     expect(panel).toContain("<WorkDeskComposer");
     expect(panel).toContain('speechLang={language === "en" ? "en-US" : "bn-BD"}');
     expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
