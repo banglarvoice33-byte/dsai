@@ -97,7 +97,8 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("Free-only policy");
   });
   it("exposes only approved BYOK connectors and preserves removal of legacy keys", () => {
-    expect(component).toContain("const canConnect = userConnectors.data?.find(item => item.id === row.id)?.workDeskEnabled === true");
+    expect(component).toContain("const connectorPolicy = userConnectors.data?.find(item => item.id === row.id)");
+    expect(component).toContain("const canConnect = !userConnectors.isError && connectorPolicy?.workDeskEnabled === true");
     expect(component).not.toContain("const canConnect = true");
     expect(component).toContain('id: "openai"');
     expect(component).toContain('id: "anthropic"');
