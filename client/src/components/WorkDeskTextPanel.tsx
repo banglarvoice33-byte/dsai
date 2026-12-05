@@ -225,9 +225,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
     enabled: Boolean(selectedTaskId) || historyOpen,
     retry: false,
-    refetchInterval: query => query.state.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)) ? 6000 : 30000,
+    refetchInterval: query => query.state.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)) ? 6000 : false,
     refetchIntervalInBackground: false,
-    staleTime: 5000,
+    staleTime: 0,
   });
   const usage = trpc.workDesk.usage.useQuery({ limit: 20, periodDays: usagePeriodDays }, {
     enabled: showUsageDashboard,
@@ -238,12 +238,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: showArchivedConversations }, {
     enabled: historyOpen,
     retry: false,
-    staleTime: 10_000,
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
   const conversationSearchResults = trpc.workDesk.searchConversations.useQuery(
     { query: conversationSearch.trim(), limit: 30, includeArchived: showArchivedConversations },
-    { enabled: historyOpen && conversationSearch.trim().length >= 2, retry: false, staleTime: 10_000 },
+    { enabled: historyOpen && conversationSearch.trim().length >= 2, retry: false, staleTime: 0 },
   );
   const conversationMessages = trpc.workDesk.conversationMessages.useInfiniteQuery(
     { conversationId: conversationId ?? "00000000-0000-4000-8000-000000000000", limit: 100 },
@@ -584,7 +584,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           </summary>
           <nav className="absolute left-0 top-12 z-50 min-w-56 rounded-2xl border border-[#e8e8e8] bg-white p-2 shadow-xl" aria-label="কর্মক্ষেত্রের নেভিগেশন">
             <a href="/ai-hub" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Lightbulb size={17} /> AI Hub</a>
-          <button type="button" onClick={() => onHistoryOpenChange?.(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> ইতিহাস</button>
+          <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); onHistoryOpenChange?.(true); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> ইতিহাস</button>
             <a href="/documents" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><FileText size={17} /> নথি</a>
           <a href="/plans" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Sparkles size={17} /> প্ল্যান</a>
           </nav>
