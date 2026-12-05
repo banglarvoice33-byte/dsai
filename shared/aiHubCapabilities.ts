@@ -7,9 +7,6 @@
 export const AI_HUB_BYOK_CONNECTOR_MAP = {
   openrouter: "openrouter",
   gemini: "gemini",
-  "openai-platform": "openai",
-  claude: "anthropic",
-  groq: "groq",
 } as const;
 
 export type AIHubByokProviderId = keyof typeof AI_HUB_BYOK_CONNECTOR_MAP;
