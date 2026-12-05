@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { isOpenRouterFreeModelAllowed, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { getUserWorkDeskConnectorKey } from "./userConnectors";
+import { emitTelemetry } from "./telemetry";
 import { buildWorkDeskConversationContext } from "@shared/workDeskConversationContext";
 
 const MAX_PROMPT_CHARS = 12_000;
@@ -271,11 +272,33 @@ export async function createWorkDeskTextTask(input: {
  * Start only a task belonging to the authenticated owner. Atomic SKIP LOCKED
  * claiming makes duplicate start requests safe; running/terminal tasks are no-ops.
  */
+async function dispatchWorkDeskTextWorker(): Promise<number | null> {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  // The SECURITY DEFINER function signs an internal pg_net request with the
+  // existing Vault secret. The long-lived secret never enters app logs or SQL args.
+  const rows = await db.execute(sql`SELECT private.dispatch_workdesk_text_worker() AS request_id`);
+  const requestId = Number((rows as unknown as Array<{ request_id?: number | string | null }>)[0]?.request_id);
+  return Number.isSafeInteger(requestId) && requestId > 0 ? requestId : null;
+}
+
 export async function startWorkDeskTextTask(userId: number, taskId: string) {
   const current = await getWorkDeskTextTask(userId, taskId);
   if (!current) return null;
   if (current.status === "queued" || current.status === "retry_wait") {
-    await runWorkDeskTextTaskBatch(1, userId, taskId);
+    try {
+      const dispatchRequestId = await dispatchWorkDeskTextWorker();
+      if (!dispatchRequestId) {
+        // The existing minute-level Supabase worker remains the durable fallback.
+        emitTelemetry("workdesk.worker.dispatch_deferred", { reason: "dispatch_not_enqueued" });
+      }
+    } catch (error) {
+      // A missing/unapplied dispatch function must not turn a durable queued task
+      // into a failed task. The existing scheduled worker will pick it up shortly.
+      emitTelemetry("workdesk.worker.dispatch_deferred", {
+        reason: error instanceof Error ? error.name : "unknown",
+      });
+    }
   }
   return (await getWorkDeskTextTask(userId, taskId)) ?? current;
 }
@@ -613,9 +636,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
       const connectorApiKey = ["openrouter", "gemini", "openai", "anthropic", "groq"].includes(row.requested_provider ?? "")
         ? await getUserWorkDeskConnectorKey(Number(row.user_id), row.requested_provider as WorkDeskProvider)
         : undefined;
-      providerRequestStarted = true;
-      const completion = await runWithTaskCancellation(db, row, leaseToken, async signal =>
-        row.requested_model
+      const completion = await runWithTaskCancellation(db, row, leaseToken, async signal => {
+        const result = await (row.requested_model
           ? runAIProvider({
               provider: "openrouter",
               model: row.requested_model,
@@ -652,8 +674,10 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
               requestIdentity: String(row.user_id),
               preferredProvider: "openrouter",
               signal,
-            }),
-      );
+            }));
+        providerRequestStarted = true;
+        return result;
+      });
       providerCompletionReceived = true;
 
       // Commit task completion, transcript messages, provider usage, and audit event
@@ -737,6 +761,8 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
         return completedTask;
       });
     } catch (error) {
+      const reportedRequestStarted = (error as { providerRequestStarted?: unknown })?.providerRequestStarted;
+      if (typeof reportedRequestStarted === "boolean") providerRequestStarted = reportedRequestStarted;
       const code = String((error as { code?: string })?.code || "AI_TASK_FAILED").slice(0, 80);
       const permanent = ["BAD_REQUEST", "INVALID_PROMPT", "UNAUTHORIZED", "FORBIDDEN"].includes(code);
       const { chargeStatus, retry } = resolveWorkDeskFailureDisposition({
@@ -787,7 +813,26 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           userId: row.user_id,
           eventType: retry ? "retry_scheduled" : "failed",
           attemptCount: Number(row.attempt_count),
-          detail: { errorCode: code, retryInSeconds: retry ? delaySeconds : null },
+          detail: {
+            errorCode: code,
+            providerFailureReasons: Array.isArray((error as { providerFailureReasons?: unknown })?.providerFailureReasons)
+              ? ((error as { providerFailureReasons: Array<unknown> }).providerFailureReasons).slice(0, 6).map(reason => {
+                  const item = reason && typeof reason === "object" ? reason as Record<string, unknown> : {};
+                  const allowedProviders = new Set(["openrouter", "gemini", "openai", "anthropic", "groq", "cloudflare", "xai", "deepseek"]);
+                  const allowedReasons = new Set(["not_configured", "model_not_allowed", "rate_limited", "auth_rejected", "timeout", "model_unavailable", "upstream_unavailable", "empty_response", "providers_disabled", "timeout_budget_exhausted", "provider_error"]);
+                  const allowedCodes = new Set(["PROVIDER_NOT_CONFIGURED", "MODEL_NOT_ALLOWED", "PROVIDER_REQUEST_FAILED", "PROVIDER_TIMEOUT", "PROVIDER_EMPTY_RESPONSE", "AI_PROVIDERS_DISABLED", "AI_FALLBACK_BUDGET_EXHAUSTED", "UNKNOWN_PROVIDER_ERROR"]);
+                  const status = Number(item.providerStatus);
+                  return {
+                    provider: typeof item.provider === "string" && allowedProviders.has(item.provider) ? item.provider : "unknown",
+                    reason: typeof item.reason === "string" && allowedReasons.has(item.reason) ? item.reason : "provider_error",
+                    code: typeof item.code === "string" && allowedCodes.has(item.code) ? item.code : "UNKNOWN_PROVIDER_ERROR",
+                    providerStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+                    requestStarted: item.requestStarted === true,
+                  };
+                })
+              : [],
+            retryInSeconds: retry ? delaySeconds : null,
+          },
         });
       }
     }
