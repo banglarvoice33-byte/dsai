@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildAIRequestRateLimit, buildCloudflareRequestBody, parseOpenRouterFreeModelCatalog, shouldConsumeSharedProviderQuota } from "./aiProviders";
-import { AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS, buildAIProviderFallbackOrder, classifyAIProviderFailure, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, resolveAIProviderAttemptTimeoutMs, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted, normalizeProviderReportedUsage, normalizeProviderAttributionText } from "./aiProviders";
+import { AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS, buildAIRequestRateLimit, buildAIProviderFallbackOrder, buildCloudflareRequestBody, classifyAIProviderFailure, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, normalizeProviderAttributionText, normalizeProviderReportedUsage, parseOpenRouterFreeModelCatalog, resolveAIProviderAttemptTimeoutMs, resolveProviderModel, runAIProvider, shouldConsumeSharedProviderQuota, shouldContinueProviderFallback, throwIfRequestAborted } from "./aiProviders";
 
 describe("personal BYOK quota isolation", () => {
   it("never consumes DSAI shared provider quota for a user-owned Gemini key", () => {
