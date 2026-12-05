@@ -171,6 +171,9 @@ describe("Work Desk responsive information order", () => {
 
   it("keeps history hidden and its data queries dormant until the user explicitly opens it", () => {
     expect(panel).not.toContain("followLatestTask");
+    expect(panel).toContain("newChatRequestId = 0");
+    expect(panel).toContain("onNewChatRequestHandled?.(0)");
+    expect(panel).toContain("create.isPending || start.isPending");
     expect(panel).toContain("enabled: Boolean(selectedTaskId) || historyOpen");
     expect(panel).toContain("enabled: historyOpen");
     expect(panel).toContain("{historyOpen && (");
