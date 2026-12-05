@@ -17,12 +17,14 @@ describe("public AI Hub catalog", () => {
   it("distinguishes DSAI Work Desk connectors from external directory entries", () => {
     expect(isAiHubConnectorSetupAvailable("openrouter")).toBe(true);
     expect(isAiHubConnectorSetupAvailable("gemini")).toBe(true);
-    expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(true);
-    expect(isAiHubConnectorSetupAvailable("claude")).toBe(true);
-    expect(isAiHubConnectorSetupAvailable("groq")).toBe(true);
+    expect(isAiHubConnectorSetupAvailable("openai-platform")).toBe(false);
+    expect(isAiHubConnectorSetupAvailable("claude")).toBe(false);
+    expect(isAiHubConnectorSetupAvailable("groq")).toBe(false);
     expect(aiHubPage).toContain('href="/workspace?panel=marketplace&tab=connectors"');
     expect(aiHubPage).toContain("সরাসরি ব্যবহার");
-    expect(aiHubPage).toContain('aria-label="১৪১টি সেবার শ্রেণিবিন্যাস"');
+    expect(aiHubPage).toContain('aria-label="১৪০টি সেবার শ্রেণিবিন্যাস"');
+    expect(aiHubPage).toContain("এটি সেবা-ডিরেক্টরি; তালিকায় থাকা সব সেবা DSAI-তে সংযুক্ত নয়।");
+    expect(aiHubPage).toContain("ChatGPT অ্যাপের সাবস্ক্রিপশন ও OpenAI API আলাদা; যোগ্য Pro/Business plan থেকে API credit আলাদাভাবে claim করা যায়।");
     expect(aiHubPage).toContain("directoryStatusCounts[\"direct-use\"]");
     expect(aiHubPage).toContain("DSAI integration দাবি করা হচ্ছে না");
     expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform"] as const;');
@@ -46,9 +48,6 @@ describe("public AI Hub catalog", () => {
     expect(AI_HUB_BYOK_CONNECTOR_MAP).toEqual({
       openrouter: "openrouter",
       gemini: "gemini",
-      "openai-platform": "openai",
-      claude: "anthropic",
-      groq: "groq",
     });
     expect(isAiHubConnectorSetupAvailable("unknown-provider")).toBe(false);
     expect(isAiHubConnectorSetupAvailable("meta-ai")).toBe(false);
@@ -59,13 +58,13 @@ describe("public AI Hub catalog", () => {
     const statuses = providers.map(provider => getAIHubDirectoryStatus(provider.id));
     expect(statuses).toHaveLength(140);
     expect(statuses.every(status => ["byok", "direct-use", "directory"].includes(status))).toBe(true);
-    expect(statuses.filter(status => status === "byok")).toHaveLength(5);
+    expect(statuses.filter(status => status === "byok")).toHaveLength(2);
     expect(statuses.filter(status => status === "direct-use")).toHaveLength(45);
-    expect(statuses.filter(status => status === "directory")).toHaveLength(90);
+    expect(statuses.filter(status => status === "directory")).toHaveLength(93);
     expect(getAIHubDirectoryStatus("chatgpt")).toBe("direct-use");
-    expect(getAIHubDirectoryStatus("openai-platform")).toBe("byok");
-    expect(getAIHubDirectoryStatus("claude")).toBe("byok");
-    expect(getAIHubDirectoryStatus("groq")).toBe("byok");
+    expect(getAIHubDirectoryStatus("openai-platform")).toBe("directory");
+    expect(getAIHubDirectoryStatus("claude")).toBe("directory");
+    expect(getAIHubDirectoryStatus("groq")).toBe("directory");
     expect(getAIHubDirectoryStatus("perplexity")).toBe("direct-use");
     expect(getAIHubDirectoryStatus("langgraph")).toBe("directory");
     expect(AI_HUB_DIRECT_USE_IDS.has("chatgpt")).toBe(true);

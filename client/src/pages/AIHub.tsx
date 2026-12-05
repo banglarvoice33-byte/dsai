@@ -101,12 +101,13 @@ export default function AIHub() {
       </section>
 
       <p className="mt-3 text-xs leading-5 text-[#64746a]">যেসব সেবায় “DSAI-তে” লেখা আছে সেগুলো এখানে যুক্ত করা যায়; বাকিগুলো অফিসিয়াল সাইটে খোলে। <Link href="/terms" className="underline">শর্তাবলি</Link></p>
+      <p className="mt-1 text-xs leading-5 text-[#64746a]" role="note">এটি সেবা-ডিরেক্টরি; তালিকায় থাকা সব সেবা DSAI-তে সংযুক্ত নয়। ChatGPT অ্যাপের সাবস্ক্রিপশন ও OpenAI API আলাদা; যোগ্য Pro/Business plan থেকে API credit আলাদাভাবে claim করা যায়।</p>
       {SHOW_LEGACY_SECTIONS && (
       <p className="mt-3 text-xs leading-5 text-[#64746a]"><strong>শুধু তালিকায়:</strong> কোনো সেবা এখানে তালিকাভুক্ত থাকলেই DSAI-এর ভেতরে সংযুক্ত বা চালু—এমন নয়। <strong>DSAI-তে চালু:</strong> কেবল BYOK সংযোগযোগ্য সেবাগুলো যাচাইকৃত নিজস্ব সংযোগে Work Desk-এ ব্যবহার করা যায়; paid request-এর আগে সম্মতি আবশ্যক। <strong>সরাসরি ব্যবহার:</strong> প্রতিষ্ঠানের নিজস্ব ওয়েবসাইট বা অ্যাপ খুলুন। <strong>Directory:</strong> developer tools, অবকাঠামো ও অন্যান্য platform-এর অফিসিয়াল তথ্য দেখুন; DSAI integration দাবি করা হচ্ছে না।</p>
       )}
 
       {SHOW_LEGACY_SECTIONS && (
-<div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪১টি সেবার শ্রেণিবিন্যাস">
+<div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#52675a]" aria-label="১৪০টি সেবার শ্রেণিবিন্যাস">
         <span className="rounded-full bg-[#e5f4ea] px-2.5 py-1">BYOK {directoryStatusCounts.byok.toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#edf3ee] px-2.5 py-1">Direct Use {directoryStatusCounts["direct-use"].toLocaleString("bn-BD")}</span>
         <span className="rounded-full bg-[#f1f3f1] px-2.5 py-1">Directory {directoryStatusCounts.directory.toLocaleString("bn-BD")}</span>

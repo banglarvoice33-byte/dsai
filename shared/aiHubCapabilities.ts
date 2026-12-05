@@ -4,13 +4,13 @@
  * Catalog providers absent from this allowlist remain official-site directory entries.
  * Keep these aliases aligned with USER_CONNECTOR_PROVIDERS and workDeskEnabled.
  */
-export const AI_HUB_BYOK_CONNECTOR_MAP = {
+export const WORKDESK_APPROVED_BYOK_PROVIDER_IDS = ["openrouter", "gemini"] as const;
+export type WorkDeskApprovedByokProviderId = (typeof WORKDESK_APPROVED_BYOK_PROVIDER_IDS)[number];
+
+export const AI_HUB_BYOK_CONNECTOR_MAP: Record<WorkDeskApprovedByokProviderId, WorkDeskApprovedByokProviderId> = {
   openrouter: "openrouter",
   gemini: "gemini",
-  "openai-platform": "openai",
-  claude: "anthropic",
-  groq: "groq",
-} as const;
+};
 
 export type AIHubByokProviderId = keyof typeof AI_HUB_BYOK_CONNECTOR_MAP;
 export const AI_HUB_CONNECTOR_SETUP_IDS = Object.keys(AI_HUB_BYOK_CONNECTOR_MAP) as AIHubByokProviderId[];

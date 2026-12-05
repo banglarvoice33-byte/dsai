@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { canRetryWorkDeskTaskProviderOutcome, resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
+import { assertWorkDeskProviderAllowed, canRetryWorkDeskTaskProviderOutcome, resolveWorkDeskFailureDisposition, resolveWorkDeskLeaseExpiryDisposition } from "./workDeskTextTasks";
 
 const service = readFileSync(new URL("./workDeskTextTasks.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261121150000_dsai_workdesk_persist_edited_results.sql", import.meta.url), "utf8");
@@ -73,6 +73,18 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(panel).toContain("setProviderBillingConsent(false)");
     expect(panel).toContain("providerChargeStatus === \"unknown\"");
   });
+  it("rejects unapproved providers at task creation and retry boundaries", () => {
+    expect(() => assertWorkDeskProviderAllowed("openrouter")).not.toThrow();
+    expect(() => assertWorkDeskProviderAllowed("gemini")).not.toThrow();
+    for (const provider of ["openai", "anthropic", "groq"] as const) {
+      expect(() => assertWorkDeskProviderAllowed(provider)).toThrowError(
+        expect.objectContaining({ code: "PAID_PROVIDER_BLOCKED" }),
+      );
+    }
+    expect(service).toContain("assertWorkDeskProviderAllowed(input.provider)");
+    expect(service).toContain("assertWorkDeskProviderAllowed(existing?.requestedProvider)");
+  });
+
   it("requires natural Bengali, consistent technical terms and complete bounded answers", () => {
     expect(service).toContain("প্রমিত ও সহজ বাংলা");
     expect(service).toContain("বাংলা হরফে ইংরেজি উচ্চারণ");

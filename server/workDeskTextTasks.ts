@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { isOpenRouterFreeModelAllowed, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { getUserWorkDeskConnectorKey } from "./userConnectors";
+import { WORKDESK_APPROVED_BYOK_PROVIDER_IDS } from "../shared/aiHubCapabilities";
 import { buildWorkDeskConversationContext } from "@shared/workDeskConversationContext";
 
 const MAX_PROMPT_CHARS = 12_000;
@@ -16,6 +17,13 @@ type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
 type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic" | "groq";
+
+/** DSAI owner-approved Work Desk routes: platform OpenRouter Free and personal Gemini BYOK only. */
+export function assertWorkDeskProviderAllowed(provider: WorkDeskProvider | null | undefined): void {
+  if (provider && !(WORKDESK_APPROVED_BYOK_PROVIDER_IDS as readonly string[]).includes(provider)) {
+    throw Object.assign(new Error("এই provider DSAI Work Desk-এ বর্তমানে অনুমোদিত নয়।"), { code: "PAID_PROVIDER_BLOCKED" });
+  }
+}
 
 /** A replay is safe only when durable state proves no provider request was started. */
 export function canRetryWorkDeskTaskProviderOutcome(status: string | null | undefined): boolean {
@@ -168,6 +176,7 @@ async function syncTaskMessages(db: NonNullable<Awaited<ReturnType<typeof getDb>
 export async function createWorkDeskTextTask(input: {
   userId: number; prompt: string; language: Lang; idempotencyKey: string; provider?: WorkDeskProvider; providerConsent?: boolean; ageConfirmed?: boolean; requestedModel?: string; conversationId?: string;
 }) {
+  assertWorkDeskProviderAllowed(input.provider);
   const prompt = input.prompt.normalize("NFC").trim();
   const requestedModel = input.requestedModel?.trim() || null;
   if (prompt.length < 3 || prompt.length > MAX_PROMPT_CHARS) {
@@ -344,6 +353,7 @@ export async function retryWorkDeskTextTask(userId: number, taskId: string, prov
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   const existing = await getWorkDeskTextTask(userId, taskId);
+  assertWorkDeskProviderAllowed(existing?.requestedProvider);
   // Never replay a failed task after a provider request may have been submitted.
   // Only a durable "not_started" outcome is safe to retry without duplicate spend.
   if (existing?.status === "failed" && !canRetryWorkDeskTaskProviderOutcome(existing.providerOutcomeStatus)) {

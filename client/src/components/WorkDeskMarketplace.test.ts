@@ -7,6 +7,7 @@ const topBar = readFileSync(new URL("./WorkDeskTopBar.tsx", import.meta.url), "u
 const workdesk = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
 const aiHub = readFileSync(new URL("../pages/AIHub.tsx", import.meta.url), "utf8");
 const router = readFileSync(new URL("../../../server/routers.ts", import.meta.url), "utf8");
+const connectorServer = readFileSync(new URL("../../../server/userConnectors.ts", import.meta.url), "utf8");
 
 describe("WorkDesk information architecture and real actions", () => {
   it("keeps Work Desk navigation focused and uses progressive disclosure for separate catalogs", () => {
@@ -95,13 +96,24 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).not.toContain("Not connected");
     expect(component).not.toContain("Free-only policy");
   });
-  it("exposes verified personal BYOK connectors with provider-specific safeguards", () => {
-    expect(component).toContain("const canConnect = true");
+  it("exposes only approved BYOK connectors and preserves removal of legacy keys", () => {
+    // The component resolves the matching row once, then applies the policy
+    // returned by the authenticated connector inventory. Fail closed on errors.
+    expect(component).toContain("const connectorPolicy = saved");
+    expect(component).toContain("const canConnect = !userConnectors.isError && connectorPolicy?.workDeskEnabled === true");
+    expect(component).not.toContain("const canConnect = true");
     expect(component).toContain('id: "openai"');
     expect(component).toContain('id: "anthropic"');
     expect(component).toContain('id: "groq"');
-    expect(component).toContain("ageConfirmed: groqAgeConfirmed");
-    expect(component).toContain("আমার বয়স কমপক্ষে ১৮ বছর");
+    expect(component).toContain("সংরক্ষিত · ব্যবহার বন্ধ");
+    expect(component).toContain("বর্তমান DSAI নীতিতে এই provider Work Desk-এ সংযুক্ত বা ব্যবহার করা যাবে না।");
+    expect(component).not.toContain("ageConfirmed: groqAgeConfirmed");
+    expect(component).not.toContain("আমি নিশ্চিত করছি, আমার বয়স কমপক্ষে ১৮ বছর");
+    expect(connectorServer).toContain("WORKDESK_APPROVED_BYOK_PROVIDER_IDS");
+    expect(connectorServer).toContain("workDeskEnabled: false");
+    expect(connectorServer).toContain('id: "openai",');
+    expect(connectorServer).toContain('id: "anthropic",');
+    expect(connectorServer).toContain('id: "groq",');
     expect(component).toContain("যাচাই করে সংযোগ দিন");
     expect(component).toContain("সংযোগ পরীক্ষা");
     expect(component).toContain("সংযোগ বিচ্ছিন্ন");
