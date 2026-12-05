@@ -111,6 +111,31 @@ async function listAllPullRequests() {
   throw new Error("PR inventory exceeded 2,000 records; refusing to silently truncate");
 }
 
+async function fetchAllPages(path) {
+  const items = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const batch = await github(path + "?per_page=100&page=" + page);
+    items.push(...batch);
+    if (batch.length < 100) return items;
+  }
+  throw new Error("Discussion pagination exceeded 1,000 records for " + path);
+}
+
+async function getPrDiscussion(pr) {
+  const base = "/repos/" + repo;
+  const [comments, reviews] = await Promise.all([
+    fetchAllPages(base + "/issues/" + pr.number + "/comments"),
+    fetchAllPages(base + "/pulls/" + pr.number + "/reviews"),
+  ]);
+  const discussion = comments.map(item =>
+    "[comment] " + (item.user?.login || "unknown") + ": " + (item.body || "")
+  );
+  const reviewSummary = reviews.map(item =>
+    (item.user?.login || "unknown") + "=" + (item.state || "COMMENTED")
+  ).join("; ");
+  return { discussion: discussion.join("\\n"), reviewSummary };
+}
+
 async function comparePr(pr) {
   const ref = "refs/remotes/ledger/pr-" + pr.number;
   try {
@@ -136,7 +161,7 @@ async function comparePr(pr) {
   }
 }
 
-function formatPrRow(pr, comparison) {
+function formatPrRow(pr, comparison, discussion = { discussion: "", reviewSummary: "" }) {
   const merged = Boolean(pr.merged_at);
   return {
     number: pr.number, title: pr.title, state: pr.state, merged,
@@ -144,6 +169,7 @@ function formatPrRow(pr, comparison) {
     base: pr.base?.ref || "", head: pr.head?.ref || "", headSha: pr.head?.sha || "",
     url: pr.html_url, body: pr.body || "",
     changedFiles: pr.changed_files ?? "", additions: pr.additions ?? "", deletions: pr.deletions ?? "",
+    discussion: discussion.discussion, reviewSummary: discussion.reviewSummary,
     comparison: merged ? "already-merged" : comparison.result,
     uniquePatchCommits: comparison.plus, equivalentPatchCommits: comparison.minus,
     comparedCommits: comparison.comparedCommits, comparisonError: comparison.error,
@@ -173,13 +199,17 @@ const commits = commitLines.map(line => {
 const allPrs = await listAllPullRequests();
 const unmerged = allPrs.filter(pr => !pr.merged_at);
 const comparisons = [];
-for (const pr of unmerged) comparisons.push(await comparePr(pr));
+const discussions = [];
+for (const pr of unmerged) {
+  comparisons.push(await comparePr(pr));
+  discussions.push(await getPrDiscussion(pr));
+}
 const prRows = allPrs.map(pr => {
   if (pr.merged_at) return formatPrRow(pr, {
     result: "already-merged", plus: "", minus: "", comparedCommits: "", error: "",
   });
   const index = unmerged.findIndex(item => item.number === pr.number);
-  return formatPrRow(pr, comparisons[index]);
+  return formatPrRow(pr, comparisons[index], discussions[index]);
 });
 
 const commitHeader = ["sha","parent","subject","message","associated_pr","categories","files","additions","deletions"];
@@ -188,10 +218,10 @@ const commitCsv = [
   ...commits.map(c => [c.sha,c.parent,c.subject,c.message,c.pr,c.categories,c.files.join(" | "),c.additions,c.deletions].map(csvCell).join(",")),
 ].join("\n") + "\n";
 
-const prHeader = ["number","title","body","state","merged","mergedAt","closedAt","base","head","headSha","url","changedFiles","additions","deletions","comparison","uniquePatchCommits","equivalentPatchCommits","comparedCommits","comparisonError"];
+const prHeader = ["number","title","body","state","merged","mergedAt","closedAt","base","head","headSha","url","changedFiles","additions","deletions","reviewSummary","discussion","comparison","uniquePatchCommits","equivalentPatchCommits","comparedCommits","comparisonError"];
 const prCsv = [
   prHeader.map(csvCell).join(","),
-  ...prRows.map(p => [p.number,p.title,p.body,p.state,p.merged,p.mergedAt,p.closedAt,p.base,p.head,p.headSha,p.url,p.changedFiles,p.additions,p.deletions,p.comparison,p.uniquePatchCommits,p.equivalentPatchCommits,p.comparedCommits,p.comparisonError].map(csvCell).join(",")),
+  ...prRows.map(p => [p.number,p.title,p.body,p.state,p.merged,p.mergedAt,p.closedAt,p.base,p.head,p.headSha,p.url,p.changedFiles,p.additions,p.deletions,p.reviewSummary,p.discussion,p.comparison,p.uniquePatchCommits,p.equivalentPatchCommits,p.comparedCommits,p.comparisonError].map(csvCell).join(",")),
 ].join("\n") + "\n";
 
 const unique = prRows.filter(p => p.comparison === "unique-patch-present");
@@ -214,7 +244,9 @@ const md = [
   "| PR | State | Patch comparison | Unique / equivalent commits | Title |",
   "|---:|---|---|---:|---|",
   ...prRows.filter(p => !p.merged).map(p => "| [#" + p.number + "](" + p.url + ") | " + p.state + " | " + p.comparison + " | " + p.uniquePatchCommits + "/" + p.equivalentPatchCommits + " | " + p.title.replaceAll("|","\\|") + " |"),
-  "", "## Review queues", "",
+  "", "## Owner and reviewer discussion signals", "",
+  ...prRows.filter(p => !p.merged && (p.discussion || p.reviewSummary)).map(p => "- #" + p.number + ": " + (p.reviewSummary || "No submitted review") + (p.discussion ? " — " + p.discussion.replaceAll("\\n", " ").slice(0, 240) : "")),
+  "",  "", "## Review queues", "",
   "- Unique patch present: " + unique.length + ". Inspect PR diff and owner intent; do not merge automatically.",
   "- Patch-equivalent or head ancestor: " + equivalent.length + ". Check partial cherry-picks and follow-up changes before closing as superseded.",
   "- Inconclusive: " + inconclusive.length + ". Resolve fetch/compare failures manually.", "",
