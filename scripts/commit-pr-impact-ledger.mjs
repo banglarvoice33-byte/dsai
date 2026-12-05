@@ -142,7 +142,9 @@ function formatPrRow(pr, comparison) {
     number: pr.number, title: pr.title, state: pr.state, merged,
     mergedAt: pr.merged_at || "", closedAt: pr.closed_at || "",
     base: pr.base?.ref || "", head: pr.head?.ref || "", headSha: pr.head?.sha || "",
-    url: pr.html_url, comparison: merged ? "already-merged" : comparison.result,
+    url: pr.html_url, body: pr.body || "",
+    changedFiles: pr.changed_files ?? "", additions: pr.additions ?? "", deletions: pr.deletions ?? "",
+    comparison: merged ? "already-merged" : comparison.result,
     uniquePatchCommits: comparison.plus, equivalentPatchCommits: comparison.minus,
     comparedCommits: comparison.comparedCommits, comparisonError: comparison.error,
   };
@@ -157,11 +159,12 @@ const commitLines = git(["log", "--first-parent", "-" + commitLimit, "--format=%
 const commits = commitLines.map(line => {
   const [sha, parent, ...subjectParts] = line.split("\t");
   const subject = subjectParts.join("\t");
+  const message = git(["show", "-s", "--format=%B", sha]);
   const files = getCommitFiles(sha);
   const stats = getCommitStats(sha);
   const prMatch = subject.match(/#(\d+)\b/);
   return {
-    sha, shortSha: sha.slice(0, 12), parent, subject,
+    sha, shortSha: sha.slice(0, 12), parent, subject, message,
     pr: prMatch?.[1] || "", categories: classify(files, subject), files,
     additions: stats.additions, deletions: stats.deletions,
   };
@@ -179,16 +182,16 @@ const prRows = allPrs.map(pr => {
   return formatPrRow(pr, comparisons[index]);
 });
 
-const commitHeader = ["sha","parent","subject","associated_pr","categories","files","additions","deletions"];
+const commitHeader = ["sha","parent","subject","message","associated_pr","categories","files","additions","deletions"];
 const commitCsv = [
   commitHeader.map(csvCell).join(","),
-  ...commits.map(c => [c.sha,c.parent,c.subject,c.pr,c.categories,c.files.join(" | "),c.additions,c.deletions].map(csvCell).join(",")),
+  ...commits.map(c => [c.sha,c.parent,c.subject,c.message,c.pr,c.categories,c.files.join(" | "),c.additions,c.deletions].map(csvCell).join(",")),
 ].join("\n") + "\n";
 
-const prHeader = ["number","title","state","merged","mergedAt","closedAt","base","head","headSha","url","comparison","uniquePatchCommits","equivalentPatchCommits","comparedCommits","comparisonError"];
+const prHeader = ["number","title","body","state","merged","mergedAt","closedAt","base","head","headSha","url","changedFiles","additions","deletions","comparison","uniquePatchCommits","equivalentPatchCommits","comparedCommits","comparisonError"];
 const prCsv = [
   prHeader.map(csvCell).join(","),
-  ...prRows.map(p => [p.number,p.title,p.state,p.merged,p.mergedAt,p.closedAt,p.base,p.head,p.headSha,p.url,p.comparison,p.uniquePatchCommits,p.equivalentPatchCommits,p.comparedCommits,p.comparisonError].map(csvCell).join(",")),
+  ...prRows.map(p => [p.number,p.title,p.body,p.state,p.merged,p.mergedAt,p.closedAt,p.base,p.head,p.headSha,p.url,p.changedFiles,p.additions,p.deletions,p.comparison,p.uniquePatchCommits,p.equivalentPatchCommits,p.comparedCommits,p.comparisonError].map(csvCell).join(",")),
 ].join("\n") + "\n";
 
 const unique = prRows.filter(p => p.comparison === "unique-patch-present");
