@@ -4,10 +4,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 export type TopBarItem = { id: string; label: string; href: string; icon: LucideIcon };
 
-type WorkDeskTopBarProps = { items: TopBarItem[]; onNewTask: () => void; label?: string };
+type WorkDeskTopBarProps = { items: TopBarItem[]; onNewTask: () => void; onOpenHistory?: () => void; label?: string };
 
 /** Desktop top bar. Phones keep the Work Desk panel's own mobile header, so there is never a second menu bar. */
-export default function WorkDeskTopBar({ items, onNewTask, label }: WorkDeskTopBarProps) {
+export default function WorkDeskTopBar({ items, onNewTask, onOpenHistory, label }: WorkDeskTopBarProps) {
   return (
     <header aria-label={label} className="sticky top-0 z-40 hidden h-14 items-center justify-between border-b border-[#e2e8e2] bg-white/95 px-3 backdrop-blur md:flex">
       <DropdownMenu>
@@ -25,6 +25,8 @@ export default function WorkDeskTopBar({ items, onNewTask, label }: WorkDeskTopB
                 {item.label}
               </>
             );
+            const action = item.id === "new-task" ? onNewTask : item.id === "history" ? onOpenHistory : undefined;
+            if (action) return <DropdownMenuItem key={item.id} onSelect={action} className="min-h-11 gap-3">{content}</DropdownMenuItem>;
             return (
               <DropdownMenuItem key={item.id} asChild className="min-h-11 gap-3">
                 {item.href.startsWith("#") ? <a href={item.href}>{content}</a> : <Link href={item.href}>{content}</Link>}
