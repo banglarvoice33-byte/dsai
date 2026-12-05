@@ -148,8 +148,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [showArchivedConversations, setShowArchivedConversations] = useState(false);
   const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
   const [conversationTitleDraft, setConversationTitleDraft] = useState("");
-  // Follow the newest server task until the user explicitly selects history.
-  const [followLatestTask, setFollowLatestTask] = useState(false);
   const [editedResult, setEditedResult] = useState("");
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
@@ -293,7 +291,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   });
   const retry = trpc.workDesk.retryTextTask.useMutation({
     onSuccess: async result => {
-      setFollowLatestTask(true);
       setSelectedTaskId(result.id);
       setShowCurrentResult(true);
       if (result.status === "queued") start.mutate({ taskId: result.id });
@@ -389,11 +386,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   useEffect(() => {
-    if (followLatestTask && allTasks.length > 0 && selectedTaskId !== allTasks[0].id) {
-      // The first cached response may be stale; keep following the newest row after refetch.
-      setSelectedTaskId(allTasks[0].id);
-      return;
-    }
     if (!activeTask) return;
 
     if (draftTaskId !== activeTask.id) {
@@ -426,7 +418,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     draftTaskId,
     selectedTaskId,
     allTasks,
-    followLatestTask,
     isEditingResult,
     editedResult,
   ]);
@@ -1114,8 +1105,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               ) : (
                 <button type="button" onClick={() => {
                   setConversationId(item.conversation.id);
-                  setFollowLatestTask(false);
-                  const latest = allTasks.find(task => task.conversationId === item.conversation.id);
+                              const latest = allTasks.find(task => task.conversationId === item.conversation.id);
                   setSelectedTaskId(latest?.id ?? null);
                   setShowCurrentResult(false);
                 }} className="w-full text-left">
