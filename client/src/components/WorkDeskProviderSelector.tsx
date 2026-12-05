@@ -17,20 +17,18 @@ export const PAID_PROVIDERS: ReadonlyArray<WorkDeskProvider> = [
   "deepseek",
 ];
 
-const PROVIDER_LABELS: Record<WorkDeskProvider, string> = {
-  openrouter: "OpenRouter",
-  gemini: "Google Gemini",
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-  groq: "Groq",
-  xai: "xAI",
-  cloudflare: "Cloudflare Workers AI",
-  deepseek: "DeepSeek",
+
+
+export type WorkDeskProviderOption = {
+  value: "auto" | WorkDeskProvider;
+  label: string;
+  disabled?: boolean;
 };
 
 export interface WorkDeskProviderSelectorProps {
-  value: WorkDeskProvider;
-  onChange: (provider: WorkDeskProvider) => void;
+  value: "auto" | WorkDeskProvider;
+  options: WorkDeskProviderOption[];
+  onChange: (provider: "auto" | WorkDeskProvider) => void;
   disabled?: boolean;
 }
 
@@ -39,6 +37,7 @@ export interface WorkDeskProviderSelectorProps {
  */
 export function WorkDeskProviderSelector({
   value,
+  options,
   onChange,
   disabled = false,
 }: WorkDeskProviderSelectorProps) {
@@ -53,9 +52,9 @@ export function WorkDeskProviderSelector({
         }}
         className="rounded-md border bg-background px-2.5 py-1.5 text-sm focus:outline-none"
       >
-        {(Object.keys(PROVIDER_LABELS) as WorkDeskProvider[]).map((key) => (
-          <option key={key} value={key}>
-            {PROVIDER_LABELS[key]}
+        {options.map(option => (
+          <option key={option.value} value={option.value} disabled={option.disabled}>
+            {option.label}
           </option>
         ))}
       </select>
