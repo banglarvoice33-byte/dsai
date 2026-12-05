@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: dsai-impact-ledger-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   ledger:
@@ -34,6 +34,9 @@ jobs:
 
       - name: Validate ledger script syntax
         run: node --check scripts/commit-pr-impact-ledger.mjs
+
+      - name: Test ledger sanitization and CSV safety
+        run: node --test scripts/ledger-safety.test.mjs
 
       - name: Generate read-only commit and PR ledger
         env:
