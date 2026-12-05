@@ -71,6 +71,16 @@ async function copyText(value: string) {
   catch { toast.error("কপি করা যায়নি। ব্রাউজারের clipboard অনুমতি পরীক্ষা করুন।"); }
 }
 
+function formatProviderLabel(value: string | null | undefined) {
+  if (!value) return "AI সেবা";
+  const labels: Record<string, string> = {
+    openrouter: "OpenRouter", gemini: "Google Gemini", openai: "OpenAI",
+    anthropic: "Anthropic Claude", groq: "Groq", xai: "xAI",
+    cloudflare: "Cloudflare Workers AI", deepseek: "DeepSeek",
+  };
+  return labels[value.toLowerCase()] ?? value;
+}
+
 function formatProviderCost(value: unknown) {
   if (value === null || value === undefined) return null;
   const raw = String(value).trim();
@@ -339,9 +349,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     if (paid && !window.confirm(`এই retry-তে আপনার ${providerName} API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে।${groqAgeNote} আপনি কি নতুন paid request-এ সম্মতি দিচ্ছেন?`)) return;
     retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}), ...(task?.requestedProvider === "groq" ? { ageConfirmed: true } : {}) });
   };
-  const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
-  const completedCount = allTasks.filter(task => task.status === "completed").length;
-  const failedCount = allTasks.filter(task => task.status === "failed").length;
   const latestTaskTitleByConversation = useMemo(() => {
     const map = new Map<string, string>();
     for (const task of allTasks) {
@@ -809,7 +816,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 {message.role === "assistant" && message.status !== "completed" && (message.provider || message.model) && !message.provider && !message.model && null}
                 {message.role === "assistant" && message.status === "completed" && (message.provider || message.model) && (
                   <p className="mt-3 border-t border-[#e5ebe5] pt-2 text-[10px] text-[#839087]">
-                    {[message.provider, message.model].filter(Boolean).join(" · ")}
+                    {[message.provider ? formatProviderLabel(message.provider) : null, message.model].filter(Boolean).join(" · ")}
                   </p>
                 )}
                 {message.role === "assistant" && (
@@ -855,13 +862,17 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-base font-semibold text-[#20372c] sm:text-lg">DSAI উত্তর</p>
-                  
+                  <p className="mt-1 break-all text-xs text-[#718078]">
+                    {activeTask.provider || activeTask.model
+                      ? `উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}${activeTask.model ? ` · ${activeTask.model}` : ""}`
+                      : "AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি"}
+                  </p>
                 </div>
                 <details className="group rounded-xl border border-[#e5ebe5] bg-[#f8faf8] px-3 py-2 text-xs text-[#637268]">
                   <summary className="cursor-pointer font-medium">সেবার বিবরণ</summary>
                   <div className="mt-2 space-y-1 border-t border-[#e5ebe5] pt-2">
                     <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Google Gemini API" : activeTask.requestedProvider === "openai" ? "আপনার OpenAI API" : activeTask.requestedProvider === "anthropic" ? "আপনার Anthropic API" : activeTask.requestedProvider === "groq" ? "আপনার Groq API" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
-                    {activeTask.provider && <p>AI সেবা: {activeTask.provider}</p>}
+                    {activeTask.provider && <p>AI সেবা: {formatProviderLabel(activeTask.provider)}</p>}
                     {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
                     {activeTask.requestedProvider && (
                       <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
