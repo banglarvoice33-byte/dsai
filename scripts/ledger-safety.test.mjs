@@ -12,7 +12,7 @@ test("redacts common provider and source-control credentials", () => {
     "xoxb-" + "F".repeat(30),
     "Bearer " + "G".repeat(40),
     ["postgres://", "audit", ":", "secret", "@db.example.test:5432/app"].join(""),
-    ["AKIA", "1234567890ABCDEF"].join(""),
+    ["AK", "IA", "1234567890ABCDEF"].join(""),
   ];
   for (const secret of samples) {
     assert.equal(redactSensitiveText("leak=" + secret).includes(secret), false);
