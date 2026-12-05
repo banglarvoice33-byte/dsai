@@ -1,0 +1,47 @@
+name: DSAI Commit and PR Impact Ledger
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *" # 08:30 Asia/Dhaka
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: dsai-impact-ledger-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ledger:
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Generate read-only commit and PR ledger
+        env:
+          GITHUB_REPOSITORY: \${{ github.repository }}
+          GITHUB_TOKEN: \${{ github.token }}
+          COMMIT_LIMIT: "41"
+          LEDGER_OUTPUT: artifacts/commit-pr-impact
+        run: node scripts/commit-pr-impact-ledger.mjs
+
+      - name: Upload evidence artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsai-commit-pr-impact-\${{ github.run_number }}
+          path: artifacts/commit-pr-impact/
+          if-no-files-found: error
+          retention-days: 30
