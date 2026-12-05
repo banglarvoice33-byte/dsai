@@ -62,7 +62,8 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(service).toContain('"gemini", "openai", "anthropic", "groq"');
     expect(service).toContain("requested_provider IN ('gemini', 'openai', 'anthropic', 'groq')");
     expect(service).toContain('if (requestedModel && input.provider && input.provider !== "openrouter")');
-    expect(panel).toContain('selectedProvider === "auto" || selectedProvider === "openrouter"');
+    expect(panel).toContain('selectedProvider === "openrouter" && canSelectFreeModel');
+    expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
     expect(service).toContain('existing?.requestedProvider && existing.requestedProvider !== "openrouter"');
 
     expect(service).toContain("provider_charge_status");
