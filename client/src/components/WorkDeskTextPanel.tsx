@@ -574,11 +574,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <Menu size={21} />
           </summary>
           <nav className="absolute left-0 top-12 z-50 min-w-56 rounded-2xl border border-[#e8e8e8] bg-white p-2 shadow-xl" aria-label="কর্মক্ষেত্রের নেভিগেশন">
-            <button type="button" onClick={startNewChat} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#24372c] hover:bg-[#f5f7f5]"><MessageSquare size={17} /> নতুন চ্যাট</button>
             <a href="/ai-hub" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Lightbulb size={17} /> AI Hub</a>
-            <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Paperclip size={17} /> ফাইল যোগ</button>
           <button type="button" onClick={() => onHistoryOpenChange?.(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> ইতিহাস</button>
-          {onOpenTools && <button type="button" onClick={onOpenTools} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> টুল</button>}
             <a href="/documents" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><FileText size={17} /> নথি</a>
           <a href="/plans" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Sparkles size={17} /> প্ল্যান</a>
           </nav>
@@ -970,7 +967,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               actions={[
                 { id: "files", label: "ফাইল / ছবি যোগ করুন", description: "নথি বা ছবি থেকে লেখা বের করে সংযুক্ত করুন", icon: Paperclip, onSelect: () => setShowFiles(true) },
                 ...(onOpenTools ? [{ id: "tools", label: "সরকারি সেবা ও টুল", description: "সেবা, দক্ষতা ও সংযোগ", icon: LayoutGrid, onSelect: onOpenTools }] : []),
-                { id: "new-chat", label: "নতুন চ্যাট", icon: SquarePen, onSelect: startNewChat },
               ]}
               models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel
                 ? [{ id: "", label: "স্বয়ংক্রিয় Free routing" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
