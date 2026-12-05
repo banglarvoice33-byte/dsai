@@ -13,6 +13,32 @@ const MAX_BATCH_SIZE = 3;
 export const FREE_ROUTE_DAILY_QUESTION_LIMIT = 20;
 /** Output ceiling (tokens) for the DSAI-funded free route. Personal connectors keep their own, larger budget. */
 export const FREE_ROUTE_MAX_OUTPUT_TOKENS = 500;
+const SAFE_PROVIDER_FAILURE_PROVIDERS = new Set(["openrouter", "gemini", "openai", "anthropic", "groq", "cloudflare", "xai", "deepseek"]);
+const SAFE_PROVIDER_FAILURE_REASONS = new Set(["not_configured", "model_not_allowed", "rate_limited", "auth_rejected", "timeout", "model_unavailable", "upstream_unavailable", "empty_response", "providers_disabled", "timeout_budget_exhausted", "provider_error"]);
+const SAFE_PROVIDER_FAILURE_CODES = new Set(["PROVIDER_NOT_CONFIGURED", "MODEL_NOT_ALLOWED", "PROVIDER_REQUEST_FAILED", "PROVIDER_TIMEOUT", "PROVIDER_EMPTY_RESPONSE", "AI_PROVIDERS_DISABLED", "AI_FALLBACK_BUDGET_EXHAUSTED", "UNKNOWN_PROVIDER_ERROR"]);
+
+function getSafeProviderFailureReasons(error: unknown): Array<{
+  provider: string;
+  reason: string;
+  code: string;
+  providerStatus: number | null;
+  requestStarted: boolean;
+}> {
+  const raw = (error as { providerFailureReasons?: unknown })?.providerFailureReasons;
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 6).map(reason => {
+    const item = reason && typeof reason === "object" ? reason as Record<string, unknown> : {};
+    const status = Number(item.providerStatus);
+    return {
+      provider: typeof item.provider === "string" && SAFE_PROVIDER_FAILURE_PROVIDERS.has(item.provider) ? item.provider : "unknown",
+      reason: typeof item.reason === "string" && SAFE_PROVIDER_FAILURE_REASONS.has(item.reason) ? item.reason : "provider_error",
+      code: typeof item.code === "string" && SAFE_PROVIDER_FAILURE_CODES.has(item.code) ? item.code : "UNKNOWN_PROVIDER_ERROR",
+      providerStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+      requestStarted: item.requestStarted === true,
+    };
+  });
+}
+
 type Lang = "bn" | "en" | "auto";
 
 type WorkDeskChargeStatus = "unknown" | "submitted" | "not_submitted" | "not_applicable";
@@ -816,22 +842,7 @@ export async function runWorkDeskTextTaskBatch(batchSize = 1, ownerUserId?: numb
           attemptCount: Number(row.attempt_count),
           detail: {
             errorCode: code,
-            providerFailureReasons: Array.isArray((error as { providerFailureReasons?: unknown })?.providerFailureReasons)
-              ? ((error as { providerFailureReasons: Array<unknown> }).providerFailureReasons).slice(0, 6).map(reason => {
-                  const item = reason && typeof reason === "object" ? reason as Record<string, unknown> : {};
-                  const allowedProviders = new Set(["openrouter", "gemini", "openai", "anthropic", "groq", "cloudflare", "xai", "deepseek"]);
-                  const allowedReasons = new Set(["not_configured", "model_not_allowed", "rate_limited", "auth_rejected", "timeout", "model_unavailable", "upstream_unavailable", "empty_response", "providers_disabled", "timeout_budget_exhausted", "provider_error"]);
-                  const allowedCodes = new Set(["PROVIDER_NOT_CONFIGURED", "MODEL_NOT_ALLOWED", "PROVIDER_REQUEST_FAILED", "PROVIDER_TIMEOUT", "PROVIDER_EMPTY_RESPONSE", "AI_PROVIDERS_DISABLED", "AI_FALLBACK_BUDGET_EXHAUSTED", "UNKNOWN_PROVIDER_ERROR"]);
-                  const status = Number(item.providerStatus);
-                  return {
-                    provider: typeof item.provider === "string" && allowedProviders.has(item.provider) ? item.provider : "unknown",
-                    reason: typeof item.reason === "string" && allowedReasons.has(item.reason) ? item.reason : "provider_error",
-                    code: typeof item.code === "string" && allowedCodes.has(item.code) ? item.code : "UNKNOWN_PROVIDER_ERROR",
-                    providerStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
-                    requestStarted: item.requestStarted === true,
-                  };
-                })
-              : [],
+            providerFailureReasons: getSafeProviderFailureReasons(error),
             retryInSeconds: retry ? delaySeconds : null,
           },
         });
