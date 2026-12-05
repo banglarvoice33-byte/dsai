@@ -18,7 +18,7 @@ describe("Work Desk text-only durable queue", () => {
     expect(createBody).toContain("row.prompt !== prompt || row.language !== input.language");
   });
 
-  it("does not hold create or manual-retry responses open during provider execution", () => {
+  it("does not hold create, start, or manual-retry responses open during provider execution", () => {
     const createStart = service.indexOf("export async function createWorkDeskTextTask");
     const createEnd = service.indexOf("export async function startWorkDeskTextTask");
     const createBody = service.slice(createStart, createEnd);
