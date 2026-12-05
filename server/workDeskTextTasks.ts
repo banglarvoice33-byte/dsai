@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { isOpenRouterFreeModelAllowed, runAIProvider, runAIProviderWithFallback } from "./aiProviders";
 import { getUserWorkDeskConnectorKey } from "./userConnectors";
+import { WORKDESK_APPROVED_BYOK_PROVIDER_IDS } from "../shared/aiHubCapabilities";
 import { buildWorkDeskConversationContext } from "@shared/workDeskConversationContext";
 
 const MAX_PROMPT_CHARS = 12_000;
@@ -19,7 +20,7 @@ type WorkDeskProvider = "openrouter" | "gemini" | "openai" | "anthropic" | "groq
 
 /** DSAI owner-approved Work Desk routes: platform OpenRouter Free and personal Gemini BYOK only. */
 export function assertWorkDeskProviderAllowed(provider: WorkDeskProvider | null | undefined): void {
-  if (provider && provider !== "openrouter" && provider !== "gemini") {
+  if (provider && !(WORKDESK_APPROVED_BYOK_PROVIDER_IDS as readonly string[]).includes(provider)) {
     throw Object.assign(new Error("এই provider DSAI Work Desk-এ বর্তমানে অনুমোদিত নয়।"), { code: "PAID_PROVIDER_BLOCKED" });
   }
 }
