@@ -62,7 +62,8 @@ describe("Work Desk text-only durable queue", () => {
   it("records safe provider failure classes and preserves request-start evidence", () => {
     expect(service).toContain("providerRequestStarted");
     expect(service).toContain("providerFailureReasons");
-    expect(service).toContain("allowedReasons");
+    expect(service).toContain("SAFE_PROVIDER_FAILURE_REASONS");
+    expect(service).toContain("getSafeProviderFailureReasons(error)");
     expect(service).not.toContain("error.message, retryInSeconds");
   });
 
