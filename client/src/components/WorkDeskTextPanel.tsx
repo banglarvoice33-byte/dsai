@@ -950,6 +950,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   />
                   {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">Free model তালিকা লোড হচ্ছে…</p>}
                   {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && !modelCatalog.isError && <p className="text-xs text-amber-800" role="status">DSAI Free route এখন অনুপলব্ধ। নিজের OpenRouter Free সংযোগ থাকলে সেটি নির্বাচন করুন; অন্যথায় পরে আবার চেষ্টা করুন।</p>}
+                  {selectedProvider !== "auto" && selectedProvider !== "openrouter" && <p className="text-xs text-[#718078]">এই provider-এর model configured allowlist থেকে স্বয়ংক্রিয়ভাবে নেওয়া হবে; উত্তরের সঙ্গে প্রকৃত model দেখানো হবে।</p>}
                   {selectedProvider !== "auto" && selectedProvider !== "openrouter" && (
                     <ProviderConsentGate
                       provider={selectedProvider}
