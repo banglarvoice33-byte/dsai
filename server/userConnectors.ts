@@ -325,7 +325,7 @@ export function isConnectorAllowedForWorkDesk(provider: UserConnectorProvider): 
 
 export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvider): void {
   if (!isConnectorAllowedByFreeOnlyPolicy(provider)) {
-    throw Object.assign(new Error("এই API connector DSAI Work Desk-এ বর্তমানে অনুমোদিত নয়।"), { code: "PAID_PROVIDER_BLOCKED" });
+    throw Object.assign(new Error("এই API connector DSAI-এর Free-only নীতিতে অনুমোদিত নয়।"), { code: "PAID_PROVIDER_BLOCKED" });
   }
 }
 
