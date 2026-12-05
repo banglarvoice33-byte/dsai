@@ -45,9 +45,9 @@ describe("user connector security", () => {
     const openai = USER_CONNECTOR_CATALOG.find(item => item.id === "openai");
     expect(openrouter?.workDeskEnabled).toBe(true);
     expect(openai?.freeTier).toBe("paid");
-    expect(openai?.workDeskEnabled).toBe(true);
-    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "anthropic")?.workDeskEnabled).toBe(true);
-    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "groq")?.workDeskEnabled).toBe(true);
+    expect(openai?.workDeskEnabled).toBe(false);
+    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "anthropic")?.workDeskEnabled).toBe(false);
+    expect(USER_CONNECTOR_CATALOG.find(item => item.id === "groq")?.workDeskEnabled).toBe(false);
   });
 
 
@@ -83,9 +83,9 @@ describe("user connector security", () => {
     expect(isConnectorAllowedByFreeOnlyPolicy("gemini")).toBe(false);
     expect(isConnectorAllowedForWorkDesk("gemini")).toBe(true);
     expect(isConnectorAllowedForWorkDesk("openrouter")).toBe(true);
-    expect(isConnectorAllowedForWorkDesk("openai")).toBe(true);
-    expect(isConnectorAllowedForWorkDesk("anthropic")).toBe(true);
-    expect(isConnectorAllowedForWorkDesk("groq")).toBe(true);
+    expect(isConnectorAllowedForWorkDesk("openai")).toBe(false);
+    expect(isConnectorAllowedForWorkDesk("anthropic")).toBe(false);
+    expect(isConnectorAllowedForWorkDesk("groq")).toBe(false);
     expect(USER_CONNECTOR_CATALOG.find(item => item.id === "gemini")?.workDeskEnabled).toBe(true);
   });
   it("verifies Anthropic credentials with the Messages API key headers on a metadata-only endpoint", async () => {
@@ -113,11 +113,11 @@ describe("user connector security", () => {
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
   });
 
-  it("requires an 18+ attestation before Groq credential verification or API access", async () => {
-    await expect(connectUserConnector(42, { provider: "groq", apiKey: "test-fixture-groq-api-key-not-real" }))
-      .rejects.toMatchObject({ code: "AGE_CONFIRMATION_REQUIRED" });
-    await expect(testUserConnector(42, "groq"))
-      .rejects.toMatchObject({ code: "AGE_CONFIRMATION_REQUIRED" });
+  it("blocks unapproved Groq connector access before credential verification, even with an age attestation", async () => {
+    await expect(connectUserConnector(42, { provider: "groq", apiKey: "test-fixture-groq-api-key-not-real", ageConfirmed: true }))
+      .rejects.toMatchObject({ code: "PAID_PROVIDER_BLOCKED" });
+    await expect(testUserConnector(42, "groq", true))
+      .rejects.toMatchObject({ code: "PAID_PROVIDER_BLOCKED" });
   });
 
   it("validates key format before contacting provider", async () => {
