@@ -24,7 +24,7 @@ describe("public AI Hub catalog", () => {
     expect(aiHubPage).toContain("সরাসরি ব্যবহার");
     expect(aiHubPage).toContain('aria-label="১৪০টি সেবার শ্রেণিবিন্যাস"');
     expect(aiHubPage).toContain("এটি সেবা-ডিরেক্টরি; তালিকায় থাকা সব সেবা DSAI-তে সংযুক্ত নয়।");
-    expect(aiHubPage).toContain("ChatGPT অ্যাপের সাবস্ক্রিপশন OpenAI API credit নয়; API-এর বিলিং আলাদা।");
+    expect(aiHubPage).toContain("ChatGPT অ্যাপের সাবস্ক্রিপশন ও OpenAI API আলাদা; যোগ্য Pro/Business plan থেকে API credit আলাদাভাবে claim করা যায়।");
     expect(aiHubPage).toContain("directoryStatusCounts[\"direct-use\"]");
     expect(aiHubPage).toContain("DSAI integration দাবি করা হচ্ছে না");
     expect(aiHubPage).toContain('const featuredProviderOrder = ["chatgpt", "openai-platform"] as const;');
