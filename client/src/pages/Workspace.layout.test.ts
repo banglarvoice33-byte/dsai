@@ -20,10 +20,11 @@ describe("Authenticated Work Desk dashboard shell", () => {
     expect(workspace).not.toContain("<aside");
   });
 
-  it("links the workspace to real composer, task-history and tools anchors", () => {
-    expect(workspace).toContain('href: "#workdesk-title"');
-    expect(workspace).toContain('href: "#workdesk-history"');
-    expect(workspace).toContain('id="workdesk-tools"');
+  it("opens History through explicit state and preserves the documents entry point", () => {
+    expect(workspace).toContain('onOpenHistory={() => { setView("chat"); setHistoryOpen(true); }}');
+    expect(workspace).toContain("historyOpen={historyOpen}");
+    expect(workspace).toContain("onHistoryOpenChange={setHistoryOpen}");
+    expect(workspace).toContain("onOpenTools={() => setView(\"tools\")}");
     expect(workspace).toContain('initialShowFiles={window.location.pathname === "/documents"');
   });
 
