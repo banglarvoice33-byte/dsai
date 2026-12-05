@@ -10,6 +10,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { csvCell, redactSensitiveText } from "./ledger-safety.mjs";
 
 const repo = process.env.GITHUB_REPOSITORY;
 const token = process.env.GITHUB_TOKEN;
@@ -51,11 +52,6 @@ async function github(path, attempt = 0) {
     throw new Error("GitHub API " + response.status + " for " + path + ": " + body);
   }
   return response.json();
-}
-
-function csvCell(value) {
-  const text = String(value ?? "");
-  return '"' + text.replaceAll('"', '""') + '"';
 }
 
 function classify(paths, subject = "") {
@@ -129,8 +125,8 @@ async function getPrDiscussion(pr) {
     fetchAllPages(base + "/pulls/" + pr.number + "/comments"),
   ]);
   const discussion = [
-    ...comments.map(item => "[comment] " + (item.user?.login || "unknown") + ": " + (item.body || "")),
-    ...inlineComments.map(item => "[inline " + (item.path || "file") + "] " + (item.user?.login || "unknown") + ": " + (item.body || "")),
+    ...comments.map(item => "[comment] " + (item.user?.login || "unknown") + ": " + redactSensitiveText(item.body || "")),
+    ...inlineComments.map(item => "[inline " + (item.path || "file") + "] " + (item.user?.login || "unknown") + ": " + redactSensitiveText(item.body || "")),
   ];
   const reviewSummary = reviews.map(item =>
     (item.user?.login || "unknown") + "=" + (item.state || "COMMENTED")
@@ -166,10 +162,10 @@ async function comparePr(pr) {
 function formatPrRow(pr, comparison, discussion = { discussion: "", reviewSummary: "" }) {
   const merged = Boolean(pr.merged_at);
   return {
-    number: pr.number, title: pr.title, state: pr.state, merged,
+    number: pr.number, title: redactSensitiveText(pr.title), state: pr.state, merged,
     mergedAt: pr.merged_at || "", closedAt: pr.closed_at || "",
     base: pr.base?.ref || "", head: pr.head?.ref || "", headSha: pr.head?.sha || "",
-    url: pr.html_url, body: pr.body || "",
+    url: pr.html_url, body: redactSensitiveText(pr.body || ""),
     changedFiles: pr.changed_files ?? "", additions: pr.additions ?? "", deletions: pr.deletions ?? "",
     discussion: discussion.discussion, reviewSummary: discussion.reviewSummary,
     comparison: merged ? "already-merged" : comparison.result,
@@ -186,8 +182,8 @@ const commitLines = git(["log", "--first-parent", "-" + commitLimit, "--format=%
 
 const commits = commitLines.map(line => {
   const [sha, parent, ...subjectParts] = line.split("\t");
-  const subject = subjectParts.join("\t");
-  const message = git(["show", "-s", "--format=%B", sha]);
+  const subject = redactSensitiveText(subjectParts.join("\t"));
+  const message = redactSensitiveText(git(["show", "-s", "--format=%B", sha]));
   const files = getCommitFiles(sha);
   const stats = getCommitStats(sha);
   const prMatch = subject.match(/#(\d+)\b/);
