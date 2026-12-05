@@ -69,7 +69,7 @@ export function ProviderConsentGate({
             onChange={(e) => onAgeChange(e.target.checked)}
             className="mt-0.5"
           />
-          <span>আমি নিশ্চিত করছি যে আমার বয়স কমপক্ষে ১৮ বছর।</span>
+          <span>আমি প্রযোজ্য বয়স ও ব্যবহারের শর্তাবলি নিশ্চিত করছি।</span>
         </label>
       )}
     </div>
