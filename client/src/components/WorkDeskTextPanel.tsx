@@ -199,9 +199,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
-  const personalOpenAIReady = Boolean(connectorList.data?.some(item => item.id === "openai" && item.connected && item.workDeskEnabled));
-  const personalAnthropicReady = Boolean(connectorList.data?.some(item => item.id === "anthropic" && item.connected && item.workDeskEnabled));
-  const personalGroqReady = Boolean(connectorList.data?.some(item => item.id === "groq" && item.connected && item.workDeskEnabled));
   const hasPersonalConnector = Boolean(connectorList.data?.some(item => item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
     enabled: true,
@@ -220,7 +217,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     }
   }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
   const canUseFreeRoute = modelCatalog.data?.platformAvailable === true;
-  useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini") || (!personalOpenAIReady && selectedProvider === "openai") || (!personalAnthropicReady && selectedProvider === "anthropic") || (!personalGroqReady && selectedProvider === "groq")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, personalOpenAIReady, personalAnthropicReady, personalGroqReady, selectedProvider]);
+  useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
     enabled: Boolean(selectedTaskId) || historyOpen,
@@ -512,8 +509,14 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   }, [historyOpen]);
 
   const isSubmitting = create.isPending || start.isPending;
-  const isPaidProviderSelected = selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq";
-  const selectedProviderReady = selectedProvider === "gemini" ? personalGeminiReady : selectedProvider === "openai" ? personalOpenAIReady : selectedProvider === "anthropic" ? personalAnthropicReady : selectedProvider === "groq" ? personalGroqReady : selectedProvider === "openrouter" ? personalOpenRouterReady : canUseFreeRoute;
+  const isPaidProviderSelected = selectedProvider === "gemini";
+  const selectedProviderReady = selectedProvider === "auto"
+    ? canUseFreeRoute
+    : selectedProvider === "openrouter"
+      ? personalOpenRouterReady
+      : selectedProvider === "gemini"
+        ? personalGeminiReady
+        : false;
   const canSubmit = (prompt.trim().length >= 3 || Boolean(attachment))
     && prompt.trim().length <= QUESTION_MAX_CHARS
     && !documentExtractionPending
@@ -936,9 +939,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                       { value: "auto", label: "DSAI-এর বিনামূল্যের সেবা", disabled: !canUseFreeRoute },
                       ...(personalOpenRouterReady ? [{ value: "openrouter" as const, label: "আমার OpenRouter Free" }] : []),
                       ...(personalGeminiReady ? [{ value: "gemini" as const, label: "আমার Google Gemini" }] : []),
-                      ...(personalOpenAIReady ? [{ value: "openai" as const, label: "আমার OpenAI API" }] : []),
-                      ...(personalAnthropicReady ? [{ value: "anthropic" as const, label: "আমার Anthropic Claude" }] : []),
-                      ...(personalGroqReady ? [{ value: "groq" as const, label: "আমার Groq" }] : []),
                     ]}
                     disabled={isSubmitting}
                     onChange={nextProvider => {
