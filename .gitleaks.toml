@@ -12,4 +12,4 @@ description = "Synthetic AWS key fixture in ledger-safety unit test only"
 condition = "AND"
 paths = ['''^scripts/ledger-safety\.test\.mjs$''']
 regexTarget = "line"
-regexes = ['''\["AKIA", "1234567890ABCDEF"\]\.join\(" "\)''']
+regexes = ['''\["AKIA", "1234567890ABCDEF"\]\.join\(""\)''']
