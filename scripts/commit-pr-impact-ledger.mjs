@@ -76,7 +76,10 @@ function classify(paths, subject = "") {
 }
 
 function getCommitFiles(sha) {
-  const raw = git(["show", "--format=", "--name-status", "-M", sha]);
+  const parents = git(["rev-list", "--parents", "-n", "1", sha]).split(" ");
+  const raw = parents.length > 2
+    ? git(["diff", "--name-status", "-M", sha + "^1", sha])
+    : git(["show", "--format=", "--name-status", "-M", sha]);
   return raw.split("\n").filter(Boolean).map(line => {
     const fields = line.split("\t");
     return fields.length > 2 ? fields[1] + " -> " + fields[2] : fields.at(-1);
@@ -84,7 +87,10 @@ function getCommitFiles(sha) {
 }
 
 function getCommitStats(sha) {
-  const raw = git(["show", "--format=", "--numstat", sha]);
+  const parents = git(["rev-list", "--parents", "-n", "1", sha]).split(" ");
+  const raw = parents.length > 2
+    ? git(["diff", "--numstat", sha + "^1", sha])
+    : git(["show", "--format=", "--numstat", sha]);
   let additions = 0;
   let deletions = 0;
   for (const line of raw.split("\n").filter(Boolean)) {
@@ -163,7 +169,8 @@ const commits = commitLines.map(line => {
 
 const allPrs = await listAllPullRequests();
 const unmerged = allPrs.filter(pr => !pr.merged_at);
-const comparisons = await Promise.all(unmerged.map(comparePr));
+const comparisons = [];
+for (const pr of unmerged) comparisons.push(await comparePr(pr));
 const prRows = allPrs.map(pr => {
   if (pr.merged_at) return formatPrRow(pr, {
     result: "already-merged", plus: "", minus: "", comparedCommits: "", error: "",
