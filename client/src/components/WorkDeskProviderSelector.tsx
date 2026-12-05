@@ -11,8 +11,10 @@ export type WorkDeskProvider =
   | "deepseek";
 
 export const PAID_PROVIDERS: ReadonlyArray<WorkDeskProvider> = [
+  "gemini",
   "openai",
   "anthropic",
+  "groq",
   "xai",
   "deepseek",
 ];
@@ -48,7 +50,7 @@ export function WorkDeskProviderSelector({
         value={value}
         disabled={disabled}
         onChange={(e) => {
-          onChange(e.target.value as WorkDeskProvider);
+          onChange(e.target.value as "auto" | WorkDeskProvider);
         }}
         className="rounded-md border bg-background px-2.5 py-1.5 text-sm focus:outline-none"
       >
