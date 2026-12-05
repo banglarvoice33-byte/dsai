@@ -269,7 +269,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     onSuccess: async result => {
       setPendingSubmission(null);
       setConversationId(result.conversationId);
-      setPrompt(""); setAttachment(null); setFollowLatestTask(true); setSelectedTaskId(result.id); setShowCurrentResult(true);
+      setPrompt(""); setAttachment(null);  setSelectedTaskId(result.id); setShowCurrentResult(true);
       // Start separately after receiving the task ID. This leaves the UI free
       // to issue Cancel while the provider request is still running.
       if (["queued", "retry_wait"].includes(result.status)) start.mutate({ taskId: result.id });
@@ -485,7 +485,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     setConversationId(null);
     setSelectedTaskId(null);
     setShowCurrentResult(false);
-    setFollowLatestTask(false);
+    
     setIsEditingResult(false);
     setShowFiles(false);
     setSelectedProvider("auto");
@@ -1179,7 +1179,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             </article>
           ) : (
             <article key={`task:${item.task.id}`} className={"rounded-2xl border p-4 transition " + (selectedTaskId === item.task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
-              <button type="button" onClick={() => { setFollowLatestTask(false); setConversationId(item.task.conversationId); setSelectedTaskId(item.task.id); setShowCurrentResult(true); }} className="w-full text-left">
+              <button type="button" onClick={() => {  setConversationId(item.task.conversationId); setSelectedTaskId(item.task.id); setShowCurrentResult(true); }} className="w-full text-left">
                 <div className="flex items-center justify-between gap-3"><span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[item.task.status] ?? statusTone.cancelled)}>{statusLabel[item.task.status] ?? "অবস্থা জানা যাচ্ছে না"}</span><span className="text-xs text-[#75847a]">{formatDate(item.task.createdAt)}</span></div>
                 <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-base leading-7 text-[#34473a]">{item.task.prompt || "নির্দেশনা"}</p>
                 {item.task.editedResult && <div className="mt-3 text-xs font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />সম্পাদনা সংরক্ষিত</div>}
