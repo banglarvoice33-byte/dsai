@@ -140,7 +140,7 @@ const [tab, setTab] = useState<MarketplaceTab>(
             const saved = userConnectors.data?.find(item => item.id === row.id);
             const connected = Boolean(saved?.connected);
             // Fail closed until the authenticated connector inventory confirms policy eligibility.
-            const connectorPolicy = userConnectors.data?.find(item => item.id === row.id);
+            const connectorPolicy = saved;
             const canConnect = !userConnectors.isError && connectorPolicy?.workDeskEnabled === true;
             const freeLabel = userConnectors.isLoading ? "সংযোগের অনুমতি যাচাই হচ্ছে…" : userConnectors.isError ? "সংযোগের অবস্থা যাচাই হয়নি" : !canConnect ? "DSAI Work Desk-এ সংযোগ অনুমোদিত নয়" : row.id === "openrouter" ? "বিনামূল্যের route · Work Desk-এ ব্যবহারযোগ্য" : "নিজস্ব Gemini API key · account quota ও billing";
             return <article key={row.id} className="flex min-w-0 flex-col rounded-2xl border border-[#e1e5dc] bg-white p-5 shadow-[0_10px_30px_rgba(27,42,34,.04)]">
@@ -174,8 +174,8 @@ const [tab, setTab] = useState<MarketplaceTab>(
                 {!connected && !canConnect && !userConnectors.isLoading && <span className="self-center text-xs text-[#7a867c]">{userConnectors.isError ? "সংযোগের অনুমতি যাচাই হয়নি; key যোগ বন্ধ" : "বর্তমান DSAI নীতিতে key যোগ করা যাচ্ছে না"}</span>}
                 {connected && <>{canConnect && <Button type="button" variant="outline" disabled={testConnector.isPending} onClick={() => testConnector.mutate({ provider: row.id })}>সংযোগ পরীক্ষা</Button>}<Button type="button" variant="outline" disabled={disconnectConnector.isPending} onClick={() => disconnectConnector.mutate({ provider: row.id })}>সংযোগ বিচ্ছিন্ন</Button>{!canConnect && <span className="self-center text-xs text-amber-700">পুরোনো সংরক্ষিত key সরাতে সংযোগ বিচ্ছিন্ন করুন</span>}</>}
               </div>}
-              {row.id === "openrouter" && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] leading-5 text-emerald-800">সংযুক্ত হলে Work Desk-এর লেখার ঘর থেকে “আমার OpenRouter বিনামূল্যের সংযোগ” বেছে নিজের key দিয়ে কাজ চালাতে পারবেন।</p>}
-              {row.id === "gemini" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">Google AI Studio-এর বিনামূল্যের ব্যবহারসীমা account ও model অনুযায়ী বদলায়। সীমা শেষ হলে Google আপনার project-এ খরচ যোগ করতে পারে। DSAI সেই খরচ নিয়ন্ত্রণ বা পরিশোধ করে না; DSAI Free Credit কাটবে না, তবে ব্যবহারের আলাদা সীমা থাকবে। আপনার key এনক্রিপ্ট করে সার্ভারে রাখা হয়। সংযোগ পরীক্ষা করলে কোনো AI উত্তর তৈরি করা হয় না।</p>}
+              {canConnect && row.id === "openrouter" && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] leading-5 text-emerald-800">সংযুক্ত হলে Work Desk-এর লেখার ঘর থেকে “আমার OpenRouter বিনামূল্যের সংযোগ” বেছে নিজের key দিয়ে কাজ চালাতে পারবেন।</p>}
+              {canConnect && row.id === "gemini" && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">Google AI Studio-এর বিনামূল্যের ব্যবহারসীমা account ও model অনুযায়ী বদলায়। সীমা শেষ হলে Google আপনার project-এ খরচ যোগ করতে পারে। DSAI সেই খরচ নিয়ন্ত্রণ বা পরিশোধ করে না; DSAI Free Credit কাটবে না, তবে ব্যবহারের আলাদা সীমা থাকবে। আপনার key এনক্রিপ্ট করে সার্ভারে রাখা হয়। সংযোগ পরীক্ষা করলে কোনো AI উত্তর তৈরি করা হয় না।</p>}
             </article>;
           })}
         </div>
