@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildAIRequestRateLimit, buildCloudflareRequestBody, parseOpenRouterFreeModelCatalog, shouldConsumeSharedProviderQuota } from "./aiProviders";
-import { buildAIProviderFallbackOrder, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted, normalizeProviderReportedUsage, normalizeProviderAttributionText } from "./aiProviders";
+import { AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS, buildAIProviderFallbackOrder, classifyAIProviderFailure, FREE_PROVIDER_QUOTAS, isCloudflareModelAllowedInFreeOnlyMode, isGeminiModelAllowedInFreeOnlyMode, isProviderAllowedInFreeOnlyMode, resolveAIProviderAttemptTimeoutMs, shouldContinueProviderFallback, runAIProvider, resolveProviderModel, throwIfRequestAborted, normalizeProviderReportedUsage, normalizeProviderAttributionText } from "./aiProviders";
 
 describe("personal BYOK quota isolation", () => {
   it("never consumes DSAI shared provider quota for a user-owned Gemini key", () => {
@@ -97,6 +97,28 @@ describe("AI provider free-only routing policy", () => {
     for (const provider of ["openrouter", "cloudflare", "xai", "gemini"] as const) {
       expect(isProviderAllowedInFreeOnlyMode(provider, false)).toBe(true);
     }
+  });
+});
+
+describe("AI provider fallback deadline and safe failure classification", () => {
+  it("caps total fallback time and each individual provider attempt", () => {
+    expect(AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS).toBe(45_000);
+    expect(resolveAIProviderAttemptTimeoutMs(90_000)).toBe(30_000);
+    expect(resolveAIProviderAttemptTimeoutMs(15_000)).toBe(15_000);
+    expect(resolveAIProviderAttemptTimeoutMs(999)).toBe(0);
+  });
+
+  it.each([
+    [{ code: "PROVIDER_NOT_CONFIGURED", providerRequestStarted: false }, "not_configured", false],
+    [{ code: "PROVIDER_REQUEST_FAILED", providerStatus: 429, providerRequestStarted: true }, "rate_limited", true],
+    [{ code: "PROVIDER_REQUEST_FAILED", providerStatus: 401, providerRequestStarted: true }, "auth_rejected", true],
+    [{ code: "PROVIDER_REQUEST_FAILED", providerStatus: 404, providerRequestStarted: true }, "model_unavailable", true],
+    [{ code: "PROVIDER_TIMEOUT", providerRequestStarted: true }, "timeout", true],
+  ] as const)("classifies %j without retaining raw upstream text", (error, reason, requestStarted) => {
+    const classified = classifyAIProviderFailure(Object.assign(new Error("sensitive upstream response must not be retained"), error));
+    expect(classified.reason).toBe(reason);
+    expect(classified.requestStarted).toBe(requestStarted);
+    expect(JSON.stringify(classified)).not.toContain("sensitive upstream response");
   });
 });
 
