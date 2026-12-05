@@ -206,8 +206,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
-  const canSelectFreeModel = (selectedProvider === "auto" && modelCatalog.data?.platformAvailable === true)
-    || (selectedProvider === "openrouter" && personalOpenRouterReady);
+  // DSAI-funded inference keeps its upstream model private; only a user's own OpenRouter Free route can select a catalogue model.
+  const canSelectFreeModel = selectedProvider === "openrouter" && personalOpenRouterReady;
   useEffect(() => {
     if (selectedModel && (
       !canSelectFreeModel
@@ -359,6 +359,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     return matchesFilter && (!q || String(task.prompt ?? "").toLocaleLowerCase().includes(q));
   }), [allTasks, conversationSearch, filter]);
   const activeTask = allTasks.find(task => task.id === selectedTaskId) ?? null;
+  const isDsaiFreeTask = Boolean(activeTask && (
+    !activeTask.requestedProvider
+    || activeTask.requestedProvider === "auto"
+    || activeTask.requestedProvider === "automatic"
+  ));
   const visibleConversations = conversationSearch.trim().length >= 2
     ? (conversationSearchResults.data ?? [])
     : (conversations.data ?? []);
@@ -814,7 +819,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <p className="flex items-center gap-2 text-sm text-[#718078]"><Loader2 className="h-4 w-4 animate-spin" /> উত্তর প্রস্তুত হচ্ছে…</p>
                 )}
                 {message.role === "assistant" && message.status !== "completed" && (message.provider || message.model) && !message.provider && !message.model && null}
-                {message.role === "assistant" && message.status === "completed" && (message.provider || message.model) && (
+                {message.role === "assistant" && message.status === "completed" && (message.provider || message.model) && message.taskId && allTasks.some(task =>
+                  task.id === message.taskId && Boolean(task.requestedProvider)
+                  && task.requestedProvider !== "auto" && task.requestedProvider !== "automatic"
+                ) && (
                   <p className="mt-3 border-t border-[#e5ebe5] pt-2 text-[10px] text-[#839087]">
                     {[message.provider ? formatProviderLabel(message.provider) : null, message.model].filter(Boolean).join(" · ")}
                   </p>
@@ -863,19 +871,25 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <div>
                   <p className="text-base font-semibold text-[#20372c] sm:text-lg">DSAI উত্তর</p>
                   <p className="mt-1 break-all text-xs text-[#718078]">
-                    {activeTask.provider || activeTask.model
-                      ? `উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}${activeTask.model ? ` · ${activeTask.model}` : ""}`
-                      : "AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি"}
+                    {isDsaiFreeTask
+                      ? "উত্তর তৈরি: DSAI-এর বিনামূল্যের সেবা"
+                      : activeTask.provider || activeTask.model
+                        ? `উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}${activeTask.model ? ` · ${activeTask.model}` : ""}`
+                        : "AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি"}
                   </p>
                 </div>
                 <details className="group rounded-xl border border-[#e5ebe5] bg-[#f8faf8] px-3 py-2 text-xs text-[#637268]">
                   <summary className="cursor-pointer font-medium">সেবার বিবরণ</summary>
                   <div className="mt-2 space-y-1 border-t border-[#e5ebe5] pt-2">
-                    <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Google Gemini API" : activeTask.requestedProvider === "openai" ? "আপনার OpenAI API" : activeTask.requestedProvider === "anthropic" ? "আপনার Anthropic API" : activeTask.requestedProvider === "groq" ? "আপনার Groq API" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
-                    {activeTask.provider && <p>AI সেবা: {formatProviderLabel(activeTask.provider)}</p>}
-                    {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
-                    {activeTask.requestedProvider && (
-                      <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                    {isDsaiFreeTask ? (
+                      <p>সংযোগের ধরন: DSAI-এর বিনামূল্যের AI সংযোগ</p>
+                    ) : (
+                      <>
+                        <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Google Gemini API" : "আপনার ব্যক্তিগত AI সংযোগ"}</p>
+                        {activeTask.provider && <p>AI সেবা: {formatProviderLabel(activeTask.provider)}</p>}
+                        {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
+                        <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                      </>
                     )}
                   </div>
                 </details>
@@ -948,8 +962,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                       setProviderAgeConfirmed(false);
                     }}
                   />
-                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">ফ্রি মডেলের তালিকা লোড হচ্ছে…</p>}
-                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">ফ্রি মডেলের তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider === "auto" && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">DSAI-এর বিনামূল্যের সেবা যাচাই হচ্ছে…</p>}
+                  {selectedProvider === "auto" && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">DSAI-এর বিনামূল্যের সেবা যাচাই করা যাচ্ছে না। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider === "openrouter" && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">আপনার OpenRouter Free মডেলের তালিকা লোড হচ্ছে…</p>}
+                  {selectedProvider === "openrouter" && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">আপনার OpenRouter Free মডেলের তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
                   {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && !modelCatalog.isError && <p className="text-xs text-amber-800" role="status">DSAI-এর বিনামূল্যের সেবা এখন পাওয়া যাচ্ছে না। নিজের OpenRouter Free সংযোগ থাকলে সেটি নির্বাচন করুন; অন্যথায় পরে আবার চেষ্টা করুন।</p>}
                   {selectedProvider !== "auto" && selectedProvider !== "openrouter" && <p className="text-xs text-[#718078]">এই সংযোগে মডেল স্বয়ংক্রিয়ভাবে বেছে নেওয়া হবে; উত্তরের শেষে ব্যবহৃত মডেলের নাম দেখবেন।</p>}
                   {selectedProvider !== "auto" && selectedProvider !== "openrouter" && (
@@ -979,7 +995,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 { id: "files", label: "ফাইল / ছবি যোগ করুন", description: "নথি বা ছবি থেকে লেখা বের করে সংযুক্ত করুন", icon: Paperclip, onSelect: () => setShowFiles(true) },
                 ...(onOpenTools ? [{ id: "tools", label: "সরকারি সেবা ও টুল", description: "সেবা, দক্ষতা ও সংযোগ", icon: LayoutGrid, onSelect: onOpenTools }] : []),
               ]}
-              models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel
+              models={selectedProvider === "openrouter" && canSelectFreeModel
                 ? [{ id: "", label: "স্বয়ংক্রিয় নির্বাচন" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
                 : []}
               modelId={selectedModel}
