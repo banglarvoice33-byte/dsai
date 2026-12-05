@@ -23,12 +23,12 @@ describe("AI Hub connector setup capability", () => {
     }
   });
 
-  it.each(["openrouter", "gemini", "openai-platform", "claude", "groq"])(
-    "exposes Work Desk setup for %s on equal terms",
+  it.each(["openrouter", "gemini"])(
+    "exposes Work Desk setup for approved provider %s",
     providerId => expect(isAiHubConnectorSetupAvailable(providerId)).toBe(true),
   );
 
-  it.each(["openai", "xai", "unknown-provider"])(
+  it.each(["openai", "openai-platform", "claude", "groq", "xai", "unknown-provider"])(
     "does not expose Work Desk setup for %s",
     providerId => expect(isAiHubConnectorSetupAvailable(providerId)).toBe(false),
   );
