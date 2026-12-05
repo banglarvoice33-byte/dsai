@@ -419,7 +419,7 @@ export function normalizeProviderReportedUsage(provider: AIProvider, payload: un
   return Object.values(normalized).some(value => value !== null) ? normalized : null;
 }
 
-export async function runAIProvider(input: AICompletionInput, options: { skipRateLimit?: boolean } = {}) {
+export async function runAIProvider(input: AICompletionInput, options: { skipRateLimit?: boolean; skipProviderQuota?: boolean } = {}) {
   throwIfRequestAborted(input.signal);
   if (process.env.AI_PROVIDERS_ENABLED !== "true") throw Object.assign(new Error("ai_providers_disabled"), { code: "AI_PROVIDERS_DISABLED", status: 503 });
   if (input.model && input.provider !== "openrouter") {
@@ -442,7 +442,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   // Shared provider quotas apply only to DSAI-owned credentials. Personal BYOK requests
   // use a separate, higher per-user abuse limit above, but never consume DSAI provider quota.
   if (input.provider === "openrouter" || input.provider === "cloudflare" || input.provider === "gemini") {
-    if (shouldConsumeSharedProviderQuota(input.provider, Boolean(input.apiKeyOverride))) {
+    if (!options.skipProviderQuota && shouldConsumeSharedProviderQuota(input.provider, Boolean(input.apiKeyOverride))) {
       await consumeProviderQuota(input.provider);
     }
   }
@@ -575,6 +575,16 @@ export function buildOpenRouterModelAttempts(raw: string | undefined, maxPinned 
   return [...pinned, undefined];
 }
 
+/** Retry only model-scoped or transient upstream failures on the verified-free model lane. */
+export function shouldRetryOpenRouterModelAttempt(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { code?: unknown; providerStatus?: unknown };
+  if (candidate.code === "MODEL_NOT_ALLOWED") return true;
+  if (candidate.code !== "PROVIDER_REQUEST_FAILED") return false;
+  const status = typeof candidate.providerStatus === "number" ? candidate.providerStatus : Number.NaN;
+  return status === 404 || status === 408 || (status >= 500 && status <= 599);
+}
+
 export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "provider"> & { preferredProvider?: AIProvider; allowGemini?: boolean }) {
   throwIfRequestAborted(input.signal);
   if (process.env.AI_PROVIDERS_ENABLED !== "true") throw Object.assign(new Error("ai_providers_disabled"), { code: "AI_PROVIDERS_DISABLED", status: 503 });
@@ -593,11 +603,18 @@ export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "
       if (provider === "openrouter" && !input.model) {
         // A stale or failing pinned model fails fast (the catalogue check runs before any quota is spent).
         let lastError: unknown;
+        let providerQuotaReserved = false;
         for (const model of buildOpenRouterModelAttempts(process.env.FREE_ROUTE_OPENROUTER_MODELS)) {
           try {
-            return await runAIProvider({ ...input, provider, model, requestIdentity: undefined }, { skipRateLimit: true });
+            return await runAIProvider(
+              { ...input, provider, model, requestIdentity: undefined },
+              { skipRateLimit: true, skipProviderQuota: providerQuotaReserved },
+            );
           } catch (attemptError) {
-            if (input.signal?.aborted) throw attemptError;
+            if (input.signal?.aborted || !shouldRetryOpenRouterModelAttempt(attemptError)) throw attemptError;
+            // A rejected model ID is a local preflight failure, before quota is charged.
+            // Upstream request failures occur after the single shared quota reservation.
+            if ((attemptError as { code?: string })?.code === "PROVIDER_REQUEST_FAILED") providerQuotaReserved = true;
             lastError = attemptError;
           }
         }

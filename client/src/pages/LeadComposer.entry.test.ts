@@ -11,6 +11,12 @@ describe("Lead Composer instant entry", () => {
     expect(page).toContain("sessionStorage.setItem(PENDING_KEY");
     expect(page).toContain("sessionStorage.getItem(PENDING_KEY");
   });
+  it("restores CRM contact fields as well as the draft brief after login", () => {
+    for (const field of ["contactName", "companyName", "contactEmail", "contactPhone"]) {
+      expect(page).toContain(`${field},`);
+      expect(page).toContain(`${field}: set${field[0].toUpperCase()}${field.slice(1)}`);
+    }
+  });
   it("keeps the consent checkbox required by the server schema", () => {
     expect(page).toContain("consentToDraft: true");
     expect(page).toContain("setConsentToDraft(event.target.checked)} required />");
