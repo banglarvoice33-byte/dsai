@@ -176,6 +176,9 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("create.isPending || start.isPending");
     expect(panel).toContain("enabled: Boolean(selectedTaskId) || historyOpen");
     expect(panel).toContain("enabled: historyOpen");
+    expect(panel).toContain("staleTime: 0");
+    expect(panel).toContain("? 6000 : false");
+    expect(panel).toContain('event.currentTarget.closest("details")?.removeAttribute("open")');
     expect(panel).toContain("{historyOpen && (");
     expect(panel).toContain("onClick={() => onHistoryOpenChange?.(true)}");
     expect(panel).not.toContain('id: "new-chat"');
