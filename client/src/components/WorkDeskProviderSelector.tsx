@@ -45,7 +45,7 @@ export function WorkDeskProviderSelector({
 }: WorkDeskProviderSelectorProps) {
   return (
     <label className="flex flex-col gap-1 text-xs font-medium">
-      <span>AI Provider নির্বাচন করুন</span>
+      <span>AI সেবাদাতা নির্বাচন করুন</span>
       <select
         value={value}
         disabled={disabled}
