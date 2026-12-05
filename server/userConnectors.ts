@@ -3,7 +3,7 @@ import postgres from "postgres";
 
 export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "xai", "deepseek",
 ] as const;
-export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number] | "deepseek";
+export type UserConnectorProvider = (typeof USER_CONNECTOR_PROVIDERS)[number];
 
 type ConnectorSecret = { apiKey: string };
 type ConnectorDefinition = {
@@ -42,7 +42,7 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     docsUrl: "https://platform.openai.com/docs",
     freeTier: "paid",
     freeTierNote: "API usage billable হতে পারে; ChatGPT consumer plan API credit নয়",
-    workDeskEnabled: true,
+    workDeskEnabled: false,
   },
   {
     id: "anthropic",
@@ -50,8 +50,8 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     description: "নিজের Anthropic API key সংযুক্ত করুন",
     docsUrl: "https://docs.anthropic.com",
     freeTier: "paid",
-    freeTierNote: "API usage আপনার Anthropic account-এ billable হতে পারে; DSAI কোনো API খরচ বহন করে না",
-    workDeskEnabled: true,
+    freeTierNote: "বর্তমান DSAI Work Desk নীতিতে সংযোগ অনুমোদিত নয়; এটি কেবল directory entry।",
+    workDeskEnabled: false,
   },
   {
     id: "xai",
@@ -68,8 +68,8 @@ export const USER_CONNECTOR_CATALOG: ConnectorDefinition[] = [
     description: "নিজের Groq API key দিয়ে GroqCloud মডেল ব্যবহার করুন",
     docsUrl: "https://console.groq.com/docs",
     freeTier: "account-dependent",
-    freeTierNote: "Groq Free tier-এর rate limit প্রযোজ্য; Developer tier ও অতিরিক্ত ব্যবহার billable হতে পারে। প্রতি paid request-এ আলাদা সম্মতি আবশ্যক। ১৮ বছরের কম বয়সীরা Groq Cloud Services ব্যবহার করতে পারবেন না।",
-    workDeskEnabled: true,
+    freeTierNote: "বর্তমান DSAI Work Desk নীতিতে সংযোগ অনুমোদিত নয়; এটি কেবল directory entry।",
+    workDeskEnabled: false,
   },
 ];
 
@@ -319,7 +319,7 @@ export function isConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvid
 }
 
 export function isConnectorAllowedForWorkDesk(provider: UserConnectorProvider): boolean {
-  return provider === "openrouter" || provider === "gemini" || provider === "openai" || provider === "anthropic" || provider === "groq";
+  return provider === "openrouter" || provider === "gemini";
 }
 
 export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvider): void {
@@ -331,7 +331,7 @@ export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorPr
 export function assertConnectorAllowedForWorkDesk(provider: UserConnectorProvider): void {
   if (!isConnectorAllowedForWorkDesk(provider)) {
     throw Object.assign(
-      new Error("এই API connector DSAI-এর Free-only নীতিতে অনুমোদিত নয়।"),
+      new Error("এই API connector DSAI Work Desk-এ বর্তমানে অনুমোদিত নয়।"),
       { code: "PAID_PROVIDER_BLOCKED" },
     );
   }
@@ -341,9 +341,7 @@ export async function connectUserConnector(
   userId: number,
   input: { provider: UserConnectorProvider; apiKey: string; ageConfirmed?: boolean },
 ) {
-  // Groq Cloud Services require the account user to be 18+; collect an explicit attestation before API access.
-  if (input.provider === "groq" && input.ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
-  // Enforce the product cost policy before credential verification or persistence.
+  // Enforce the approved provider policy before any credential verification or persistence.
   assertConnectorAllowedForWorkDesk(input.provider);
   // Fail before sending a credential to any provider if secure storage is unavailable.
   const storageKeyCheck = getEncryptionKey();
@@ -404,9 +402,8 @@ export async function connectUserConnector(
   return { provider: input.provider, connected: true as const, keyHint: `•••• ${hint}` };
 }
 
-export async function testUserConnector(userId: number, provider: UserConnectorProvider, ageConfirmed = false) {
-  if (provider === "groq" && ageConfirmed !== true) throw Object.assign(new Error("groq_age_confirmation_required"), { code: "AGE_CONFIRMATION_REQUIRED" });
-  // Connector testing is metadata-only: it validates owner-owned keys without sending a generation request.
+export async function testUserConnector(userId: number, provider: UserConnectorProvider, _ageConfirmed = false) {
+  // Connector testing is metadata-only and remains limited to approved Work Desk providers.
   assertConnectorAllowedForWorkDesk(provider);
   await consumeConnectorAttempt(userId);
   const rows = await getSql()<
@@ -544,11 +541,7 @@ export async function rotateUserConnectorCredentials(limit = 100) {
 }
 /** Returns an owner-scoped personal connector credential; never a platform secret. */
 export async function getUserWorkDeskConnectorKey(userId: number, provider: "openrouter" | "gemini" | "openai" | "anthropic" | "groq" | "deepseek"): Promise<string> {
-  if (!["openrouter", "gemini", "openai", "anthropic", "groq"].includes(provider)) {
-    throw Object.assign(new Error("connector_not_allowed_for_workdesk"), {
-      code: "PAID_PROVIDER_BLOCKED",
-    });
-  }
+  assertConnectorAllowedForWorkDesk(provider);
   const rows = await getSql()<
     { secret_ciphertext: string; secret_nonce: string; secret_auth_tag: string; secret_version: number; secret_key_id: string }[]
   >`
