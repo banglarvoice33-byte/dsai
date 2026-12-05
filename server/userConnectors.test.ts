@@ -7,6 +7,7 @@ import {
   verifyConnectorCredential,
   connectUserConnector,
   testUserConnector,
+  getUserWorkDeskConnectorKey,
   sanitizeConnectorAuditMetadata,
   assertConnectorAllowedByFreeOnlyPolicy,
   isConnectorAllowedByFreeOnlyPolicy,
@@ -113,11 +114,15 @@ describe("user connector security", () => {
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
   });
 
-  it("blocks unapproved Groq connector access before credential verification, even with an age attestation", async () => {
-    await expect(connectUserConnector(42, { provider: "groq", apiKey: "test-fixture-groq-api-key-not-real", ageConfirmed: true }))
+  it.each(["openai", "anthropic", "groq"] as const)("blocks unapproved %s connector access before credential verification", async provider => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    await expect(connectUserConnector(42, { provider, apiKey: "test-fixture-unapproved-key-not-real" }))
       .rejects.toMatchObject({ code: "PAID_PROVIDER_BLOCKED" });
-    await expect(testUserConnector(42, "groq", true))
+    await expect(testUserConnector(42, provider))
       .rejects.toMatchObject({ code: "PAID_PROVIDER_BLOCKED" });
+    await expect(getUserWorkDeskConnectorKey(42, provider))
+      .rejects.toMatchObject({ code: "PAID_PROVIDER_BLOCKED" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("validates key format before contacting provider", async () => {
