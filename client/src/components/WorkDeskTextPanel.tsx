@@ -535,6 +535,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       toast.info("Paid provider ব্যবহারের আগে এই request-এর billing consent দিন।");
       return;
     }
+    if (selectedProvider === "groq" && !providerAgeConfirmed) {
+      toast.info("Groq ব্যবহার করার আগে প্রযোজ্য বয়সের শর্ত নিশ্চিত করুন।");
+      return;
+    }
     if (selectedProvider === "auto" && !canUseFreeRoute) {
       toast.info("DSAI Free route অনুপলব্ধ। নিজের OpenRouter key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।");
       return;
