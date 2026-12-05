@@ -139,12 +139,40 @@ app.get("/api/scheduled/processDocumentTasks", async (req, res) => {
   try {
     // Text-only AI tasks are independent of file scanning and remain processable
     // when no YARA gateway is configured. File extraction remains scanner-gated.
-    const textTasks = await runWorkDeskTextTaskBatch(1);
-    const documents = await runDocumentTaskBatch(1);
+    // The two durable queues are independent. Run one bounded item from each
+    // concurrently so their worst-case durations do not add up against Vercel's
+    // 60-second function ceiling. A failure in one queue must not suppress the other.
+    const [textResult, documentResult] = await Promise.allSettled([
+      runWorkDeskTextTaskBatch(1),
+      runDocumentTaskBatch(1),
+    ]);
+    const textTasks = textResult.status === "fulfilled"
+      ? textResult.value
+      : { accepted: false as const, processed: 0, recovered: 0, error: "worker_failed" as const };
+    const documents = documentResult.status === "fulfilled"
+      ? documentResult.value
+      : { accepted: false as const, processed: 0, recovered: 0, error: "worker_failed" as const };
+    if (textResult.status === "rejected") {
+      emitTelemetry("workdesk.worker.text_failed", {
+        requestId: res.locals.requestId,
+        reason: textResult.reason instanceof Error ? textResult.reason.name : "unknown",
+      });
+    }
+    if (documentResult.status === "rejected") {
+      emitTelemetry("workdesk.worker.documents_failed", {
+        requestId: res.locals.requestId,
+        reason: documentResult.reason instanceof Error ? documentResult.reason.name : "unknown",
+      });
+    }
+    const atLeastOneQueueSucceeded = textResult.status === "fulfilled" || documentResult.status === "fulfilled";
+    if (!atLeastOneQueueSucceeded) {
+      return res.status(500).json({ error: "workdesk_worker_failed", requestId: res.locals.requestId });
+    }
     emitTelemetry("workdesk.worker.completed", {
       requestId: res.locals.requestId,
       textTasksProcessed: textTasks.processed,
       documentsProcessed: documents.processed,
+      textWorkerAccepted: textTasks.accepted,
       documentWorkerAccepted: documents.accepted,
     });
     return res.status(200).json({
