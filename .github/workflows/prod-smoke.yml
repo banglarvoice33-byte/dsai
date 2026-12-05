@@ -1,0 +1,57 @@
+name: Production smoke
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # off-minute: top-of-hour schedules are delayed or dropped under load
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: { group: prod-smoke, cancel-in-progress: false }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: https://dsai-one.vercel.app
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Probe health and compare live commit
+        run: |
+          set -uo pipefail
+          problems=()
+          for p in /healthz /readyz /api/health; do
+            out="$RUNNER_TEMP/$(echo "${p#/}" | tr '/' '_').json"
+            code=$(curl -sS -L --connect-timeout 10 --max-time 20 -o "$out" -w '%{http_code}' "$BASE_URL$p" || true)
+            echo "$p -> ${code:-000}"
+            [ "${code:-000}" = "200" ] || problems+=("$p returned ${code:-000}")
+          done
+          live=$(jq -r '.commit // empty' "$RUNNER_TEMP/api_health.json" 2>/dev/null || true)
+          main_sha=$(gh api "repos/$GH_REPO/commits/${DEFAULT_BRANCH:-main}" --jq '.sha[0:12]' 2>/dev/null || true)
+          if [ -z "$live" ]; then
+            echo "::warning::/api/health has no commit field yet; skipping drift check"
+          elif [ -z "$main_sha" ]; then
+            echo "::warning::could not read the default branch head; skipping drift check"
+          elif [ "$live" != "$main_sha" ]; then
+            committed=$(gh api "repos/$GH_REPO/commits/$main_sha" --jq .commit.committer.date)
+            age=$(( $(date +%s) - $(date -d "$committed" +%s) ))
+            if [ "$age" -gt 1200 ]; then
+              problems+=("live commit $live differs from ${DEFAULT_BRANCH:-main} $main_sha (head is $((age/60)) min old)")
+            else
+              echo "::notice::deploy may still be in progress (head is $((age/60)) min old)"
+            fi
+          fi
+          printf '%s\n' "${problems[@]:-}" > "$RUNNER_TEMP/problems.txt"
+          [ "${#problems[@]}" -eq 0 ]
+      - name: Open or update incident issue
+        if: failure()
+        run: |
+          body="$(printf 'Run: %s/%s/actions/runs/%s\nURL: %s\n\n%s\n' "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" "$BASE_URL" "$(cat "$RUNNER_TEMP/problems.txt" 2>/dev/null)")"
+          existing=$(gh issue list --state open --search "Production smoke failing in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "Production smoke failing" --body "$body"; fi
+      - name: Close recovered incident
+        if: success()
+        run: |
+          existing=$(gh issue list --state open --search "Production smoke failing in:title" --json number --jq '.[0].number // empty')
+          [ -z "$existing" ] || gh issue close "$existing" --comment "Recovered: all probes passed in run $GITHUB_RUN_ID."
