@@ -25,7 +25,7 @@ export default function WorkDeskTopBar({ items, onNewTask, onOpenHistory, label 
                 {item.label}
               </>
             );
-            const action = item.id === "new-task" ? onNewTask : item.id === "history" ? onOpenHistory : undefined;
+            const action = item.id === "history" ? onOpenHistory : undefined;
             if (action) return <DropdownMenuItem key={item.id} onSelect={action} className="min-h-11 gap-3">{content}</DropdownMenuItem>;
             return (
               <DropdownMenuItem key={item.id} asChild className="min-h-11 gap-3">
