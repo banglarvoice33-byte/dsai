@@ -180,7 +180,7 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("? 6000 : false");
     expect(panel).toContain('event.currentTarget.closest("details")?.removeAttribute("open")');
     expect(panel).toContain("{historyOpen && (");
-    expect(panel).toContain("onClick={() => onHistoryOpenChange?.(true)}");
+    expect(panel).toContain('onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); onHistoryOpenChange?.(true); }}');
     expect(panel).not.toContain('id: "new-chat"');
     expect(panel).not.toContain("নতুন চ্যাট</button>");
     expect(panel).toContain("if (!activeTask) return;");
