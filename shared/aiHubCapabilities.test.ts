@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AI_HUB_BYOK_CONNECTOR_MAP,
   AI_HUB_CONNECTOR_SETUP_IDS,
+  WORKDESK_APPROVED_BYOK_PROVIDER_IDS,
   isAiHubConnectorSetupAvailable,
 } from "./aiHubCapabilities";
 
@@ -16,6 +17,7 @@ const workDeskEnabled = new Set(
 
 describe("AI Hub connector setup capability", () => {
   it("maps every setup id to a server provider that is enabled for Work Desk", () => {
+    expect([...AI_HUB_CONNECTOR_SETUP_IDS]).toEqual([...WORKDESK_APPROVED_BYOK_PROVIDER_IDS]);
     for (const hubId of AI_HUB_CONNECTOR_SETUP_IDS) {
       const serverId = AI_HUB_BYOK_CONNECTOR_MAP[hubId];
       expect(serverProviders, hubId).toContain(serverId);
