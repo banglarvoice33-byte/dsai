@@ -12,7 +12,6 @@ import ContractAcknowledgmentPanel from "@/components/ContractAcknowledgmentPane
 import { buildGovernmentServiceGuidance, type GovernmentService } from "@/data/governmentServices";
 
 const topBarItems: TopBarItem[] = [
-  { id: "new-task", label: "নতুন", href: "#workdesk-title", icon: MessageSquare },
   { id: "history", label: "ইতিহাস", href: "#workdesk-history", icon: Clock3 },
   { id: "documents", label: "নথি", href: "/documents", icon: FileText },
   { id: "ai-hub", label: "AI Hub", href: "/ai-hub", icon: Compass },
