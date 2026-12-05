@@ -475,6 +475,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
   if (input.signal?.aborted) abortFromCaller();
   const requestTimeoutMs = Math.min(Math.max(input.timeoutMs ?? 30_000, 1_000), 30_000);
   const timer = setTimeout(() => controller.abort(new Error("provider_timeout")), requestTimeoutMs);
+  let providerRequestStarted = false;
   try {
     const url = input.provider === "gemini"
       ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
@@ -497,6 +498,7 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
               ...(input.provider === "openrouter" ? { usage: { include: true } } : {}),
               stream: false,
             };
+    providerRequestStarted = true;
     const response = await fetch(url, {
       method: "POST", redirect: "error", signal: controller.signal,
       headers: input.provider === "gemini" ? { "content-type": "application/json", "x-goog-api-key": key } : input.provider === "anthropic" ? { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" } : { authorization: `Bearer ${key}`, "content-type": "application/json", ...(input.provider === "openrouter" ? { "HTTP-Referer": process.env.APP_PUBLIC_URL || "https://dsai-hub.vercel.app", "X-Title": "DSAI" } : {}) },
@@ -521,12 +523,20 @@ export async function runAIProvider(input: AICompletionInput, options: { skipRat
       usage: normalizeProviderReportedUsage(input.provider, payload),
     };
   } catch (error) {
-    // A transport or timeout failure cannot prove whether the provider accepted or billed the request.
+    // Before fetch starts, failure is known not to have reached the provider. Once
+    // fetch begins, timeout/transport failures have an ambiguous charge outcome.
+    const chargeStatus = providerRequestStarted ? "unknown" as const : "not_submitted" as const;
     if (controller.signal.aborted) {
-      throw Object.assign(new Error("provider_timeout_charge_status_unknown"), { code: "PROVIDER_TIMEOUT", status: 504, chargeStatus: "unknown" as const });
+      throw Object.assign(new Error("provider_timeout_charge_status_unknown"), {
+        code: "PROVIDER_TIMEOUT",
+        status: 504,
+        chargeStatus,
+        providerRequestStarted,
+      });
     }
-    if (error instanceof Error && !("chargeStatus" in error)) Object.assign(error, { chargeStatus: "unknown" as const });
-    throw error;
+    const safeError = error instanceof Error ? error : new Error("provider_request_failed");
+    Object.assign(safeError, { chargeStatus, providerRequestStarted });
+    throw safeError;
   } finally {
     clearTimeout(timer);
     input.signal?.removeEventListener("abort", abortFromCaller);
@@ -575,6 +585,71 @@ export function buildOpenRouterModelAttempts(raw: string | undefined, maxPinned 
   return [...pinned, undefined];
 }
 
+export const AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS = 45_000;
+
+export type AIProviderFailureClass =
+  | "not_configured"
+  | "model_not_allowed"
+  | "rate_limited"
+  | "auth_rejected"
+  | "timeout"
+  | "model_unavailable"
+  | "upstream_unavailable"
+  | "empty_response"
+  | "providers_disabled"
+  | "timeout_budget_exhausted"
+  | "provider_error";
+
+export type AIProviderFailureReason = {
+  provider: AIProvider;
+  reason: AIProviderFailureClass;
+  code: string;
+  providerStatus: number | null;
+  requestStarted: boolean;
+};
+
+/** Return a safe per-attempt timeout while preserving one overall fallback budget. */
+export function resolveAIProviderAttemptTimeoutMs(remainingMs: number): number {
+  if (!Number.isFinite(remainingMs) || remainingMs < 1_000) return 0;
+  return Math.min(30_000, Math.floor(remainingMs));
+}
+
+const SAFE_PROVIDER_ERROR_CODES = new Set([
+  "PROVIDER_NOT_CONFIGURED",
+  "MODEL_NOT_ALLOWED",
+  "PROVIDER_REQUEST_FAILED",
+  "PROVIDER_TIMEOUT",
+  "PROVIDER_EMPTY_RESPONSE",
+  "AI_PROVIDERS_DISABLED",
+  "AI_FALLBACK_BUDGET_EXHAUSTED",
+]);
+
+/** Classify provider failures without persisting upstream response text or user content. */
+export function classifyAIProviderFailure(error: unknown): Omit<AIProviderFailureReason, "provider"> {
+  const candidate = error && typeof error === "object"
+    ? error as { code?: unknown; providerStatus?: unknown; name?: unknown; providerRequestStarted?: unknown }
+    : {};
+  const rawCode = typeof candidate.code === "string" ? candidate.code : "";
+  const code = SAFE_PROVIDER_ERROR_CODES.has(rawCode) ? rawCode : "UNKNOWN_PROVIDER_ERROR";
+  const rawStatus = Number(candidate.providerStatus);
+  const providerStatus = Number.isInteger(rawStatus) && rawStatus >= 100 && rawStatus <= 599 ? rawStatus : null;
+  const requestStarted = candidate.providerRequestStarted === true;
+  let reason: AIProviderFailureClass = "provider_error";
+
+  if (code === "PROVIDER_NOT_CONFIGURED") reason = "not_configured";
+  else if (code === "MODEL_NOT_ALLOWED") reason = "model_not_allowed";
+  else if (code === "AI_PROVIDERS_DISABLED") reason = "providers_disabled";
+  else if (code === "AI_FALLBACK_BUDGET_EXHAUSTED") reason = "timeout_budget_exhausted";
+  else if (code === "PROVIDER_TIMEOUT" || candidate.name === "AbortError") reason = "timeout";
+  else if (code === "PROVIDER_EMPTY_RESPONSE") reason = "empty_response";
+  else if (code === "PROVIDER_REQUEST_FAILED" && providerStatus === 429) reason = "rate_limited";
+  else if (code === "PROVIDER_REQUEST_FAILED" && (providerStatus === 401 || providerStatus === 403)) reason = "auth_rejected";
+  else if (code === "PROVIDER_REQUEST_FAILED" && providerStatus === 404) reason = "model_unavailable";
+  else if (code === "PROVIDER_REQUEST_FAILED" && providerStatus !== null && providerStatus >= 500) reason = "upstream_unavailable";
+
+  return { reason, code, providerStatus, requestStarted };
+}
+
 /** Retry only model-scoped or transient upstream failures on the verified-free model lane. */
 export function shouldRetryOpenRouterModelAttempt(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
@@ -597,40 +672,87 @@ export async function runAIProviderWithFallback(input: Omit<AICompletionInput, "
     allowGemini: input.allowGemini,
     preferredProvider: preferred,
   });
-  const failures: string[] = [];
+  const requestedBudget = Number.isFinite(input.timeoutMs) ? Number(input.timeoutMs) : AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS;
+  const totalBudgetMs = Math.min(Math.max(requestedBudget, 1_000), AI_PROVIDER_FALLBACK_TOTAL_TIMEOUT_MS);
+  const deadline = Date.now() + totalBudgetMs;
+  const nextAttemptTimeoutMs = () => resolveAIProviderAttemptTimeoutMs(deadline - Date.now());
+  const failures: AIProviderFailureReason[] = [];
+  let providerRequestStarted = false;
+
   for (const provider of order) {
+    const failuresBeforeProvider = failures.length;
     try {
       if (provider === "openrouter" && !input.model) {
-        // A stale or failing pinned model fails fast (the catalogue check runs before any quota is spent).
+        // The verified-free lane may try at most two pinned models plus the
+        // dynamic free route, but every attempt shares one 45-second deadline.
         let lastError: unknown;
         let providerQuotaReserved = false;
         for (const model of buildOpenRouterModelAttempts(process.env.FREE_ROUTE_OPENROUTER_MODELS)) {
+          const timeoutMs = nextAttemptTimeoutMs();
+          if (timeoutMs === 0) break;
           try {
             return await runAIProvider(
-              { ...input, provider, model, requestIdentity: undefined },
+              { ...input, provider, model, timeoutMs, requestIdentity: undefined },
               { skipRateLimit: true, skipProviderQuota: providerQuotaReserved },
             );
           } catch (attemptError) {
+            const classified = classifyAIProviderFailure(attemptError);
+            providerRequestStarted ||= classified.requestStarted;
+            failures.push({ provider, ...classified });
             if (input.signal?.aborted || !shouldRetryOpenRouterModelAttempt(attemptError)) throw attemptError;
-            // A rejected model ID is a local preflight failure, before quota is charged.
-            // Upstream request failures occur after the single shared quota reservation.
+            // Only an upstream request reserves the shared quota. Local model
+            // allowlist failures can safely advance without another reservation.
             if ((attemptError as { code?: string })?.code === "PROVIDER_REQUEST_FAILED") providerQuotaReserved = true;
             lastError = attemptError;
           }
         }
-        throw lastError;
+        if (lastError) throw lastError;
+        throw Object.assign(new Error("ai_provider_fallback_budget_exhausted"), {
+          code: "AI_FALLBACK_BUDGET_EXHAUSTED",
+          providerRequestStarted,
+          chargeStatus: providerRequestStarted ? "unknown" as const : "not_submitted" as const,
+        });
       }
-      return await runAIProvider({ ...input, provider, requestIdentity: undefined }, { skipRateLimit: true });
+
+      const timeoutMs = nextAttemptTimeoutMs();
+      if (timeoutMs === 0) {
+        throw Object.assign(new Error("ai_provider_fallback_budget_exhausted"), {
+          code: "AI_FALLBACK_BUDGET_EXHAUSTED",
+          providerRequestStarted,
+          chargeStatus: providerRequestStarted ? "unknown" as const : "not_submitted" as const,
+        });
+      }
+      return await runAIProvider({ ...input, provider, timeoutMs, requestIdentity: undefined }, { skipRateLimit: true });
     } catch (error) {
-      // Cancellation is an owner action, not a provider outage: never spend quota on fallbacks.
       if (input.signal?.aborted) throw error;
-      const status = typeof error === "object" && error !== null && "providerStatus" in error ? Number((error as { providerStatus?: unknown }).providerStatus) : null;
-      const code = error instanceof Error ? error.message : "unknown";
-      failures.push(provider + ":" + code);
+      if (failures.length === failuresBeforeProvider) {
+        const classified = classifyAIProviderFailure(error);
+        providerRequestStarted ||= classified.requestStarted;
+        failures.push({ provider, ...classified });
+      }
+      const status = typeof error === "object" && error !== null && "providerStatus" in error
+        ? Number((error as { providerStatus?: unknown }).providerStatus)
+        : null;
       if (!shouldContinueProviderFallback(status)) break;
     }
   }
-  throw Object.assign(new Error("ai_provider_fallback_failed:" + failures.join("|")), { code: "AI_PROVIDER_FALLBACK_FAILED", status: 502 });
+
+  if (failures.length === 0) {
+    failures.push({
+      provider: preferred,
+      reason: "timeout_budget_exhausted",
+      code: "AI_FALLBACK_BUDGET_EXHAUSTED",
+      providerStatus: null,
+      requestStarted: false,
+    });
+  }
+  throw Object.assign(new Error("ai_provider_fallback_failed"), {
+    code: "AI_PROVIDER_FALLBACK_FAILED",
+    status: 502,
+    providerFailureReasons: failures.slice(0, 6),
+    providerRequestStarted,
+    chargeStatus: providerRequestStarted ? "unknown" as const : "not_submitted" as const,
+  });
 }
 
 export async function getImageGenerationAdminStatus() {
