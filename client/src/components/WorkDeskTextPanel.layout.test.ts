@@ -145,7 +145,12 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("selectedProviderReady");
     expect(panel).toContain("(!isPaidProviderSelected || providerBillingConsent)");
     expect(panel).toContain("(selectedProvider !== \"groq\" || providerAgeConfirmed)");
-    expect(panel).toContain("selectedProvider === \"openai\" ? personalOpenAIReady : selectedProvider === \"anthropic\" ? personalAnthropicReady");
+    expect(panel).toContain("selectedProvider === \"auto\"");
+    expect(panel).toContain("selectedProvider === \"openrouter\"");
+    expect(panel).toContain("selectedProvider === \"gemini\"");
+    expect(panel).not.toContain("personalOpenAIReady");
+    expect(panel).not.toContain("personalAnthropicReady");
+    expect(panel).not.toContain("personalGroqReady");
     expect(panel).toContain('{ value: "auto", label: "DSAI-এর বিনামূল্যের সেবা", disabled: !canUseFreeRoute }');
     expect(panel).toContain('value={selectedProvider}');
     expect(panel).not.toContain('value={selectedProvider === "auto" ? "openrouter" : selectedProvider}');
@@ -197,7 +202,7 @@ describe("Work Desk responsive information order", () => {
   it("only offers connected provider routes and clears model and consent when the route changes", () => {
     expect(panel).toContain("options={[");
     expect(panel).toContain("personalGeminiReady");
-    expect(panel).toContain("personalOpenAIReady");
+    expect(panel).not.toContain("personalOpenAIReady");
     expect(panel).toContain("setSelectedModel(\"\")");
     expect(panel).toContain("setProviderBillingConsent(false)");
     expect(panel).toContain("selectedProvider !== \"auto\" && selectedProvider !== \"openrouter\"");
