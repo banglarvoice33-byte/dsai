@@ -1,5 +1,5 @@
 import { describeTaskFailure, userErrorMessage } from "@/lib/userError";
-import { WorkDeskProviderSelector, PAID_PROVIDERS, type WorkDeskProvider } from "@/components/WorkDeskProviderSelector";
+import { WorkDeskProviderSelector, type WorkDeskProvider } from "@/components/WorkDeskProviderSelector";
 import { ProviderConsentGate } from "@/components/ProviderConsentGate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import WorkDeskComposer from "@/components/WorkDeskComposer";
@@ -195,9 +195,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const personalOpenAIReady = Boolean(connectorList.data?.some(item => item.id === "openai" && item.connected && item.workDeskEnabled));
   const personalAnthropicReady = Boolean(connectorList.data?.some(item => item.id === "anthropic" && item.connected && item.workDeskEnabled));
   const personalGroqReady = Boolean(connectorList.data?.some(item => item.id === "groq" && item.connected && item.workDeskEnabled));
-  const personalXaiReady = Boolean(connectorList.data?.some(item => item.id === "xai" && item.connected && item.workDeskEnabled));
-  const personalCloudflareReady = false;
-  const personalDeepSeekReady = Boolean(connectorList.data?.some(item => item.id === "deepseek" && item.connected && item.workDeskEnabled));
   const hasPersonalConnector = Boolean(connectorList.data?.some(item => item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
     enabled: true,
@@ -497,6 +494,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     setSelectedProvider("auto");
     setSelectedModel("");
     setProviderBillingConsent(false);
+    setProviderAgeConfirmed(false);
     setPendingSubmission(null);
     setEditedResult("");
     setDraftTaskId(null);
@@ -513,7 +511,13 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const isSubmitting = create.isPending || start.isPending;
   const isPaidProviderSelected = selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq";
   const selectedProviderReady = selectedProvider === "gemini" ? personalGeminiReady : selectedProvider === "openai" ? personalOpenAIReady : selectedProvider === "anthropic" ? personalAnthropicReady : selectedProvider === "groq" ? personalGroqReady : selectedProvider === "openrouter" ? personalOpenRouterReady : canUseFreeRoute;
-  const canSubmit = (prompt.trim().length >= 3 || Boolean(attachment)) && prompt.trim().length <= QUESTION_MAX_CHARS && !documentExtractionPending && !isSubmitting && (isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady);
+  const canSubmit = (prompt.trim().length >= 3 || Boolean(attachment))
+    && prompt.trim().length <= QUESTION_MAX_CHARS
+    && !documentExtractionPending
+    && !isSubmitting
+    && selectedProviderReady
+    && (!isPaidProviderSelected || providerBillingConsent)
+    && (selectedProvider !== "groq" || providerAgeConfirmed);
   const submitPrompt = () => {
     if (isSubmitting) return;
     if (documentExtractionPending) {
@@ -550,13 +554,14 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     ? { provider: "openrouter" as const }
     : selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq"
       ? { provider: selectedProvider, providerConsent: providerBillingConsent }
-      : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
+      : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerAgeConfirmed } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setConversationId(submission.conversationId ?? null);
       setPendingSubmission(submission);
       create.mutate(submission);
       if (isPaidProviderSelected) setProviderBillingConsent(false);
+      if (selectedProvider === "groq") setProviderAgeConfirmed(false);
     } catch (error) {
       toast.error(userErrorMessage(error instanceof Error ? error : null, "অনুরোধ প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।"));
     }
@@ -935,7 +940,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                       setProviderAgeConfirmed(false);
                     }}
                   />
-                  {selectedProvider !== "auto" && (
+                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">Free model তালিকা লোড হচ্ছে…</p>}
+                  {(selectedProvider === "auto" || selectedProvider === "openrouter") && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider !== "auto" && selectedProvider !== "openrouter" && (
                     <ProviderConsentGate
                       provider={selectedProvider}
                       consent={providerBillingConsent}
