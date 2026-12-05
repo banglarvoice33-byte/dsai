@@ -106,7 +106,8 @@ describe("WorkDesk information architecture and real actions", () => {
     expect(component).toContain("বর্তমান DSAI নীতিতে এই provider Work Desk-এ সংযুক্ত বা ব্যবহার করা যাবে না।");
     expect(component).not.toContain("ageConfirmed: groqAgeConfirmed");
     expect(component).not.toContain("আমি নিশ্চিত করছি, আমার বয়স কমপক্ষে ১৮ বছর");
-    expect(connectorServer).toContain('return provider === "openrouter" || provider === "gemini"');
+    expect(connectorServer).toContain("WORKDESK_APPROVED_BYOK_PROVIDER_IDS");
+    expect(connectorServer).toContain("workDeskEnabled: false");
     expect(connectorServer).toContain('id: "openai",');
     expect(connectorServer).toContain('id: "anthropic",');
     expect(connectorServer).toContain('id: "groq",');
