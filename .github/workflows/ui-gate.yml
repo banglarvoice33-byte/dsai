@@ -4,7 +4,7 @@ on:
     paths: ["ui-gate/**", ".github/workflows/ui-gate.yml"]
   workflow_dispatch:
     inputs:
-      base_url: { description: "URL to test (production or a Vercel preview)", default: "https://dsai-one.vercel.app" }
+      base_url: { description: "URL to test (production or a Vercel preview)", default: "https://dsai-hub.vercel.app" }
       visual: { description: "Compare screenshots (needs committed baselines)", type: boolean, default: false }
       update_snapshots: { description: "Regenerate baselines (download artifact, commit by hand)", type: boolean, default: false }
   schedule:
@@ -20,7 +20,7 @@ jobs:
       run:
         working-directory: ui-gate
     env:
-      BASE_URL: ${{ inputs.base_url || 'https://dsai-one.vercel.app' }}
+      BASE_URL: ${{ inputs.base_url || 'https://dsai-hub.vercel.app' }}
       UI_GATE_VISUAL: ${{ inputs.visual && '1' || '0' }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
