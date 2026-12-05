@@ -101,7 +101,9 @@ describe("Work Desk responsive information order", () => {
   it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
     expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
     expect(panel).toContain("enabled: true");
-    expect(panel).toContain('aria-label="OpenRouter Free মডেল নির্বাচন"');
+    expect(panel).toContain('models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel');
+    expect(panel).toContain('modelId={selectedModel}');
+    expect(panel).toContain('onModelChange={setSelectedModel}');
     expect(panel).toContain("modelCatalog.data?.models");
     expect(panel).toContain("requestedModel: selectedModel");
     expect(panel).toContain("disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError}");
@@ -136,9 +138,15 @@ describe("Work Desk responsive information order", () => {
     expect(submitBody).toContain("catch (error)");
     expect(submitBody).toContain("toast.error");
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
-    expect(panel).toContain("isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady");
+    expect(panel).toContain("ageConfirmed: providerAgeConfirmed");
+    expect(panel).toContain("providerAgeConfirmed");
+    expect(panel).toContain("selectedProviderReady");
+    expect(panel).toContain("(!isPaidProviderSelected || providerBillingConsent)");
+    expect(panel).toContain("(selectedProvider !== \"groq\" || providerAgeConfirmed)");
     expect(panel).toContain("selectedProvider === \"openai\" ? personalOpenAIReady : selectedProvider === \"anthropic\" ? personalAnthropicReady");
-    expect(panel).toContain('{canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter API key প্রয়োজন</option>}');
+    expect(panel).toContain('{ value: "auto", label: "DSAI Free route", disabled: !canUseFreeRoute }');
+    expect(panel).toContain('value={selectedProvider}');
+    expect(panel).not.toContain('value={selectedProvider === "auto" ? "openrouter" : selectedProvider}');
     expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
     expect(panel).toContain("নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
     expect(panel).toContain("কী জানতে বা করতে চান? বাংলায় লিখুন…");
@@ -159,6 +167,30 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("<Streamdown>{message.content}</Streamdown>");
     expect(panel).toContain("message.status === \"failed\"");
     expect(panel).toContain('["queued", "running", "streaming"]');
+  });
+
+  it("keeps history hidden and its data queries dormant until the user explicitly opens it", () => {
+    expect(panel).toContain("const [followLatestTask, setFollowLatestTask] = useState(false);");
+    expect(panel).toContain("enabled: Boolean(selectedTaskId) || historyOpen");
+    expect(panel).toContain("enabled: historyOpen");
+    expect(panel).toContain("{historyOpen && (");
+    expect(panel).toContain("onClick={() => onHistoryOpenChange?.(true)}");
+    expect(panel).toContain("if (!activeTask) return;");
+    expect(panel).not.toContain("if (!selectedTaskId && allTasks.length > 0)");
+  });
+
+  it("shows the actual provider and model attribution and does not invent missing metadata", () => {
+    expect(panel).toContain("উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}");
+    expect(panel).toContain("AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি");
+  });
+
+  it("only offers connected provider routes and clears model and consent when the route changes", () => {
+    expect(panel).toContain("options={[");
+    expect(panel).toContain("personalGeminiReady");
+    expect(panel).toContain("personalOpenAIReady");
+    expect(panel).toContain("setSelectedModel(\"\")");
+    expect(panel).toContain("setProviderBillingConsent(false)");
+    expect(panel).toContain("selectedProvider !== \"auto\" && selectedProvider !== \"openrouter\"");
   });
 
 });
