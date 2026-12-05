@@ -80,9 +80,9 @@ function getCommitFiles(sha) {
   const raw = parents.length > 2
     ? git(["diff", "--name-status", "-M", sha + "^1", sha])
     : git(["show", "--format=", "--name-status", "-M", sha]);
-  return raw.split("\n").filter(Boolean).map(line => {
+  return raw.split("\n").filter(Boolean).flatMap(line => {
     const fields = line.split("\t");
-    return fields.length > 2 ? fields[1] + " -> " + fields[2] : fields.at(-1);
+    return fields.length > 2 ? fields.slice(1) : [fields.at(-1)];
   });
 }
 
@@ -123,13 +123,15 @@ async function fetchAllPages(path) {
 
 async function getPrDiscussion(pr) {
   const base = "/repos/" + repo;
-  const [comments, reviews] = await Promise.all([
+  const [comments, reviews, inlineComments] = await Promise.all([
     fetchAllPages(base + "/issues/" + pr.number + "/comments"),
     fetchAllPages(base + "/pulls/" + pr.number + "/reviews"),
+    fetchAllPages(base + "/pulls/" + pr.number + "/comments"),
   ]);
-  const discussion = comments.map(item =>
-    "[comment] " + (item.user?.login || "unknown") + ": " + (item.body || "")
-  );
+  const discussion = [
+    ...comments.map(item => "[comment] " + (item.user?.login || "unknown") + ": " + (item.body || "")),
+    ...inlineComments.map(item => "[inline " + (item.path || "file") + "] " + (item.user?.login || "unknown") + ": " + (item.body || "")),
+  ];
   const reviewSummary = reviews.map(item =>
     (item.user?.login || "unknown") + "=" + (item.state || "COMMENTED")
   ).join("; ");
@@ -177,7 +179,7 @@ function formatPrRow(pr, comparison, discussion = { discussion: "", reviewSummar
 }
 
 mkdirSync(outputDir, { recursive: true });
-git(["fetch", "--no-tags", "origin", "main"]);
+git(["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"]);
 const mainSha = git(["rev-parse", "origin/main"]);
 const commitLines = git(["log", "--first-parent", "-" + commitLimit, "--format=%H%x09%P%x09%s", "origin/main"])
   .split("\n").filter(Boolean);
@@ -253,7 +255,7 @@ const md = [
   "## Evidence boundaries", "",
   "- First-parent history is deliberately distinct from the full reachable commit graph.",
   "- Categories are path-based heuristics, not proof of runtime behaviour.",
-  "- git cherry compares patch equivalence; it cannot prove a feature was implemented differently or is functionally complete.",
+  "- git cherry compares patch equivalence; it ignores merge commits and cannot prove semantic equivalence or functional completeness.",
   "- PR inventory uses GitHub's pull-request API and PR head refs. Closed PRs may still contain unique work.",
   "- No database, deployment, provider billing, user data, secrets, or production browser was touched.",
 ].join("\n") + "\n";
