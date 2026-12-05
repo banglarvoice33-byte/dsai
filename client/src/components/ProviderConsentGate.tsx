@@ -37,6 +37,12 @@ export function ProviderConsentGate({
   disabled = false,
 }: ProviderConsentGateProps) {
   const isPaid = isPaidProvider(provider);
+  const requiresAgeConfirmation = provider === "groq";
+  const providerLabel: Record<WorkDeskProvider, string> = {
+    openrouter: "OpenRouter", gemini: "Google Gemini", openai: "OpenAI API",
+    anthropic: "Anthropic Claude", groq: "Groq", xai: "xAI",
+    cloudflare: "Cloudflare Workers AI", deepseek: "DeepSeek",
+  };
 
   return (
     <div className="flex flex-col gap-1.5 text-xs">
@@ -49,21 +55,23 @@ export function ProviderConsentGate({
           className="mt-0.5"
         />
         <span>
-          নির্বাচিত প্রোভাইডার (<strong>{provider}</strong>)-এ প্রম্পট ও ডেটা পাঠানোর সম্মতি দিচ্ছি
+          নির্বাচিত প্রোভাইডার (<strong>{providerLabel[provider]}</strong>)-এ প্রম্পট ও ডেটা পাঠানোর সম্মতি দিচ্ছি
           {isPaid ? " (পেইড/ক্রেডিট ব্যবহার হতে পারে)" : ""}.
         </span>
       </label>
 
-      <label className="flex items-start gap-2 cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={ageConfirmed}
-          disabled={disabled}
-          onChange={(e) => onAgeChange(e.target.checked)}
-          className="mt-0.5"
-        />
-        <span>আমি প্রযোজ্য বয়স ও ব্যবহারের শর্তাবলি নিশ্চিত করছি।</span>
-      </label>
+      {requiresAgeConfirmation && (
+        <label className="flex items-start gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={ageConfirmed}
+            disabled={disabled}
+            onChange={(e) => onAgeChange(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>আমি প্রযোজ্য বয়স ও ব্যবহারের শর্তাবলি নিশ্চিত করছি।</span>
+        </label>
+      )}
     </div>
   );
 }

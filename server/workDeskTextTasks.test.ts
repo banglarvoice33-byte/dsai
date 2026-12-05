@@ -62,7 +62,8 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(service).toContain('"gemini", "openai", "anthropic", "groq"');
     expect(service).toContain("requested_provider IN ('gemini', 'openai', 'anthropic', 'groq')");
     expect(service).toContain('if (requestedModel && input.provider && input.provider !== "openrouter")');
-    expect(panel).toContain('selectedProvider === "auto" || selectedProvider === "openrouter"');
+    expect(panel).toContain('selectedProvider === "openrouter" && canSelectFreeModel');
+    expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
     expect(service).toContain('existing?.requestedProvider && existing.requestedProvider !== "openrouter"');
 
     expect(service).toContain("provider_charge_status");
@@ -89,11 +90,13 @@ describe("WorkDesk owner editing and UI integration", () => {
     expect(panel).toContain("activeTask?.originalResult");
   });
 
-  it("follows the newest task after stale cached history and preserves explicit history selection", () => {
-    expect(panel).toContain("const [followLatestTask, setFollowLatestTask] = useState(true)");
-    expect(panel).toContain("followLatestTask && allTasks.length > 0");
-    expect(panel).toContain("setFollowLatestTask(false)");
-    expect(panel).toContain("setFollowLatestTask(true)");
+  it("keeps a new chat empty while explicit task and history selections remain stable", () => {
+    expect(panel).not.toContain("followLatestTask");
+    expect(panel).toContain("const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)");
+    expect(panel).toContain("setSelectedTaskId(result.id)");
+    expect(panel).toContain("setSelectedTaskId(latest?.id ?? null)");
+    expect(panel).toContain("if (!activeTask) return;");
+    expect(panel).toContain("enabled: Boolean(selectedTaskId) || historyOpen");
   });
 
   it("shows the immutable original only when it differs from the current result", () => {

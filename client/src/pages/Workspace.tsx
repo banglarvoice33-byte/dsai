@@ -12,7 +12,6 @@ import ContractAcknowledgmentPanel from "@/components/ContractAcknowledgmentPane
 import { buildGovernmentServiceGuidance, type GovernmentService } from "@/data/governmentServices";
 
 const topBarItems: TopBarItem[] = [
-  { id: "new-task", label: "নতুন", href: "#workdesk-title", icon: MessageSquare },
   { id: "history", label: "ইতিহাস", href: "#workdesk-history", icon: Clock3 },
   { id: "documents", label: "নথি", href: "/documents", icon: FileText },
   { id: "ai-hub", label: "AI Hub", href: "/ai-hub", icon: Compass },
@@ -25,7 +24,8 @@ const topBarItems: TopBarItem[] = [
 export default function Workspace() {
   const { user, loading } = useAuth();
   const [skillPrompt, setSkillPrompt] = useState<{ id: string; prompt: string } | null>(null);
-  const [panelKey, setPanelKey] = useState(0);
+  const [newChatRequestId, setNewChatRequestId] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
   // Chat is the default view; services, tools and connections open on request (menu or ?view=tools).
   const [view, setViewState] = useState<WorkspaceView>(() => parseWorkspaceView(window.location.search));
   // The view lives in the URL, so refresh, Back and shared links show the same page.
@@ -63,15 +63,16 @@ export default function Workspace() {
   const startNewTask = () => {
     setView("chat");
     setSkillPrompt(null);
-    setPanelKey(key => key + 1);
+    setHistoryOpen(false);
+    setNewChatRequestId(id => id + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return <main className="min-h-screen bg-[#f7f8f6] text-[#1d3028]">
-    <WorkDeskTopBar label="Work Desk navigation" items={topBarItems} onNewTask={startNewTask} />
+    <WorkDeskTopBar label="Work Desk navigation" items={topBarItems} onNewTask={startNewTask} onOpenHistory={() => { setView("chat"); setHistoryOpen(true); }} />
     <div className="mx-auto min-w-0 max-w-4xl space-y-6 px-4 py-4 sm:px-6 lg:py-7">
         {view === "chat" ? (
-        <WorkDeskTextPanel key={panelKey} skillPrompt={skillPrompt} initialShowFiles={window.location.pathname === "/documents" || new URLSearchParams(window.location.search).get("panel") === "files"} onOpenTools={() => setView("tools")} />
+        <WorkDeskTextPanel skillPrompt={skillPrompt} historyOpen={historyOpen} onHistoryOpenChange={setHistoryOpen} newChatRequestId={newChatRequestId} onNewChatRequestHandled={setNewChatRequestId} initialShowFiles={window.location.pathname === "/documents" || new URLSearchParams(window.location.search).get("panel") === "files"} onOpenTools={() => setView("tools")} />
         ) : (<>
         <button type="button" onClick={() => setView("chat")} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#dce6dd] bg-white px-4 text-sm font-semibold text-[#315342]">← চ্যাটে ফিরুন</button>
         <section id="workdesk-tools" aria-label="কাজের সেবা ও টুল" className="scroll-mt-20 border-t border-[#e0e7e0] pt-5">

@@ -1,5 +1,5 @@
 import { describeTaskFailure, userErrorMessage } from "@/lib/userError";
-import { WorkDeskProviderSelector, PAID_PROVIDERS, type WorkDeskProvider } from "@/components/WorkDeskProviderSelector";
+import { WorkDeskProviderSelector, type WorkDeskProvider } from "@/components/WorkDeskProviderSelector";
 import { ProviderConsentGate } from "@/components/ProviderConsentGate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import WorkDeskComposer from "@/components/WorkDeskComposer";
@@ -13,13 +13,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Activity, ArrowDownToLine, Check, CheckCircle2, Clock3, Copy, FileText,
-  Filter, Grid2X2, ImagePlus, Lightbulb, Loader2, Menu, MessageSquare, Mic, Plus,
+  Grid2X2, ImagePlus, Lightbulb, Loader2, Menu, MessageSquare, Mic, Plus,
   RefreshCw, RotateCcw, Save, Search, Send, ShieldCheck, Sparkles, WandSparkles,
   XCircle, Volume2, Square, Pencil,
   Ellipsis,
   LayoutGrid,
   Paperclip,
-  SquarePen,
 } from "lucide-react";
 import FileUploadPanel from "@/components/FileUploadPanel";
 import { Streamdown } from "streamdown";
@@ -69,6 +68,16 @@ function formatDate(value: string | Date) {
 async function copyText(value: string) {
   try { await navigator.clipboard.writeText(value); toast.success("লেখা কপি হয়েছে।"); }
   catch { toast.error("কপি করা যায়নি। ব্রাউজারের clipboard অনুমতি পরীক্ষা করুন।"); }
+}
+
+function formatProviderLabel(value: string | null | undefined) {
+  if (!value) return "AI সেবা";
+  const labels: Record<string, string> = {
+    openrouter: "OpenRouter", gemini: "Google Gemini", openai: "OpenAI",
+    anthropic: "Anthropic Claude", groq: "Groq", xai: "xAI",
+    cloudflare: "Cloudflare Workers AI", deepseek: "DeepSeek",
+  };
+  return labels[value.toLowerCase()] ?? value;
 }
 
 function formatProviderCost(value: unknown) {
@@ -126,7 +135,7 @@ function splitSpeechChunks(value: string, maxLength = 220): SpeechChunk[] {
   return chunks;
 }
 
-export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialShowFiles = false, onOpenTools }: { prefillText?: string | null; skillPrompt?: { id: string; prompt: string } | null; initialShowFiles?: boolean; onOpenTools?: () => void }) {
+export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialShowFiles = false, onOpenTools, historyOpen = false, onHistoryOpenChange, newChatRequestId = 0, onNewChatRequestHandled }: { prefillText?: string | null; skillPrompt?: { id: string; prompt: string } | null; initialShowFiles?: boolean; onOpenTools?: () => void; historyOpen?: boolean; onHistoryOpenChange?: (open: boolean) => void; newChatRequestId?: number; onNewChatRequestHandled?: (value: number) => void }) {
   const [prompt, setPrompt] = useState("");
   const [attachment, setAttachment] = useState<{ label: string; text: string } | null>(null);
   const [language, setLanguage] = useState<"bn" | "en" | "auto">("bn");
@@ -138,8 +147,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const [showArchivedConversations, setShowArchivedConversations] = useState(false);
   const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
   const [conversationTitleDraft, setConversationTitleDraft] = useState("");
-  // Follow the newest server task until the user explicitly selects history.
-  const [followLatestTask, setFollowLatestTask] = useState(true);
   const [editedResult, setEditedResult] = useState("");
   const [isEditingResult, setIsEditingResult] = useState(false);
   const [draftTaskId, setDraftTaskId] = useState<string | null>(null);
@@ -192,12 +199,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const connectorList = trpc.userConnectors.list.useQuery(undefined, { retry: false, staleTime: 30_000 });
   const personalOpenRouterReady = Boolean(connectorList.data?.some(item => item.id === "openrouter" && item.connected && item.workDeskEnabled));
   const personalGeminiReady = Boolean(connectorList.data?.some(item => item.id === "gemini" && item.connected && item.workDeskEnabled));
-  const personalOpenAIReady = Boolean(connectorList.data?.some(item => item.id === "openai" && item.connected && item.workDeskEnabled));
-  const personalAnthropicReady = Boolean(connectorList.data?.some(item => item.id === "anthropic" && item.connected && item.workDeskEnabled));
-  const personalGroqReady = Boolean(connectorList.data?.some(item => item.id === "groq" && item.connected && item.workDeskEnabled));
-  const personalXaiReady = Boolean(connectorList.data?.some(item => item.id === "xai" && item.connected && item.workDeskEnabled));
-  const personalCloudflareReady = false;
-  const personalDeepSeekReady = Boolean(connectorList.data?.some(item => item.id === "deepseek" && item.connected && item.workDeskEnabled));
   const hasPersonalConnector = Boolean(connectorList.data?.some(item => item.connected && item.workDeskEnabled));
   const modelCatalog = trpc.workDesk.openRouterFreeModels.useQuery(undefined, {
     enabled: true,
@@ -205,8 +206,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
-  const canSelectFreeModel = modelCatalog.data?.platformAvailable === true
-    || (selectedProvider === "openrouter" && personalOpenRouterReady);
+  // DSAI-funded inference keeps its upstream model private; only a user's own OpenRouter Free route can select a catalogue model.
+  const canSelectFreeModel = selectedProvider === "openrouter" && personalOpenRouterReady;
   useEffect(() => {
     if (selectedModel && (
       !canSelectFreeModel
@@ -216,27 +217,30 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     }
   }, [canSelectFreeModel, modelCatalog.data, selectedModel]);
   const canUseFreeRoute = modelCatalog.data?.platformAvailable === true;
-  useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini") || (!personalOpenAIReady && selectedProvider === "openai") || (!personalAnthropicReady && selectedProvider === "anthropic") || (!personalGroqReady && selectedProvider === "groq")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, personalOpenAIReady, personalAnthropicReady, personalGroqReady, selectedProvider]);
+  useEffect(() => { if ((!personalOpenRouterReady && selectedProvider === "openrouter") || (!personalGeminiReady && selectedProvider === "gemini")) setSelectedProvider("auto"); }, [personalOpenRouterReady, personalGeminiReady, selectedProvider]);
 
   const tasks = trpc.workDesk.textTasks.useQuery({ limit: 30 }, {
+    enabled: Boolean(selectedTaskId) || historyOpen,
     retry: false,
-    refetchInterval: query => query.state.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)) ? 6000 : 30000,
+    refetchInterval: query => query.state.data?.some(task => ["queued", "running", "retry_wait"].includes(task.status)) ? 6000 : false,
     refetchIntervalInBackground: false,
-    staleTime: 5000,
+    staleTime: 0,
   });
   const usage = trpc.workDesk.usage.useQuery({ limit: 20, periodDays: usagePeriodDays }, {
+    enabled: showUsageDashboard,
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
   const conversations = trpc.workDesk.conversations.useQuery({ limit: 30, includeArchived: showArchivedConversations }, {
+    enabled: historyOpen,
     retry: false,
-    staleTime: 10_000,
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
   const conversationSearchResults = trpc.workDesk.searchConversations.useQuery(
     { query: conversationSearch.trim(), limit: 30, includeArchived: showArchivedConversations },
-    { enabled: conversationSearch.trim().length >= 2, retry: false, staleTime: 10_000 },
+    { enabled: historyOpen && conversationSearch.trim().length >= 2, retry: false, staleTime: 0 },
   );
   const conversationMessages = trpc.workDesk.conversationMessages.useInfiniteQuery(
     { conversationId: conversationId ?? "00000000-0000-4000-8000-000000000000", limit: 100 },
@@ -252,7 +256,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   // Infinite-query pages arrive newest-first; render all loaded pages oldest-first.
   const conversationMessageItems = conversationMessages.data?.pages.slice().reverse().flatMap(page => page.items) ?? [];
   const start = trpc.workDesk.startTextTask.useMutation({
-    onSuccess: async () => { await Promise.all([tasks.refetch(), usage.refetch()]); },
+    onSuccess: async () => { await tasks.refetch(); },
     onError: error => {
       toast.error(userErrorMessage(error, "কাজটি শুরু করা যায়নি। তালিকা থেকে আবার শুরু করুন।"));
       void tasks.refetch();
@@ -262,11 +266,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     onSuccess: async result => {
       setPendingSubmission(null);
       setConversationId(result.conversationId);
-      setPrompt(""); setAttachment(null); setFollowLatestTask(true); setSelectedTaskId(result.id); setShowCurrentResult(true);
+      setPrompt(""); setAttachment(null);  setSelectedTaskId(result.id); setShowCurrentResult(true);
       // Start separately after receiving the task ID. This leaves the UI free
       // to issue Cancel while the provider request is still running.
       if (["queued", "retry_wait"].includes(result.status)) start.mutate({ taskId: result.id });
-      await Promise.all([tasks.refetch(), conversations.refetch()]);
+      await tasks.refetch();
+      if (historyOpen) await conversations.refetch();
       toast.success(result.status === "completed" ? "আপনার কাজ সম্পন্ন হয়েছে।" : "কাজ জমা হয়েছে; প্রক্রিয়া শুরু হচ্ছে।");
     },
     onError: error => toast.error(userErrorMessage(error, "কাজটি জমা দেওয়া যায়নি।")),
@@ -282,7 +287,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   });
   const retry = trpc.workDesk.retryTextTask.useMutation({
     onSuccess: async result => {
-      setFollowLatestTask(true);
       setSelectedTaskId(result.id);
       setShowCurrentResult(true);
       if (result.status === "queued") start.mutate({ taskId: result.id });
@@ -338,9 +342,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     if (paid && !window.confirm(`এই retry-তে আপনার ${providerName} API key ব্যবহার হবে এবং provider আপনার account-এ charge করতে পারে।${groqAgeNote} আপনি কি নতুন paid request-এ সম্মতি দিচ্ছেন?`)) return;
     retry.mutate({ taskId, ...(paid ? { providerConsent: true } : {}), ...(task?.requestedProvider === "groq" ? { ageConfirmed: true } : {}) });
   };
-  const activeCount = allTasks.filter(task => ["queued", "running", "retry_wait"].includes(task.status)).length;
-  const completedCount = allTasks.filter(task => task.status === "completed").length;
-  const failedCount = allTasks.filter(task => task.status === "failed").length;
   const latestTaskTitleByConversation = useMemo(() => {
     const map = new Map<string, string>();
     for (const task of allTasks) {
@@ -358,6 +359,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     return matchesFilter && (!q || String(task.prompt ?? "").toLocaleLowerCase().includes(q));
   }), [allTasks, conversationSearch, filter]);
   const activeTask = allTasks.find(task => task.id === selectedTaskId) ?? null;
+  const isDsaiFreeTask = Boolean(activeTask && (
+    !activeTask.requestedProvider
+    || activeTask.requestedProvider === "auto"
+    || activeTask.requestedProvider === "automatic"
+  ));
   const visibleConversations = conversationSearch.trim().length >= 2
     ? (conversationSearchResults.data ?? [])
     : (conversations.data ?? []);
@@ -381,15 +387,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   useEffect(() => {
-    if (followLatestTask && allTasks.length > 0 && selectedTaskId !== allTasks[0].id) {
-      // The first cached response may be stale; keep following the newest row after refetch.
-      setSelectedTaskId(allTasks[0].id);
-      return;
-    }
-    if (!activeTask) {
-      if (!selectedTaskId && allTasks.length > 0) setSelectedTaskId(allTasks[0].id);
-      return;
-    }
+    if (!activeTask) return;
 
     if (draftTaskId !== activeTask.id) {
       // A newly selected task starts with its persisted result, never the prior task's draft.
@@ -421,7 +419,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     draftTaskId,
     selectedTaskId,
     allTasks,
-    followLatestTask,
     isEditingResult,
     editedResult,
   ]);
@@ -477,10 +474,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   }, []);
 
   const startNewChat = () => {
-    if (documentExtractionPending || create.isPending) {
+    if (documentExtractionPending || create.isPending || start.isPending) {
       toast.info("বর্তমান কাজ বা নথি প্রক্রিয়া শেষ হলে নতুন চ্যাট শুরু করুন।");
       return;
     }
+    onHistoryOpenChange?.(false);
     stopSpeaking();
     recognitionRef.current?.abort();
     recognitionRef.current = null;
@@ -489,21 +487,48 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     setConversationId(null);
     setSelectedTaskId(null);
     setShowCurrentResult(false);
-    setFollowLatestTask(false);
+    
     setIsEditingResult(false);
     setShowFiles(false);
     setSelectedProvider("auto");
     setSelectedModel("");
     setProviderBillingConsent(false);
+    setProviderAgeConfirmed(false);
     setPendingSubmission(null);
     setEditedResult("");
     setDraftTaskId(null);
   };
 
+  useEffect(() => {
+    if (newChatRequestId <= 0) return;
+    startNewChat();
+    onNewChatRequestHandled?.(0);
+  }, [newChatRequestId, onNewChatRequestHandled]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("workdesk-history")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [historyOpen]);
+
   const isSubmitting = create.isPending || start.isPending;
-  const isPaidProviderSelected = selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq";
-  const selectedProviderReady = selectedProvider === "gemini" ? personalGeminiReady : selectedProvider === "openai" ? personalOpenAIReady : selectedProvider === "anthropic" ? personalAnthropicReady : selectedProvider === "groq" ? personalGroqReady : selectedProvider === "openrouter" ? personalOpenRouterReady : canUseFreeRoute;
-  const canSubmit = (prompt.trim().length >= 3 || Boolean(attachment)) && prompt.trim().length <= QUESTION_MAX_CHARS && !documentExtractionPending && !isSubmitting && (isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady);
+  const isPaidProviderSelected = selectedProvider === "gemini";
+  const selectedProviderReady = selectedProvider === "auto"
+    ? canUseFreeRoute
+    : selectedProvider === "openrouter"
+      ? personalOpenRouterReady
+      : selectedProvider === "gemini"
+        ? personalGeminiReady
+        : false;
+  const canSubmit = (prompt.trim().length >= 3 || Boolean(attachment))
+    && prompt.trim().length <= QUESTION_MAX_CHARS
+    && !documentExtractionPending
+    && !isSubmitting
+    && selectedProviderReady
+    && (!isPaidProviderSelected || providerBillingConsent)
+    && (selectedProvider !== "groq" || providerAgeConfirmed);
   const submitPrompt = () => {
     if (isSubmitting) return;
     if (documentExtractionPending) {
@@ -524,6 +549,10 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       toast.info("Paid provider ব্যবহারের আগে এই request-এর billing consent দিন।");
       return;
     }
+    if (selectedProvider === "groq" && !providerAgeConfirmed) {
+      toast.info("Groq ব্যবহার করার আগে প্রযোজ্য বয়সের শর্ত নিশ্চিত করুন।");
+      return;
+    }
     if (selectedProvider === "auto" && !canUseFreeRoute) {
       toast.info("DSAI Free route অনুপলব্ধ। নিজের OpenRouter key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।");
       return;
@@ -540,13 +569,14 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     ? { provider: "openrouter" as const }
     : selectedProvider === "gemini" || selectedProvider === "openai" || selectedProvider === "anthropic" || selectedProvider === "groq"
       ? { provider: selectedProvider, providerConsent: providerBillingConsent }
-      : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerBillingConsent } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
+      : {}), ...(selectedProvider === "groq" ? { ageConfirmed: providerAgeConfirmed } : {}), ...(selectedModel ? { requestedModel: selectedModel } : {}) },
         createWorkDeskRequestId,
       );
       setConversationId(submission.conversationId ?? null);
       setPendingSubmission(submission);
       create.mutate(submission);
       if (isPaidProviderSelected) setProviderBillingConsent(false);
+      if (selectedProvider === "groq") setProviderAgeConfirmed(false);
     } catch (error) {
       toast.error(userErrorMessage(error instanceof Error ? error : null, "অনুরোধ প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।"));
     }
@@ -561,11 +591,8 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <Menu size={21} />
           </summary>
           <nav className="absolute left-0 top-12 z-50 min-w-56 rounded-2xl border border-[#e8e8e8] bg-white p-2 shadow-xl" aria-label="কর্মক্ষেত্রের নেভিগেশন">
-            <button type="button" onClick={startNewChat} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-[#24372c] hover:bg-[#f5f7f5]"><MessageSquare size={17} /> নতুন চ্যাট</button>
             <a href="/ai-hub" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Lightbulb size={17} /> AI Hub</a>
-            <button type="button" onClick={() => setShowFiles(true)} aria-controls="workdesk-tools" aria-expanded={showFiles} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> নথি</button>
-          <button type="button" onClick={() => document.getElementById("workdesk-history")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> ইতিহাস</button>
-          {onOpenTools && <button type="button" onClick={onOpenTools} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Grid2X2 size={17} /> টুল</button>}
+          <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); onHistoryOpenChange?.(true); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Clock3 size={17} /> ইতিহাস</button>
             <a href="/documents" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><FileText size={17} /> নথি</a>
           <a href="/plans" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-[#52675b] hover:bg-[#f5f7f5]"><Sparkles size={17} /> প্ল্যান</a>
           </nav>
@@ -587,10 +614,6 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           
           <h1 id="workdesk-title" className="text-3xl font-semibold tracking-tight text-[#1d3028] sm:text-4xl lg:text-5xl">কী করতে চান?</h1>
           
-        </div>
-        <div className="flex items-center gap-2 text-sm text-[#52675b]">
-          <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><Activity className="mr-1 inline h-3.5 w-3.5 text-[#27805b]" />{activeCount.toLocaleString("bn-BD")} চলমান</span>
-          <span className="rounded-full border border-[#dce7df] bg-white px-3 py-2.5 text-sm"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />{completedCount.toLocaleString("bn-BD")} সম্পন্ন</span>
         </div>
       </header>
       {SHOW_LEGACY_CHROME && (
@@ -796,9 +819,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                   <p className="flex items-center gap-2 text-sm text-[#718078]"><Loader2 className="h-4 w-4 animate-spin" /> উত্তর প্রস্তুত হচ্ছে…</p>
                 )}
                 {message.role === "assistant" && message.status !== "completed" && (message.provider || message.model) && !message.provider && !message.model && null}
-                {message.role === "assistant" && message.status === "completed" && (message.provider || message.model) && (
+                {message.role === "assistant" && message.status === "completed" && (message.provider || message.model) && message.taskId && allTasks.some(task =>
+                  task.id === message.taskId && Boolean(task.requestedProvider)
+                  && task.requestedProvider !== "auto" && task.requestedProvider !== "automatic"
+                ) && (
                   <p className="mt-3 border-t border-[#e5ebe5] pt-2 text-[10px] text-[#839087]">
-                    {[message.provider, message.model].filter(Boolean).join(" · ")}
+                    {[message.provider ? formatProviderLabel(message.provider) : null, message.model].filter(Boolean).join(" · ")}
                   </p>
                 )}
                 {message.role === "assistant" && (
@@ -844,16 +870,26 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-base font-semibold text-[#20372c] sm:text-lg">DSAI উত্তর</p>
-                  
+                  <p className="mt-1 break-all text-xs text-[#718078]">
+                    {isDsaiFreeTask
+                      ? "উত্তর তৈরি: DSAI-এর বিনামূল্যের সেবা"
+                      : activeTask.provider || activeTask.model
+                        ? `উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}${activeTask.model ? ` · ${activeTask.model}` : ""}`
+                        : "AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি"}
+                  </p>
                 </div>
                 <details className="group rounded-xl border border-[#e5ebe5] bg-[#f8faf8] px-3 py-2 text-xs text-[#637268]">
                   <summary className="cursor-pointer font-medium">সেবার বিবরণ</summary>
                   <div className="mt-2 space-y-1 border-t border-[#e5ebe5] pt-2">
-                    <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Google Gemini API" : activeTask.requestedProvider === "openai" ? "আপনার OpenAI API" : activeTask.requestedProvider === "anthropic" ? "আপনার Anthropic API" : activeTask.requestedProvider === "groq" ? "আপনার Groq API" : "DSAI-এর বিনামূল্যের AI সংযোগ"}</p>
-                    {activeTask.provider && <p>AI সেবা: {activeTask.provider}</p>}
-                    {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
-                    {activeTask.requestedProvider && (
-                      <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                    {isDsaiFreeTask ? (
+                      <p>সংযোগের ধরন: DSAI-এর বিনামূল্যের AI সংযোগ</p>
+                    ) : (
+                      <>
+                        <p>সংযোগের ধরন: {activeTask.requestedProvider === "openrouter" ? "আপনার OpenRouter API" : activeTask.requestedProvider === "gemini" ? "আপনার Google Gemini API" : "আপনার ব্যক্তিগত AI সংযোগ"}</p>
+                        {activeTask.provider && <p>AI সেবা: {formatProviderLabel(activeTask.provider)}</p>}
+                        {activeTask.model && <p className="break-all">AI মডেল: {activeTask.model}</p>}
+                        <p>{activeTask.requestedProvider === "gemini" ? "Google Gemini" : "OpenRouter"} BYOK বিলিং অবস্থা: {activeTask.providerChargeStatus === "unknown" ? "নিশ্চিত নয়—আবার পাঠালে দ্বৈত চার্জ হতে পারে" : activeTask.providerChargeStatus === "submitted" ? "প্রদানকারীর কাছে পাঠানো হয়েছে" : activeTask.providerChargeStatus === "not_submitted" ? "এখনো পাঠানো হয়নি" : "প্রযোজ্য নয়"}</p>
+                      </>
                     )}
                   </div>
                 </details>
@@ -912,16 +948,27 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             </div>}
                             <div id="workdesk-provider-gate-bar" className="flex flex-col gap-2 rounded-2xl border border-[#e3eae3] bg-[#fbfdfb] p-3">
                   <WorkDeskProviderSelector
-                    value={selectedProvider === "auto" ? "openrouter" : selectedProvider}
+                    value={selectedProvider}
+                    options={[
+                      { value: "auto", label: "DSAI-এর বিনামূল্যের সেবা", disabled: !canUseFreeRoute },
+                      ...(personalOpenRouterReady ? [{ value: "openrouter" as const, label: "আমার OpenRouter Free" }] : []),
+                      ...(personalGeminiReady ? [{ value: "gemini" as const, label: "আমার Google Gemini" }] : []),
+                    ]}
                     disabled={isSubmitting}
-                    onChange={(nextProvider) => {
+                    onChange={nextProvider => {
                       setSelectedProvider(nextProvider);
-                      if (nextProvider !== "groq") {
-                        setProviderAgeConfirmed(false);
-                      }
+                      setSelectedModel("");
+                      setProviderBillingConsent(false);
+                      setProviderAgeConfirmed(false);
                     }}
                   />
-                  {selectedProvider !== "auto" && (
+                  {selectedProvider === "auto" && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">DSAI-এর বিনামূল্যের সেবা যাচাই হচ্ছে…</p>}
+                  {selectedProvider === "auto" && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">DSAI-এর বিনামূল্যের সেবা যাচাই করা যাচ্ছে না। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider === "openrouter" && modelCatalog.isLoading && <p className="text-xs text-[#718078]" role="status">আপনার OpenRouter Free মডেলের তালিকা লোড হচ্ছে…</p>}
+                  {selectedProvider === "openrouter" && modelCatalog.isError && <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800" role="status">আপনার OpenRouter Free মডেলের তালিকা পাওয়া যায়নি। <Button type="button" size="sm" variant="outline" onClick={() => void modelCatalog.refetch()} disabled={modelCatalog.isFetching}>আবার চেষ্টা</Button></p>}
+                  {selectedProvider === "auto" && !canUseFreeRoute && !modelCatalog.isLoading && !modelCatalog.isError && <p className="text-xs text-amber-800" role="status">DSAI-এর বিনামূল্যের সেবা এখন পাওয়া যাচ্ছে না। নিজের OpenRouter Free সংযোগ থাকলে সেটি নির্বাচন করুন; অন্যথায় পরে আবার চেষ্টা করুন।</p>}
+                  {selectedProvider !== "auto" && selectedProvider !== "openrouter" && <p className="text-xs text-[#718078]">এই সংযোগে মডেল স্বয়ংক্রিয়ভাবে বেছে নেওয়া হবে; উত্তরের শেষে ব্যবহৃত মডেলের নাম দেখবেন।</p>}
+                  {selectedProvider !== "auto" && selectedProvider !== "openrouter" && (
                     <ProviderConsentGate
                       provider={selectedProvider}
                       consent={providerBillingConsent}
@@ -947,10 +994,9 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               actions={[
                 { id: "files", label: "ফাইল / ছবি যোগ করুন", description: "নথি বা ছবি থেকে লেখা বের করে সংযুক্ত করুন", icon: Paperclip, onSelect: () => setShowFiles(true) },
                 ...(onOpenTools ? [{ id: "tools", label: "সরকারি সেবা ও টুল", description: "সেবা, দক্ষতা ও সংযোগ", icon: LayoutGrid, onSelect: onOpenTools }] : []),
-                { id: "new-chat", label: "নতুন চ্যাট", icon: SquarePen, onSelect: startNewChat },
               ]}
-              models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel
-                ? [{ id: "", label: "স্বয়ংক্রিয় Free routing" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
+              models={selectedProvider === "openrouter" && canSelectFreeModel
+                ? [{ id: "", label: "স্বয়ংক্রিয় নির্বাচন" }, ...(modelCatalog.data?.models ?? []).map(model => ({ id: model.id, label: model.name, hint: "Free" }))]
                 : []}
               modelId={selectedModel}
               onModelChange={setSelectedModel}
@@ -978,18 +1024,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
                 <label className="flex items-center gap-2 text-xs text-[#5e7065]">ভাষা
                   <select value={language} onChange={event => setLanguage(event.target.value as "bn" | "en" | "auto")} className="min-h-10 rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-sm text-[#33463b]"><option value="bn">বাংলা</option><option value="en">English</option><option value="auto">স্বয়ংক্রিয়</option></select>
                 </label>
-                <select aria-label="AI সেবাদাতা নির্বাচন" value={selectedProvider} onChange={event => { const next = event.target.value as "auto" | "openrouter" | "gemini" | "openai" | "anthropic" | "groq"; setSelectedProvider(next); setProviderBillingConsent(false); if (next === "gemini") setSelectedModel(""); }} className="min-h-10 max-w-full rounded-full border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#52675b]">
-                  {canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter API key প্রয়োজন</option>}{personalOpenRouterReady && <option value="openrouter">আমার OpenRouter Free</option>}{personalGeminiReady && <option value="gemini">আমার Gemini BYOK</option>}{personalOpenAIReady && <option value="openai">আমার OpenAI GPT (BYOK)</option>}{personalAnthropicReady && <option value="anthropic">আমার Anthropic Claude (BYOK)</option>}{personalGroqReady && <option value="groq">আমার Groq (BYOK)</option>}
-                </select>
-                {(selectedProvider === "auto" || selectedProvider === "openrouter") && <label className="flex min-w-0 items-center gap-2 text-xs text-[#5e7065]">মডেল
-                  <select aria-label="OpenRouter Free মডেল নির্বাচন" value={selectedModel} disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError} onChange={event => setSelectedModel(event.target.value)} className="min-h-10 min-w-0 max-w-full rounded-lg border border-[#e1e8e1] bg-white px-3 py-2 text-xs text-[#33463b] disabled:cursor-not-allowed disabled:bg-[#f2f4f2]">
-                    <option value="">স্বয়ংক্রিয় Free routing</option>
-                    {(modelCatalog.data?.models ?? []).map(model => <option key={model.id} value={model.id}>{model.name} · Free</option>)}
-                  </select>
-                </label>}
-                {selectedProvider === "auto" && !canUseFreeRoute && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">OpenRouter API key প্রয়োজন — DSAI Free route সক্রিয় নেই। নিজের OpenRouter API key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।</p>}{selectedProvider === "auto" && canUseFreeRoute && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">DSAI Free route সক্রিয় আছে, তবে Free model তালিকা এখন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।</p>}{selectedProvider === "openrouter" && personalOpenRouterReady && !canSelectFreeModel && <p className="w-full text-xs leading-5 text-[#7b897f]" role="status">আপনার OpenRouter key সংযুক্ত আছে, তবে Free model তালিকা এখন পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।</p>}
-                {modelCatalog.isError && <p className="w-full text-xs leading-5 text-amber-800" role="status">Free model তালিকা পাওয়া যায়নি। পরে আবার চেষ্টা করুন; কোনো paid model দেখানো হবে না।</p>}
-                {isPaidProviderSelected && <label className="flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950"><input type="checkbox" checked={providerBillingConsent} onChange={event => setProviderBillingConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-amber-700" /><span>{selectedProvider === "groq" ? "আমি নিশ্চিত করছি যে আমার বয়স কমপক্ষে ১৮ বছর। " : ""}আমি সম্মতি দিচ্ছি: এই অনুরোধটি আমার নিজের {selectedProvider === "openai" ? "OpenAI" : selectedProvider === "anthropic" ? "Anthropic Claude" : selectedProvider === "groq" ? "Groq" : "Google Gemini"} API key দিয়ে সংশ্লিষ্ট সেবাদাতার কাছে পাঠানো হবে। ব্যবহার অনুযায়ী সেবাদাতা আমার API account-এ অর্থ নিতে পারে। বিলিং সরাসরি সেবাদাতার সঙ্গে আমার দায়িত্ব; DSAI এই খরচ বহন করবে না।</span></label>}{selectedProvider === "openai" && <p className="w-full rounded-xl border border-[#dce7df] bg-white px-3 py-2 text-xs leading-5 text-[#52675b]" role="note">OpenAI API, ChatGPT অ্যাপের আলাদা developer service। ChatGPT subscription ও API billing আলাদা; API ব্যবহারের জন্য আপনার API organization-এ পৃথক credit বা billing ব্যবস্থা প্রয়োজন হতে পারে।</p>}
+{selectedProvider === "openai" && <p className="w-full rounded-xl border border-[#dce7df] bg-white px-3 py-2 text-xs leading-5 text-[#52675b]" role="note">OpenAI API, ChatGPT অ্যাপের আলাদা developer service। ChatGPT subscription ও API billing আলাদা; API ব্যবহারের জন্য আপনার API organization-এ পৃথক credit বা billing ব্যবস্থা প্রয়োজন হতে পারে।</p>}
               </div>
             </details>
 )}
@@ -1052,6 +1087,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
         </button>
       </nav>}
 
+      {historyOpen && (
       <section id="workdesk-history" className="order-5 overflow-hidden rounded-3xl border border-[#e0e8e1] bg-white md:order-5" aria-label="ইতিহাস">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf1ed] px-5 py-4">
           <div>
@@ -1069,6 +1105,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             </Button>
             <select value={filter} onChange={event => setFilter(event.target.value as "all" | "active" | "completed" | "failed")} aria-label="কাজের অবস্থা দিয়ে ফিল্টার" className="h-10 rounded-full border border-[#e1e8e1] bg-white px-3 text-xs text-[#52675b]"><option value="all">সব কাজ</option><option value="active">চলমান</option><option value="completed">সম্পন্ন</option><option value="failed">ব্যর্থ</option></select>
             <Button type="button" size="sm" variant="outline" onClick={() => void tasks.refetch()} disabled={tasks.isFetching}><RefreshCw className={"mr-1 h-3.5 w-3.5 " + (tasks.isFetching ? "animate-spin" : "")} /> হালনাগাদ</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => onHistoryOpenChange?.(false)}>বন্ধ করুন</Button>
           </div>
         </div>
         <div className="grid gap-3 p-4 sm:grid-cols-2">
@@ -1091,8 +1128,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
               ) : (
                 <button type="button" onClick={() => {
                   setConversationId(item.conversation.id);
-                  setFollowLatestTask(false);
-                  const latest = allTasks.find(task => task.conversationId === item.conversation.id);
+                              const latest = allTasks.find(task => task.conversationId === item.conversation.id);
                   setSelectedTaskId(latest?.id ?? null);
                   setShowCurrentResult(false);
                 }} className="w-full text-left">
@@ -1171,7 +1207,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             </article>
           ) : (
             <article key={`task:${item.task.id}`} className={"rounded-2xl border p-4 transition " + (selectedTaskId === item.task.id ? "border-[#9bbca7] bg-[#f5faf6]" : "border-[#e5ebe5] bg-white hover:border-[#c8d7ca]")}>
-              <button type="button" onClick={() => { setFollowLatestTask(false); setConversationId(item.task.conversationId); setSelectedTaskId(item.task.id); setShowCurrentResult(true); }} className="w-full text-left">
+              <button type="button" onClick={() => {  setConversationId(item.task.conversationId); setSelectedTaskId(item.task.id); setShowCurrentResult(true); }} className="w-full text-left">
                 <div className="flex items-center justify-between gap-3"><span className={"rounded-full border px-2.5 py-1 text-[10px] font-medium " + (statusTone[item.task.status] ?? statusTone.cancelled)}>{statusLabel[item.task.status] ?? "অবস্থা জানা যাচ্ছে না"}</span><span className="text-xs text-[#75847a]">{formatDate(item.task.createdAt)}</span></div>
                 <p className="mt-3 line-clamp-3 whitespace-pre-wrap break-words text-base leading-7 text-[#34473a]">{item.task.prompt || "নির্দেশনা"}</p>
                 {item.task.editedResult && <div className="mt-3 text-xs font-medium text-emerald-700"><Check size={13} className="mr-1 inline" />সম্পাদনা সংরক্ষিত</div>}
@@ -1188,7 +1224,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
           )}
         </div>
 
-      </section>
+      </section>)}
     </section>
   );
 }

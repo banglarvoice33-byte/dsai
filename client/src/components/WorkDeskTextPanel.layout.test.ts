@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 
 const panel = readFileSync(new URL("./WorkDeskTextPanel.tsx", import.meta.url), "utf8");
+const composer = readFileSync(new URL("./WorkDeskComposer.tsx", import.meta.url), "utf8");
 
 describe("Work Desk responsive information order", () => {
   it("keeps conversations and tasks in one unified history list with composer and response surfaces", () => {
@@ -101,15 +102,18 @@ describe("Work Desk responsive information order", () => {
   it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
     expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
     expect(panel).toContain("enabled: true");
-    expect(panel).toContain('aria-label="OpenRouter Free মডেল নির্বাচন"');
+    expect(panel).toContain('models={selectedProvider === "openrouter" && canSelectFreeModel');
+    expect(panel).toContain('modelId={selectedModel}');
+    expect(panel).toContain('onModelChange={setSelectedModel}');
     expect(panel).toContain("modelCatalog.data?.models");
     expect(panel).toContain("requestedModel: selectedModel");
-    expect(panel).toContain("disabled={!canSelectFreeModel || modelCatalog.isLoading || modelCatalog.isError}");
+    expect(panel).toContain("canSelectFreeModel");
+    expect(composer).toContain("মডেল বদলান, বর্তমান: ${currentModel.label}");
   });
 
   it("keeps the route label, voice controls, and failed-message presentation consistent", () => {
-    expect(panel).toContain("OpenRouter API key প্রয়োজন");
-    expect(panel).toContain("OpenRouter API key প্রয়োজন — DSAI Free route সক্রিয় নেই। নিজের OpenRouter API key সংযুক্ত করে “আমার OpenRouter Free” নির্বাচন করুন।");
+    expect(panel).toContain("DSAI-এর বিনামূল্যের সেবা এখন পাওয়া যাচ্ছে না");
+    expect(panel).toContain("এই সংযোগে মডেল স্বয়ংক্রিয়ভাবে বেছে নেওয়া হবে");
     expect(panel).toContain("<WorkDeskComposer");
     expect(panel).toContain('speechLang={language === "en" ? "en-US" : "bn-BD"}');
     expect(panel).toContain('message.role === "assistant" && message.status === "failed"');
@@ -136,9 +140,20 @@ describe("Work Desk responsive information order", () => {
     expect(submitBody).toContain("catch (error)");
     expect(submitBody).toContain("toast.error");
     expect(panel).toContain("const isSubmitting = create.isPending || start.isPending;");
-    expect(panel).toContain("isPaidProviderSelected ? providerBillingConsent && selectedProviderReady : selectedProviderReady");
-    expect(panel).toContain("selectedProvider === \"openai\" ? personalOpenAIReady : selectedProvider === \"anthropic\" ? personalAnthropicReady");
-    expect(panel).toContain('{canUseFreeRoute ? <option value="auto">DSAI Free route</option> : <option value="auto">OpenRouter API key প্রয়োজন</option>}');
+    expect(panel).toContain("ageConfirmed: providerAgeConfirmed");
+    expect(panel).toContain("providerAgeConfirmed");
+    expect(panel).toContain("selectedProviderReady");
+    expect(panel).toContain("(!isPaidProviderSelected || providerBillingConsent)");
+    expect(panel).toContain("(selectedProvider !== \"groq\" || providerAgeConfirmed)");
+    expect(panel).toContain("selectedProvider === \"auto\"");
+    expect(panel).toContain("selectedProvider === \"openrouter\"");
+    expect(panel).toContain("selectedProvider === \"gemini\"");
+    expect(panel).not.toContain("personalOpenAIReady");
+    expect(panel).not.toContain("personalAnthropicReady");
+    expect(panel).not.toContain("personalGroqReady");
+    expect(panel).toContain('{ value: "auto", label: "DSAI-এর বিনামূল্যের সেবা", disabled: !canUseFreeRoute }');
+    expect(panel).toContain('value={selectedProvider}');
+    expect(panel).not.toContain('value={selectedProvider === "auto" ? "openrouter" : selectedProvider}');
     expect(panel).toContain('selectedProvider === "auto" && !canUseFreeRoute');
     expect(panel).toContain("নির্দেশনা পাঠানোর আগে আপনার OpenRouter API key সংযুক্ত করুন।");
     expect(panel).toContain("কী জানতে বা করতে চান? বাংলায় লিখুন…");
@@ -159,6 +174,41 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("<Streamdown>{message.content}</Streamdown>");
     expect(panel).toContain("message.status === \"failed\"");
     expect(panel).toContain('["queued", "running", "streaming"]');
+  });
+
+  it("keeps history hidden and its data queries dormant until the user explicitly opens it", () => {
+    expect(panel).not.toContain("followLatestTask");
+    expect(panel).toContain("newChatRequestId = 0");
+    expect(panel).toContain("onNewChatRequestHandled?.(0)");
+    expect(panel).toContain("create.isPending || start.isPending");
+    expect(panel).toContain("enabled: Boolean(selectedTaskId) || historyOpen");
+    expect(panel).toContain("enabled: historyOpen");
+    expect(panel).toContain("staleTime: 0");
+    expect(panel).toContain("? 6000 : false");
+    expect(panel).toContain('event.currentTarget.closest("details")?.removeAttribute("open")');
+    expect(panel).toContain("{historyOpen && (");
+    expect(panel).toContain('onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); onHistoryOpenChange?.(true); }}');
+    expect(panel).not.toContain('id: "new-chat"');
+    expect(panel).not.toContain("নতুন চ্যাট</button>");
+    expect(panel).toContain("if (!activeTask) return;");
+    expect(panel).not.toContain("if (!selectedTaskId && allTasks.length > 0)");
+  });
+
+  it("shows the actual provider and model attribution and does not invent missing metadata", () => {
+    expect(panel).toContain('const isDsaiFreeTask = Boolean(activeTask && (');
+    expect(panel).toContain('"উত্তর তৈরি: DSAI-এর বিনামূল্যের সেবা"');
+    expect(panel).toContain("উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}");
+    expect(panel).toContain('task.requestedProvider !== "automatic"');
+    expect(panel).toContain("AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি");
+  });
+
+  it("only offers connected provider routes and clears model and consent when the route changes", () => {
+    expect(panel).toContain("options={[");
+    expect(panel).toContain("personalGeminiReady");
+    expect(panel).not.toContain("personalOpenAIReady");
+    expect(panel).toContain("setSelectedModel(\"\")");
+    expect(panel).toContain("setProviderBillingConsent(false)");
+    expect(panel).toContain("selectedProvider !== \"auto\" && selectedProvider !== \"openrouter\"");
   });
 
 });

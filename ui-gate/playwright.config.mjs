@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, threshold: 0.2 } },
   use: {
-    baseURL: process.env.BASE_URL || "https://dsai-one.vercel.app",
+    baseURL: process.env.BASE_URL || "https://dsai-hub.vercel.app",
     locale: "bn-BD",
     timezoneId: "Asia/Dhaka",
     reducedMotion: "reduce",

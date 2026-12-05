@@ -19,15 +19,19 @@ describe("Workspace shell", () => {
   });
 
   it("keeps every destination of the old sidebar reachable from the menu", () => {
-    for (const href of ["/documents", "/ai-hub", "/creative-studio", "/plans", "/learn", "/lead-composer", "#workdesk-title", "#workdesk-history"]) {
+    for (const href of ["/documents", "/ai-hub", "/creative-studio", "/plans", "/learn", "/lead-composer", "#workdesk-history"]) {
       expect(page).toContain('href: "' + href + '"');
     }
     expect(bar).toContain('startsWith("#")');
+    expect(bar).toContain('item.id === "history" ? onOpenHistory : undefined');
+    expect(bar).toContain("onClick={onNewTask}");
   });
 
   it("opens the tools from the composer menu and starts a clean task from the top bar", () => {
     expect(page).toContain("onOpenTools={");
     expect(page).toContain("onNewTask={startNewTask}");
-    expect(page).toContain("key={panelKey}");
+    expect(page).toContain("newChatRequestId={newChatRequestId}");
+    expect(page).toContain("onNewChatRequestHandled={setNewChatRequestId}");
+    expect(page).not.toContain("key={panelKey}");
   });
 });

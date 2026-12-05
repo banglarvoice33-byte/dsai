@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const read = (name: string) => readFileSync(fileURLToPath(new URL("./" + name, import.meta.url)), "utf8");
 const composer = read("WorkDeskComposer.tsx");
 const topBar = read("WorkDeskTopBar.tsx");
+const workspace = read("../pages/Workspace.tsx");
 
 describe("WorkDeskComposer", () => {
   it("sends on Enter but never while an input method is composing, and keeps Shift+Enter for a new line", () => {
@@ -35,6 +36,13 @@ describe("WorkDeskTopBar", () => {
   it("has only a menu, the brand and a new-task button", () => {
     expect(topBar).toContain("মেনু খুলুন");
     expect(topBar).toContain("নতুন কাজ শুরু করুন");
+    expect(topBar).toContain("onClick={onNewTask}");
+    expect(topBar).toContain('item.id === "history" ? onOpenHistory');
+    expect(topBar).not.toContain('item.id === "new-task"');
     expect((topBar.match(/<button/g) ?? []).length).toBe(2);
+    expect(workspace).toContain("newChatRequestId={newChatRequestId}");
+    expect(workspace).toContain("onNewChatRequestHandled={setNewChatRequestId}");
+    expect(workspace).toContain("setNewChatRequestId(id => id + 1)");
+    expect(workspace).not.toContain("key={panelKey}");
   });
 });
