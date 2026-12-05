@@ -135,7 +135,7 @@ function splitSpeechChunks(value: string, maxLength = 220): SpeechChunk[] {
   return chunks;
 }
 
-export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialShowFiles = false, onOpenTools, historyOpen = false, onHistoryOpenChange }: { prefillText?: string | null; skillPrompt?: { id: string; prompt: string } | null; initialShowFiles?: boolean; onOpenTools?: () => void; historyOpen?: boolean; onHistoryOpenChange?: (open: boolean) => void }) {
+export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialShowFiles = false, onOpenTools, historyOpen = false, onHistoryOpenChange, newChatRequestId = 0, onNewChatRequestHandled }: { prefillText?: string | null; skillPrompt?: { id: string; prompt: string } | null; initialShowFiles?: boolean; onOpenTools?: () => void; historyOpen?: boolean; onHistoryOpenChange?: (open: boolean) => void; newChatRequestId?: number; onNewChatRequestHandled?: (value: number) => void }) {
   const [prompt, setPrompt] = useState("");
   const [attachment, setAttachment] = useState<{ label: string; text: string } | null>(null);
   const [language, setLanguage] = useState<"bn" | "en" | "auto">("bn");
@@ -472,7 +472,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   }, []);
 
   const startNewChat = () => {
-    if (documentExtractionPending || create.isPending) {
+    if (documentExtractionPending || create.isPending || start.isPending) {
       toast.info("বর্তমান কাজ বা নথি প্রক্রিয়া শেষ হলে নতুন চ্যাট শুরু করুন।");
       return;
     }
@@ -496,6 +496,12 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
     setEditedResult("");
     setDraftTaskId(null);
   };
+
+  useEffect(() => {
+    if (newChatRequestId <= 0) return;
+    startNewChat();
+    onNewChatRequestHandled?.(0);
+  }, [newChatRequestId, onNewChatRequestHandled]);
 
   useEffect(() => {
     if (!historyOpen) return;
