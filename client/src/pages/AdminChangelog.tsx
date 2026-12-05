@@ -1,3 +1,4 @@
+import { userErrorMessage } from "@/lib/userError";
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,8 @@ export default function AdminChangelog() {
   const [form, setForm] = useState({ version: "", title: "", summary: "", content: "", category: "feature" as typeof categories[number] });
   const utils = trpc.useUtils();
   const entries = trpc.admin.changelog.list.useQuery(undefined, { enabled: user?.role === "admin", retry: false });
-  const create = trpc.admin.changelog.create.useMutation({ onSuccess: () => { toast.success("Draft saved"); setForm({ version: "", title: "", summary: "", content: "", category: "feature" }); void utils.admin.changelog.list.invalidate(); }, onError: error => toast.error(error.message) });
-  const setStatus = trpc.admin.changelog.setStatus.useMutation({ onSuccess: entry => { toast.success(entry.status === "published" ? "Published" : "Moved to draft"); void utils.admin.changelog.list.invalidate(); void utils.changelog.published.invalidate(); }, onError: error => toast.error(error.message) });
+  const create = trpc.admin.changelog.create.useMutation({ onSuccess: () => { toast.success("Draft saved"); setForm({ version: "", title: "", summary: "", content: "", category: "feature" }); void utils.admin.changelog.list.invalidate(); }, onError: error => toast.error(userErrorMessage(error, "অপারেশনটি সম্পন্ন হয়নি।", { debug: true })) });
+  const setStatus = trpc.admin.changelog.setStatus.useMutation({ onSuccess: entry => { toast.success(entry.status === "published" ? "Published" : "Moved to draft"); void utils.admin.changelog.list.invalidate(); void utils.changelog.published.invalidate(); }, onError: error => toast.error(userErrorMessage(error, "অপারেশনটি সম্পন্ন হয়নি।", { debug: true })) });
 
   if (loading) return <div className="min-h-screen bg-[#f2eee4] flex items-center justify-center"><Loader2 className="animate-spin text-[#c85a3f]" /></div>;
   if (!user) return <main className="min-h-screen bg-[#f2eee4] p-8 flex items-center justify-center"><div className="max-w-md text-center"><p className="learn-label">DSAI / CHANGELOG ADMIN</p><h1 className="font-display text-4xl mt-4">প্রথমে sign in করুন।</h1><p className="mt-4 text-[#18241f]/65 leading-7">Published product update পরিবর্তনের জন্য OAuth session প্রয়োজন।</p><Button onClick={() => startLogin()} className="mt-8 bg-[#c85a3f]">Sign in / create account</Button></div></main>;

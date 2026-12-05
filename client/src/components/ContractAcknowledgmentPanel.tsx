@@ -1,3 +1,4 @@
+import { userErrorMessage } from "@/lib/userError";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export default function ContractAcknowledgmentPanel() {
       void history.refetch();
       toast.success("একবার ব্যবহারযোগ্য নিশ্চিতকরণ লিংক তৈরি হয়েছে।");
     },
-    onError: error => toast.error(error.message || "নিশ্চিতকরণ লিংক তৈরি করা যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "নিশ্চিতকরণ লিংক তৈরি করা যায়নি।")),
   });
 
   // The receipt workflow is available in Workspace; API errors remain visible below.
