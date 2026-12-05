@@ -13,13 +13,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Activity, ArrowDownToLine, Check, CheckCircle2, Clock3, Copy, FileText,
-  Filter, Grid2X2, ImagePlus, Lightbulb, Loader2, Menu, MessageSquare, Mic, Plus,
+  Grid2X2, ImagePlus, Lightbulb, Loader2, Menu, MessageSquare, Mic, Plus,
   RefreshCw, RotateCcw, Save, Search, Send, ShieldCheck, Sparkles, WandSparkles,
   XCircle, Volume2, Square, Pencil,
   Ellipsis,
   LayoutGrid,
   Paperclip,
-  SquarePen,
 } from "lucide-react";
 import FileUploadPanel from "@/components/FileUploadPanel";
 import { Streamdown } from "streamdown";
