@@ -175,6 +175,8 @@ describe("Work Desk responsive information order", () => {
     expect(panel).toContain("enabled: historyOpen");
     expect(panel).toContain("{historyOpen && (");
     expect(panel).toContain("onClick={() => onHistoryOpenChange?.(true)}");
+    expect(panel).not.toContain('id: "new-chat"');
+    expect(panel).not.toContain("নতুন চ্যাট</button>");
     expect(panel).toContain("if (!activeTask) return;");
     expect(panel).not.toContain("if (!selectedTaskId && allTasks.length > 0)");
   });
