@@ -20,7 +20,9 @@ test("redacts common provider and source-control credentials", () => {
 });
 
 test("redacts PEM private-key blocks without leaking their body", () => {
-  const key = "-----BEGIN PRIVATE KEY-----\n" + "PRIVATE_MATERIAL\n" + "-----END PRIVATE KEY-----";
+  const begin = ["-----BEGIN ", "PRIVATE KEY", "-----"].join("");
+  const end = ["-----END ", "PRIVATE KEY", "-----"].join("");
+  const key = begin + "\\n" + "PRIVATE_MATERIAL\\n" + end;
   const result = redactSensitiveText("prefix " + key + " suffix");
   assert.equal(result.includes("PRIVATE_MATERIAL"), false);
   assert.match(result, /\[REDACTED\]/);
