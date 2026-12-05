@@ -102,7 +102,7 @@ describe("Work Desk responsive information order", () => {
   it("binds the Free model picker to the authenticated catalogue and durable task payload", () => {
     expect(panel).toContain("trpc.workDesk.openRouterFreeModels.useQuery");
     expect(panel).toContain("enabled: true");
-    expect(panel).toContain('models={(selectedProvider === "auto" || selectedProvider === "openrouter") && canSelectFreeModel');
+    expect(panel).toContain('models={selectedProvider === "openrouter" && canSelectFreeModel');
     expect(panel).toContain('modelId={selectedModel}');
     expect(panel).toContain('onModelChange={setSelectedModel}');
     expect(panel).toContain("modelCatalog.data?.models");
@@ -195,7 +195,10 @@ describe("Work Desk responsive information order", () => {
   });
 
   it("shows the actual provider and model attribution and does not invent missing metadata", () => {
+    expect(panel).toContain('const isDsaiFreeTask = Boolean(activeTask && (');
+    expect(panel).toContain('"উত্তর তৈরি: DSAI-এর বিনামূল্যের সেবা"');
     expect(panel).toContain("উত্তর তৈরি: ${formatProviderLabel(activeTask.provider)}");
+    expect(panel).toContain('task.requestedProvider !== "automatic"');
     expect(panel).toContain("AI সেবাদাতা ও মডেলের তথ্য পাওয়া যায়নি");
   });
 
