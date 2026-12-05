@@ -35,8 +35,9 @@ describe("WorkDeskTopBar", () => {
   it("has only a menu, the brand and a new-task button", () => {
     expect(topBar).toContain("মেনু খুলুন");
     expect(topBar).toContain("নতুন কাজ শুরু করুন");
-    expect(topBar).toContain('item.id === "new-task" ? onNewTask');
+    expect(topBar).toContain("onClick={onNewTask}");
     expect(topBar).toContain('item.id === "history" ? onOpenHistory');
+    expect(topBar).not.toContain('item.id === "new-task"');
     expect((topBar.match(/<button/g) ?? []).length).toBe(2);
   });
 });
