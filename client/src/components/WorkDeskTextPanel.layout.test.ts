@@ -170,7 +170,7 @@ describe("Work Desk responsive information order", () => {
   });
 
   it("keeps history hidden and its data queries dormant until the user explicitly opens it", () => {
-    expect(panel).toContain("const [followLatestTask, setFollowLatestTask] = useState(false);");
+    expect(panel).not.toContain("followLatestTask");
     expect(panel).toContain("enabled: Boolean(selectedTaskId) || historyOpen");
     expect(panel).toContain("enabled: historyOpen");
     expect(panel).toContain("{historyOpen && (");
