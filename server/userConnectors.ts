@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
+import { WORKDESK_APPROVED_BYOK_PROVIDER_IDS } from "../shared/aiHubCapabilities";
 
 export const USER_CONNECTOR_PROVIDERS = ["openrouter", "gemini", "openai", "anthropic", "groq", "xai", "deepseek",
 ] as const;
@@ -319,7 +320,7 @@ export function isConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvid
 }
 
 export function isConnectorAllowedForWorkDesk(provider: UserConnectorProvider): boolean {
-  return provider === "openrouter" || provider === "gemini";
+  return (WORKDESK_APPROVED_BYOK_PROVIDER_IDS as readonly string[]).includes(provider);
 }
 
 export function assertConnectorAllowedByFreeOnlyPolicy(provider: UserConnectorProvider): void {
