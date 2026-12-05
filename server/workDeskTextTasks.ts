@@ -263,14 +263,15 @@ export async function createWorkDeskTextTask(input: {
     attemptCount: 0,
     detail: { language: input.language, requestedProvider: input.provider ?? "automatic", requestedModel, conversationId, billingConsent: Boolean(input.provider && input.provider !== "openrouter") },
   });
-  // Return the durable task ID before provider I/O. The UI starts the worker
-  // in a second authenticated request so the owner can cancel during execution.
+  // Return the durable task ID before provider I/O. The UI then requests a
+  // private worker dispatch and polls this owner-scoped task while it runs.
   return toPublic(row, true);
 }
 
 /**
- * Start only a task belonging to the authenticated owner. Atomic SKIP LOCKED
- * claiming makes duplicate start requests safe; running/terminal tasks are no-ops.
+ * Dispatch only an owner-scoped queued task. Provider I/O runs in the existing
+ * HMAC-authenticated worker invocation, not in this client-facing request.
+ * The minute-level Supabase worker remains the durable fallback if dispatch fails.
  */
 async function dispatchWorkDeskTextWorker(): Promise<number | null> {
   const db = await getDb();
