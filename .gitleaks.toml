@@ -1,0 +1,15 @@
+title = "DSAI Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# This is a narrowly scoped false-positive exception for the synthetic AWS
+# access-key fixture in the ledger redaction unit test. Both the exact file
+# path and exact source line must match; all other default Gitleaks rules remain
+# enabled and no other findings in other files or commits are suppressed.
+[[allowlists]]
+description = "Synthetic AWS key fixture in ledger-safety unit test only"
+condition = "AND"
+paths = ['''^scripts/ledger-safety\.test\.mjs$''']
+regexTarget = "line"
+regexes = ['''\["AKIA", "1234567890ABCDEF"\]\.join\(" "\)''']
