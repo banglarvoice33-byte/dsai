@@ -23,13 +23,13 @@ test("redacts PEM private-key blocks without leaking their body", () => {
   const key = "-----BEGIN PRIVATE KEY-----\n" + "PRIVATE_MATERIAL\n" + "-----END PRIVATE KEY-----";
   const result = redactSensitiveText("prefix " + key + " suffix");
   assert.equal(result.includes("PRIVATE_MATERIAL"), false);
-  assert.match(result, /\\[REDACTED\\]/);
+  assert.match(result, /\[REDACTED\]/);
 });
 
 test("neutralizes formula injection after leading whitespace", () => {
   assert.equal(csvCell("=1+1"), "\"'=1+1\"");
   assert.equal(csvCell("  @SUM(A1:A2)"), "\"'  @SUM(A1:A2)\"");
-  assert.equal(csvCell("\t-HYPERLINK(\"https://bad.test\")"), "\"'\\t-HYPERLINK(\"\"https://bad.test\"\")\"");
+  assert.equal(csvCell("\t-HYPERLINK(\"https://bad.test\")"), "\"'\t-HYPERLINK(\"\"https://bad.test\"\")\"");
 });
 
 test("quotes CSV delimiters and preserves safe text", () => {
