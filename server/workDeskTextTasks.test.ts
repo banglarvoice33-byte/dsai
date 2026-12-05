@@ -43,7 +43,9 @@ describe("WorkDesk owner editing and UI integration", () => {
 
     expect(createBody).not.toContain("runWorkDeskTextTaskBatch");
     expect(retryBody).not.toContain("runWorkDeskTextTaskBatch");
-    expect(startBody).toContain("runWorkDeskTextTaskBatch(1, userId, taskId)");
+    expect(startBody).toContain("dispatchWorkDeskTextWorker()");
+    expect(startBody).not.toContain("runWorkDeskTextTaskBatch");
+    expect(startBody).toContain("workdesk.worker.dispatch_deferred");
     expect(startBody).toContain("getWorkDeskTextTask(userId, taskId)");
     expect(panel).toContain("trpc.workDesk.startTextTask.useMutation");
     expect(panel).toContain("start.mutate({ taskId: result.id })");
