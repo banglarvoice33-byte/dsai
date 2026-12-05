@@ -1,3 +1,4 @@
+import { userErrorMessage } from "@/lib/userError";
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -39,11 +40,11 @@ export default function AdminConnectors() {
       toast.success("Connector policy updated; live provider actions remain gated by configuration.");
       void utils.admin.connectors.list.invalidate();
     },
-    onError: error => toast.error(error.message),
+    onError: error => toast.error(userErrorMessage(error, "অপারেশনটি সম্পন্ন হয়নি।", { debug: true })),
   });
   const test = trpc.admin.connectors.test.useMutation({
     onSuccess: result => toast.message(result.configured ? "Environment values are present" : "Safe fallback remains active", { description: result.message }),
-    onError: error => toast.error(error.message),
+    onError: error => toast.error(userErrorMessage(error, "অপারেশনটি সম্পন্ন হয়নি।", { debug: true })),
   });
 
   if (loading && !authWaitExpired) {

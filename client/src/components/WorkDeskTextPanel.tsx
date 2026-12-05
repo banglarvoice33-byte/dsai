@@ -1,3 +1,4 @@
+import { describeTaskFailure, userErrorMessage } from "@/lib/userError";
 import { WorkDeskProviderSelector, PAID_PROVIDERS, type WorkDeskProvider } from "@/components/WorkDeskProviderSelector";
 import { ProviderConsentGate } from "@/components/ProviderConsentGate";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -253,7 +254,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
   const start = trpc.workDesk.startTextTask.useMutation({
     onSuccess: async () => { await Promise.all([tasks.refetch(), usage.refetch()]); },
     onError: error => {
-      toast.error(error.message || "কাজটি শুরু করা যায়নি। তালিকা থেকে আবার শুরু করুন।");
+      toast.error(userErrorMessage(error, "কাজটি শুরু করা যায়নি। তালিকা থেকে আবার শুরু করুন।"));
       void tasks.refetch();
     },
   });
@@ -268,7 +269,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await Promise.all([tasks.refetch(), conversations.refetch()]);
       toast.success(result.status === "completed" ? "আপনার কাজ সম্পন্ন হয়েছে।" : "কাজ জমা হয়েছে; প্রক্রিয়া শুরু হচ্ছে।");
     },
-    onError: error => toast.error(error.message || "কাজটি জমা দেওয়া যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "কাজটি জমা দেওয়া যায়নি।")),
   });
   const save = trpc.workDesk.saveTextTaskResult.useMutation({
     onSuccess: async result => {
@@ -277,7 +278,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await tasks.refetch();
       toast.success("আপনার সম্পাদিত ফলাফল স্থায়ীভাবে সংরক্ষণ হয়েছে।");
     },
-    onError: error => toast.error(error.message || "সম্পাদিত ফলাফল সংরক্ষণ করা যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "সম্পাদিত ফলাফল সংরক্ষণ করা যায়নি।")),
   });
   const retry = trpc.workDesk.retryTextTask.useMutation({
     onSuccess: async result => {
@@ -289,14 +290,14 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       toast.success("কাজটি আবার শুরু হচ্ছে।");
     },
     onError: error => toast.error(
-      error.message.includes("provider_outcome_requires_reconciliation")
+      (error.message ?? "").includes("provider_outcome_requires_reconciliation")
         ? "আগের AI অনুরোধের ফলাফল নিশ্চিত নয় বা উত্তর ইতিমধ্যে পাওয়া গেছে। দ্বৈত খরচ এড়াতে পুনরায় পাঠানো বন্ধ রাখা হয়েছে; আগে Usage ও provider request reference মিলিয়ে দেখুন।"
-        : error.message || "কাজটি আবার শুরু করা যায়নি।",
+        : userErrorMessage(error, "কাজটি আবার শুরু করা যায়নি।"),
     ),
   });
   const cancel = trpc.workDesk.cancelTextTask.useMutation({
     onSuccess: async () => { await tasks.refetch(); toast.info("কাজ বাতিল করা হয়েছে।"); },
-    onError: error => toast.error(error.message || "কাজটি বাতিল করা যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "কাজটি বাতিল করা যায়নি।")),
   });
   const renameConversation = trpc.workDesk.renameConversation.useMutation({
     onSuccess: async () => {
@@ -305,11 +306,11 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await conversations.refetch();
       toast.success("কথোপকথনের নাম সংরক্ষণ হয়েছে।");
     },
-    onError: error => toast.error(error.message || "নাম পরিবর্তন করা যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "নাম পরিবর্তন করা যায়নি।")),
   });
   const pinConversation = trpc.workDesk.setConversationPinned.useMutation({
     onSuccess: async () => { await conversations.refetch(); },
-    onError: error => toast.error(error.message || "পিনের অবস্থা পরিবর্তন করা যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "পিনের অবস্থা পরিবর্তন করা যায়নি।")),
   });
   const archiveConversation = trpc.workDesk.setConversationArchived.useMutation({
     onSuccess: async result => {
@@ -317,7 +318,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await conversations.refetch();
       toast.success("কথোপকথন আর্কাইভ করা হয়েছে।");
     },
-    onError: error => toast.error(error.message || "আর্কাইভ করা যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "আর্কাইভ করা যায়নি।")),
   });
   const deleteConversation = trpc.workDesk.deleteConversation.useMutation({
     onSuccess: async (_result, variables) => {
@@ -325,7 +326,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       await conversations.refetch();
       toast.success("কথোপকথন তালিকা থেকে সরানো হয়েছে।");
     },
-    onError: error => toast.error(error.message || "কথোপকথন সরানো যায়নি।"),
+    onError: error => toast.error(userErrorMessage(error, "কথোপকথন সরানো যায়নি।")),
   });
 
   const allTasks = tasks.data ?? [];
@@ -547,7 +548,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
       create.mutate(submission);
       if (isPaidProviderSelected) setProviderBillingConsent(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "অনুরোধ প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।");
+      toast.error(userErrorMessage(error instanceof Error ? error : null, "অনুরোধ প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।"));
     }
   };
   const hasUnsavedEdits = Boolean(activeTask?.status === "completed" && editedResult.trim() && editedResult !== (activeTask.result ?? ""));
@@ -881,16 +882,7 @@ export default function WorkDeskTextPanel({ prefillText, skillPrompt, initialSho
             <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
               {["queued", "running", "retry_wait"].includes(activeTask.status) ? <Loader2 className="h-7 w-7 animate-spin text-[#27805b]" /> : <Activity className="h-7 w-7 text-amber-600" />}
               <p className="text-sm font-semibold text-[#2c4235]">{statusLabel[activeTask.status] ?? "অবস্থা জানা যাচ্ছে না"}</p>
-              <p className="max-w-lg text-sm leading-6 text-[#718078]">{(() => {
-                const code = activeTask.errorCode || activeTask.errorMessage || "";
-                if (code.includes("AI_PROVIDER_FALLBACK_FAILED") || code.includes("FALLBACK_FAILED")) {
-                  return "এখন বিনামূল্যের AI সেবায় সাময়িক সমস্যা হচ্ছে। কিছুক্ষণ পর আবার চেষ্টা করুন, অথবা নিজের API কী যোগ করুন।";
-                }
-                if (code.includes("AI_RATE_LIMITED") || code.includes("QUOTA")) {
-                  return "আজকের বিনামূল্যের সীমা শেষ হয়েছে বা রেট লিমিট লেগেছে। পরে আবার চেষ্টা করুন।";
-                }
-                return activeTask.errorMessage || "ফলাফল প্রস্তুত হলে এখানে দেখা যাবে।";
-              })()}</p>
+              <p className="max-w-lg text-sm leading-6 text-[#718078]">{activeTask.status === "failed" || activeTask.errorCode || activeTask.errorMessage ? describeTaskFailure(activeTask) : "ফলাফল প্রস্তুত হলে এখানে দেখা যাবে।"}</p>
                {activeTask.requestedProvider && activeTask.providerChargeStatus === "unknown" && <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">{activeTask.requestedProvider === "gemini" ? "Google Gemini" : activeTask.requestedProvider === "openai" ? "OpenAI" : activeTask.requestedProvider === "anthropic" ? "Anthropic" : activeTask.requestedProvider === "groq" ? "Groq" : "OpenRouter"} অনুরোধ গ্রহণ বা বিল করেছে কি না নিশ্চিত হওয়া যায়নি। provider-এর usage history পরীক্ষা না করে আবার চালাবেন না। পুনরায় চেষ্টা করলে নতুন provider charge হতে পারে।</p>}
               <div className="flex flex-wrap justify-center gap-2">
                 {["queued", "running", "retry_wait"].includes(activeTask.status) && <Button type="button" variant="outline" size="sm" onClick={() => cancel.mutate({ taskId: activeTask.id })} disabled={cancel.isPending}>কাজ বাতিল</Button>}

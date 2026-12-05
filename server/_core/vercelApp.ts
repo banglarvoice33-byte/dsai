@@ -36,6 +36,7 @@ import { handleBillingWebhook } from "../billingWebhook";
 import { isAuthorizedCronHmacRequest, isAuthorizedCronRequest } from "./cronAuth";
 import { runDocumentTaskBatch } from "../workDeskTasks";
 import { runWorkDeskTextTaskBatch } from "../workDeskTextTasks";
+import { getBuildCommit } from "../buildInfo";
 
 const app = express();
 // Vercel overwrites X-Forwarded-For; trust only the single platform proxy.
@@ -72,7 +73,7 @@ app.use((req, res, next) => {
 });
 
 const liveness = (_req: express.Request, res: express.Response) =>
-  res.status(200).json({ status: "ok", service: "dsai", runtime: "vercel-serverless" });
+  res.status(200).json({ status: "ok", service: "dsai", runtime: "vercel-serverless", commit: getBuildCommit() });
 app.get(["/health", "/healthz", "/api/health", "/api/healthz"], liveness);
 app.get(["/readyz", "/api/readyz"], async (_req, res) => {
   const checks = {

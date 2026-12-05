@@ -1,3 +1,4 @@
+import { userErrorMessage } from "@/lib/userError";
 import { startLogin } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ export default function AdminDeletionRequests() {
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const utils = trpc.useUtils();
   const requests = trpc.admin.deletion.list.useQuery(undefined, { enabled: user?.role === "admin", retry: false });
-  const update = trpc.admin.deletion.update.useMutation({ onSuccess: () => { toast.success("Deletion request status updated"); void utils.admin.deletion.list.invalidate(); }, onError: error => toast.error(error.message) });
+  const update = trpc.admin.deletion.update.useMutation({ onSuccess: () => { toast.success("Deletion request status updated"); void utils.admin.deletion.list.invalidate(); }, onError: error => toast.error(userErrorMessage(error, "অপারেশনটি সম্পন্ন হয়নি।", { debug: true })) });
   const filteredRequests = (requests.data ?? []).filter(request => {
     const date = new Date(request.createdAt);
     const afterFrom = !fromDate || date >= new Date(`${fromDate}T00:00:00`);
