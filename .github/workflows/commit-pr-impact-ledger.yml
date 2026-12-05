@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [closed]
+    types: [opened, synchronize, reopened, closed]
     branches: [main]
   workflow_dispatch:
   schedule:
@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   ledger:
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    # Validate on PR updates; after closure, run only when the PR was merged.
+    if: github.event_name != 'pull_request' || github.event.action != 'closed' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
